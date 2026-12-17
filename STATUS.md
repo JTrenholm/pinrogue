@@ -1,11 +1,14 @@
 # PINROGUE STATUS (Keep <= 35 lines)
 
 ## Verified Working
-- Slices 1.1-1.4: constants, rng, tween, event_bus, tuning, 142-PNG art/font library + icon.png.
-- Slice 1.5: pinrogue.3dsx verified on Azahar (256KB stack, Box2D, dual tex3ds, GfxEngine, PixelFont, 9-slice UiKit).
+- Milestone 1 COMPLETE (Slices 1.1-1.6): 142-PNG art/font + icon.png, Box2D, GfxEngine, PixelFont, 9-slice UiKit, VfxEngine, procedural ndsp SfxEngine verified on Azahar.
 
 ## Locked Files (Do Not Modify Unless Assigned)
 - build.ps1, run.ps1, Makefile, third_party/box2d/**, AGENTS.md, src/data/constants.h, tools/**, icon.png
+
+## Open Polish Notes
+- M2 GameRenderer: rotate flipper_l/r around pivot rivet end (not sprite center).
+- M3 SfxEngine: vary BossDamaged sound by multiplier, ball type, and powerup tag.
 
 ## Architecture Map
 - src/data/         : constants.h, assets_dims.h (auto), tuning.h, tables_data.h, items_data.h, boss_data.h
@@ -14,4 +17,4 @@
 - tools/            : palette.py, build_assets.py, art_bosses_cards.py, art_ui_icons.py, art_extras.py, font_gen.py
 
 ## Exact Next Slice
-- Slice 1.6 (Antigravity Orchestrator): VfxEngine, procedural ndsp SfxEngine (silent fail), interactive Polish Showcase main.cpp.
+- Slice 2.1 (0% Quota): Create src/core/config_io.h/.cpp (tuning.cfg SD I/O) and src/core/light_show.h (LED chases).

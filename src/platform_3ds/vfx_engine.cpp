@@ -1,0 +1,345 @@
+#include "platform_3ds/vfx_engine.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include "core/tween.h"
+#include "sprites.h"
+
+namespace plat {
+
+namespace {
+constexpr float kTwoPi = 6.28318530718f;
+
+u32 withAlpha(u32 rgbColor, float alpha01) {
+    u8 alpha = static_cast<u8>(std::lround(core::clamp01(alpha01) * 255.0f));
+    return (rgbColor & 0x00FFFFFFu) | (static_cast<u32>(alpha) << 24);
+}
+} // namespace
+
+void VfxEngine::reset() {
+    for (int i = 0; i < cfg::kMaxParticles; ++i) {
+        particles_[i].active = false;
+    }
+    for (int i = 0; i < cfg::kMaxShockwaves; ++i) {
+        shockwaves_[i].active = false;
+    }
+    for (int i = 0; i < cfg::kMaxFloatingTexts; ++i) {
+        floatTexts_[i].active = false;
+    }
+    nextParticle_ = 0;
+    nextShockwave_ = 0;
+    nextFloatText_ = 0;
+    hitStopFrames_ = 0;
+    trauma_ = 0.0f;
+    shakeTime_ = 0.0f;
+    shakeX_ = 0.0f;
+    shakeY_ = 0.0f;
+}
+
+void VfxEngine::spawnParticle(float x, float y, float vx, float vy, float life,
+                              float startScale, float endScale, float rotVel,
+                              float drag, float gravity, u32 color) {
+    Particle& p = particles_[nextParticle_];
+    nextParticle_ = (nextParticle_ + 1) % cfg::kMaxParticles;
+
+    p.x = x;
+    p.y = y;
+    p.vx = vx;
+    p.vy = vy;
+    p.age = 0.0f;
+    p.life = std::max(0.05f, life);
+    p.startScale = startScale;
+    p.endScale = endScale;
+    p.rotRad = 0.0f;
+    p.rotVel = rotVel;
+    p.drag = drag;
+    p.gravity = gravity;
+    p.color = color;
+    p.active = true;
+}
+
+void VfxEngine::spawnBurst(core::Rng& rng, float x, float y, int count,
+                           float minSpeed, float maxSpeed, float minAngle, float maxAngle,
+                           float lifeMin, float lifeMax, float startScale,
+                           u32 primaryColor, u32 secondaryColor, float gravity) {
+    for (int i = 0; i < count; ++i) {
+        float ang = rng.rangeFloat(minAngle, maxAngle);
+        float spd = rng.rangeFloat(minSpeed, maxSpeed);
+        float life = rng.rangeFloat(lifeMin, lifeMax);
+        float rotVel = rng.rangeFloat(-10.0f, 10.0f);
+        u32 col = (i & 1) ? secondaryColor : primaryColor;
+        spawnParticle(x, y, std::cos(ang) * spd, std::sin(ang) * spd, life,
+                      startScale * rng.rangeFloat(0.85f, 1.25f), 0.1f,
+                      rotVel, 4.5f, gravity, col);
+    }
+}
+
+void VfxEngine::spawnShockwave(float x, float y, float startScale, float endScale,
+                               float life, u32 color) {
+    Shockwave& s = shockwaves_[nextShockwave_];
+    nextShockwave_ = (nextShockwave_ + 1) % cfg::kMaxShockwaves;
+
+    s.x = x;
+    s.y = y;
+    s.age = 0.0f;
+    s.life = std::max(0.05f, life);
+    s.startScale = startScale;
+    s.endScale = endScale;
+    s.color = color;
+    s.active = true;
+}
+
+void VfxEngine::spawnText(float x, float y, float vy, float life, int scale,
+                          u32 color, const char* fmt, ...) {
+    FloatingText& t = floatTexts_[nextFloatText_];
+    nextFloatText_ = (nextFloatText_ + 1) % cfg::kMaxFloatingTexts;
+
+    t.x = x;
+    t.y = y;
+    t.vy = vy;
+    t.age = 0.0f;
+    t.life = std::max(0.1f, life);
+    t.color = color;
+    t.scale = (scale < 1) ? 1 : scale;
+
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(t.text, sizeof(t.text), fmt, args);
+    va_end(args);
+
+    t.active = true;
+}
+
+void VfxEngine::addTrauma(float amount) {
+    trauma_ = core::clamp01(trauma_ + std::max(0.0f, amount));
+}
+
+void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
+                              int hitStopFrames, float shakeScale) {
+    shakeScale_ = std::max(0.0f, shakeScale);
+
+    for (int i = 0; i < bus.size(); ++i) {
+        const core::GameEvent& e = bus[i];
+        float intensity = std::max(0.25f, e.intensity);
+
+        switch (e.type) {
+            case core::EventType::BumperHit: {
+                bool isAmber = (e.tag != 0);
+                u32 c0 = isAmber ? pal::kAmber : pal::kCyanBright;
+                u32 c1 = isAmber ? pal::kGoldHi : pal::kCyanHi;
+                spawnBurst(rng, e.xPx, e.yPx, 12, 70.0f, 175.0f, 0.0f, kTwoPi,
+                           0.20f, 0.42f, 1.0f, c0, c1, 60.0f);
+                spawnShockwave(e.xPx, e.yPx, 0.35f, 1.45f, 0.24f, c1);
+                addTrauma(0.22f * intensity);
+                int xp = (e.valueInt > 0 && e.valueInt <= 12)
+                             ? (e.valueInt * 25)
+                             : ((e.valueInt > 0) ? e.valueInt : 25);
+                spawnText(e.xPx, e.yPx - 10.0f, -38.0f, 0.65f, 1, pal::kGoldHi, "+%d XP", xp);
+                break;
+            }
+            case core::EventType::ComboStep: {
+                spawnBurst(rng, e.xPx, e.yPx, 7, 50.0f, 130.0f, 0.0f, kTwoPi,
+                           0.18f, 0.36f, 0.85f, pal::kGoldHi, pal::kAmber, 40.0f);
+                addTrauma(0.10f * intensity);
+                int mult = (e.valueInt > 0) ? e.valueInt : 1;
+                spawnText(e.xPx, e.yPx - 22.0f, -44.0f, 0.72f, 1, pal::kAmber, "%dX", mult);
+                break;
+            }
+            case core::EventType::BossDamaged: {
+                spawnBurst(rng, e.xPx, e.yPx, 22, 95.0f, 240.0f, 0.0f, kTwoPi,
+                           0.24f, 0.55f, 1.35f, pal::kCrimson, pal::kWhiteHi, 110.0f);
+                spawnShockwave(e.xPx, e.yPx, 0.35f, 1.85f, 0.22f, pal::kWhiteHi);
+                spawnShockwave(e.xPx, e.yPx, 0.50f, 2.65f, 0.34f, pal::kCrimson);
+                addTrauma(0.58f * intensity);
+                hitStopFrames_ = std::max(hitStopFrames_, std::max(0, hitStopFrames));
+                int dmg = (e.valueInt > 0) ? e.valueInt : 100;
+                int txtScale = (dmg >= 100) ? 2 : 1;
+                spawnText(e.xPx, e.yPx - 14.0f, -48.0f, 0.80f, txtScale, pal::kCrimsonHi, "-%d", dmg);
+                break;
+            }
+            case core::EventType::BarrierShattered: {
+                spawnBurst(rng, e.xPx, e.yPx, 24, 100.0f, 250.0f, 0.0f, kTwoPi,
+                           0.26f, 0.58f, 1.3f, pal::kVioletHi, pal::kCrimsonHi, 120.0f);
+                spawnShockwave(e.xPx, e.yPx, 0.40f, 2.10f, 0.24f, pal::kWhiteHi);
+                spawnShockwave(e.xPx, e.yPx, 0.55f, 2.90f, 0.36f, pal::kVioletBright);
+                addTrauma(0.68f * intensity);
+                hitStopFrames_ = std::max(hitStopFrames_, std::max(0, hitStopFrames + 1));
+                spawnText(e.xPx, e.yPx - 12.0f, -44.0f, 0.85f, 1, pal::kVioletHi, "BREAK!");
+                break;
+            }
+            case core::EventType::CardCast: {
+                u32 c0 = pal::kAmber;
+                u32 c1 = pal::kGoldHi;
+                const char* label = "MAGNET!";
+                if (e.tag == 0) {
+                    c0 = pal::kCyanBright;
+                    c1 = pal::kCyanHi;
+                    label = "VOLT!";
+                } else if (e.tag == 1) {
+                    c0 = pal::kVioletBright;
+                    c1 = pal::kVioletHi;
+                    label = "SPLIT!";
+                }
+                spawnShockwave(e.xPx, e.yPx, 0.40f, 3.00f, 0.38f, c1);
+                for (int k = 0; k < 16; ++k) {
+                    float ang = (kTwoPi / 16.0f) * static_cast<float>(k);
+                    float spd = 155.0f;
+                    u32 pCol = (k & 1) ? c1 : c0;
+                    spawnParticle(e.xPx, e.yPx, std::cos(ang) * spd, std::sin(ang) * spd,
+                                  0.38f, 1.15f, 0.1f, 8.0f, 3.5f, 0.0f, pCol);
+                }
+                addTrauma(0.35f * intensity);
+                spawnText(e.xPx, e.yPx - 16.0f, -40.0f, 0.78f, 2, c1, "%s", label);
+                break;
+            }
+            case core::EventType::FlipperUp: {
+                bool isRight = (e.tag != 0);
+                float baseAng = isRight ? -2.25f : -0.90f;
+                u32 c0 = isRight ? pal::kAmber : pal::kCyanBright;
+                u32 c1 = isRight ? pal::kGoldHi : pal::kCyanHi;
+                spawnBurst(rng, e.xPx, e.yPx, 5, 60.0f, 135.0f,
+                           baseAng - 0.55f, baseAng + 0.55f,
+                           0.14f, 0.26f, 0.75f, c0, c1, 90.0f);
+                addTrauma(0.08f * intensity);
+                break;
+            }
+            case core::EventType::SlingshotHit: {
+                spawnBurst(rng, e.xPx, e.yPx, 10, 75.0f, 165.0f, 0.0f, kTwoPi,
+                           0.18f, 0.35f, 0.95f, pal::kAmber, pal::kCyanBright, 70.0f);
+                spawnShockwave(e.xPx, e.yPx, 0.30f, 1.30f, 0.22f, pal::kGoldHi);
+                addTrauma(0.24f * intensity);
+                break;
+            }
+            case core::EventType::NudgeWarn: {
+                spawnBurst(rng, e.xPx, e.yPx, 8, 55.0f, 130.0f, 0.0f, kTwoPi,
+                           0.20f, 0.38f, 0.95f, pal::kAmber, pal::kGoldHi, 50.0f);
+                addTrauma(0.38f * intensity);
+                spawnText(e.xPx, e.yPx - 10.0f, -32.0f, 0.70f, 1, pal::kAmber, "NUDGE");
+                break;
+            }
+            case core::EventType::TiltTriggered: {
+                spawnBurst(rng, e.xPx, e.yPx, 20, 80.0f, 220.0f, 0.0f, kTwoPi,
+                           0.28f, 0.60f, 1.3f, pal::kCrimson, pal::kCrimsonHi, 120.0f);
+                spawnShockwave(e.xPx, e.yPx, 0.50f, 3.20f, 0.42f, pal::kCrimson);
+                addTrauma(0.85f * intensity);
+                spawnText(e.xPx, e.yPx - 16.0f, -34.0f, 0.95f, 2, pal::kCrimson, "TILT!");
+                break;
+            }
+            case core::EventType::BarrierHit:
+            case core::EventType::SpinnerTick:
+            case core::EventType::MinionKilled: {
+                spawnBurst(rng, e.xPx, e.yPx, 6, 55.0f, 125.0f, 0.0f, kTwoPi,
+                           0.16f, 0.30f, 0.85f, pal::kCyanHi, pal::kWhiteHi, 60.0f);
+                addTrauma(0.12f * intensity);
+                break;
+            }
+            default:
+                break;
+        }
+    }
+}
+
+void VfxEngine::update(float dtSec) {
+    if (hitStopFrames_ > 0) {
+        --hitStopFrames_;
+    }
+
+    shakeTime_ += dtSec;
+    trauma_ = std::max(0.0f, trauma_ - 2.4f * dtSec);
+    float mag = trauma_ * trauma_ * 8.0f * shakeScale_;
+    if (mag < 0.05f) {
+        shakeX_ = 0.0f;
+        shakeY_ = 0.0f;
+    } else {
+        shakeX_ = mag * (0.65f * std::sin(shakeTime_ * 61.0f) + 0.35f * std::cos(shakeTime_ * 113.0f));
+        shakeY_ = mag * (0.65f * std::cos(shakeTime_ * 73.0f) + 0.35f * std::sin(shakeTime_ * 131.0f));
+    }
+
+    for (int i = 0; i < cfg::kMaxParticles; ++i) {
+        Particle& p = particles_[i];
+        if (!p.active) {
+            continue;
+        }
+        p.age += dtSec;
+        if (p.age >= p.life) {
+            p.active = false;
+            continue;
+        }
+        float damp = std::max(0.0f, 1.0f - p.drag * dtSec);
+        p.vx *= damp;
+        p.vy = p.vy * damp + p.gravity * dtSec;
+        p.x += p.vx * dtSec;
+        p.y += p.vy * dtSec;
+        p.rotRad += p.rotVel * dtSec;
+    }
+
+    for (int i = 0; i < cfg::kMaxShockwaves; ++i) {
+        Shockwave& s = shockwaves_[i];
+        if (!s.active) {
+            continue;
+        }
+        s.age += dtSec;
+        if (s.age >= s.life) {
+            s.active = false;
+        }
+    }
+
+    for (int i = 0; i < cfg::kMaxFloatingTexts; ++i) {
+        FloatingText& t = floatTexts_[i];
+        if (!t.active) {
+            continue;
+        }
+        t.age += dtSec;
+        if (t.age >= t.life) {
+            t.active = false;
+            continue;
+        }
+        t.y += t.vy * dtSec;
+        t.vy *= std::max(0.0f, 1.0f - 3.2f * dtSec);
+    }
+}
+
+void VfxEngine::drawWorld(const GfxEngine& gfx, const PixelFont& font,
+                          float camOffsetX, float camOffsetY) const {
+    for (int i = 0; i < cfg::kMaxShockwaves; ++i) {
+        const Shockwave& s = shockwaves_[i];
+        if (!s.active) {
+            continue;
+        }
+        float t = core::clamp01(s.age / s.life);
+        float eased = core::easeOutCubic(t);
+        float sc = core::lerp(s.startScale, s.endScale, eased);
+        float alpha = std::pow(1.0f - t, 1.5f);
+        gfx.drawSpriteCentered(sprites_ring_shockwave_idx,
+                               camOffsetX + s.x, camOffsetY + s.y,
+                               0.65f, sc, sc, 0.0f, withAlpha(s.color, alpha), 1.0f);
+    }
+
+    for (int i = 0; i < cfg::kMaxParticles; ++i) {
+        const Particle& p = particles_[i];
+        if (!p.active) {
+            continue;
+        }
+        float t = core::clamp01(p.age / p.life);
+        float sc = core::lerp(p.startScale, p.endScale, t);
+        float alpha = 1.0f - t * t;
+        gfx.drawSpriteCentered(sprites_spark_idx,
+                               camOffsetX + p.x, camOffsetY + p.y,
+                               0.70f, sc, sc, p.rotRad, withAlpha(p.color, alpha), 1.0f);
+    }
+
+    for (int i = 0; i < cfg::kMaxFloatingTexts; ++i) {
+        const FloatingText& t = floatTexts_[i];
+        if (!t.active) {
+            continue;
+        }
+        float u = core::clamp01(t.age / t.life);
+        float alpha = (u < 0.65f) ? 1.0f : (1.0f - (u - 0.65f) / 0.35f);
+        font.draw(t.text, camOffsetX + t.x, camOffsetY + t.y,
+                  t.scale, withAlpha(t.color, alpha), TextAlign::Center, 0.78f, true);
+    }
+}
+
+} // namespace plat

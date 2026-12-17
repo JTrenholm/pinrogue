@@ -1,0 +1,99 @@
+#pragma once
+
+#include <3ds.h>
+#include "core/event_bus.h"
+#include "core/rng.h"
+#include "data/constants.h"
+#include "platform_3ds/gfx_engine.h"
+#include "platform_3ds/pixel_font.h"
+
+namespace plat {
+
+struct Particle {
+    float x = 0.0f;
+    float y = 0.0f;
+    float vx = 0.0f;
+    float vy = 0.0f;
+    float age = 0.0f;
+    float life = 0.0f;
+    float startScale = 1.0f;
+    float endScale = 0.0f;
+    float rotRad = 0.0f;
+    float rotVel = 0.0f;
+    float drag = 4.0f;
+    float gravity = 0.0f;
+    u32 color = pal::kWhiteHi;
+    bool active = false;
+};
+
+struct Shockwave {
+    float x = 0.0f;
+    float y = 0.0f;
+    float age = 0.0f;
+    float life = 0.0f;
+    float startScale = 0.4f;
+    float endScale = 1.6f;
+    u32 color = pal::kWhiteHi;
+    bool active = false;
+};
+
+struct FloatingText {
+    float x = 0.0f;
+    float y = 0.0f;
+    float vy = -36.0f;
+    float age = 0.0f;
+    float life = 0.0f;
+    u32 color = pal::kWhiteHi;
+    int scale = 1;
+    char text[16]{};
+    bool active = false;
+};
+
+/**
+ * @brief Fixed-pool visual juice engine (sparks, shockwaves, floating text, trauma shake, hit-stop).
+ */
+class VfxEngine {
+public:
+    void reset();
+
+    void consumeEvents(const core::EventBus& bus, core::Rng& rng,
+                       int hitStopFrames, float shakeScale);
+
+    void update(float dtSec);
+
+    bool isHitStopped() const { return hitStopFrames_ > 0; }
+    void getShakeOffset(float& outX, float& outY) const { outX = shakeX_; outY = shakeY_; }
+
+    void drawWorld(const GfxEngine& gfx, const PixelFont& font,
+                   float camOffsetX, float camOffsetY) const;
+
+private:
+    void spawnParticle(float x, float y, float vx, float vy, float life,
+                       float startScale, float endScale, float rotVel,
+                       float drag, float gravity, u32 color);
+    void spawnBurst(core::Rng& rng, float x, float y, int count,
+                    float minSpeed, float maxSpeed, float minAngle, float maxAngle,
+                    float lifeMin, float lifeMax, float startScale,
+                    u32 primaryColor, u32 secondaryColor, float gravity = 80.0f);
+    void spawnShockwave(float x, float y, float startScale, float endScale,
+                        float life, u32 color);
+    void spawnText(float x, float y, float vy, float life, int scale,
+                   u32 color, const char* fmt, ...);
+    void addTrauma(float amount);
+
+    Particle particles_[cfg::kMaxParticles]{};
+    Shockwave shockwaves_[cfg::kMaxShockwaves]{};
+    FloatingText floatTexts_[cfg::kMaxFloatingTexts]{};
+    int nextParticle_ = 0;
+    int nextShockwave_ = 0;
+    int nextFloatText_ = 0;
+
+    int hitStopFrames_ = 0;
+    float trauma_ = 0.0f;
+    float shakeScale_ = 1.0f;
+    float shakeTime_ = 0.0f;
+    float shakeX_ = 0.0f;
+    float shakeY_ = 0.0f;
+};
+
+} // namespace plat
