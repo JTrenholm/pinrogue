@@ -1,0 +1,57 @@
+#pragma once
+
+#include <3ds.h>
+
+#include "core/event_bus.h"
+#include "data/tuning.h"
+#include "platform_3ds/gfx_engine.h"
+#include "platform_3ds/pixel_font.h"
+#include "platform_3ds/ui_kit.h"
+
+namespace plat {
+
+/**
+ * @brief Bottom-screen 9-slice live physics tuner overlay for cfg::TuningConfig.
+ */
+class DevMenu {
+public:
+    static constexpr int kRowsPerPage = 5;
+    static constexpr int kPageCount = 3;
+
+    void init();
+    void setOpen(bool open);
+    bool isOpen() const { return open_; }
+    void toggle() { setOpen(!open_); }
+
+    bool update(bool touchDown, int tx, int ty, float dtSec,
+                cfg::TuningConfig& tuning, core::EventBus& bus);
+
+    void draw(const GfxEngine& gfx, const PixelFont& font,
+              const cfg::TuningConfig& tuning) const;
+
+private:
+    void clearButtonStates();
+    void syncToggleLabels(const cfg::TuningConfig& tuning);
+
+    bool open_ = false;
+    bool waitTouchRelease_ = false;
+    int page_ = 0;
+
+    float bannerTimer_ = 0.0f;
+    char bannerText_[24]{};
+
+    TouchButton prevBtn_{};
+    TouchButton nextBtn_{};
+    TouchButton minusBtns_[kRowsPerPage]{};
+    TouchButton plusBtns_[kRowsPerPage]{};
+
+    TouchButton wireBtn_{};
+    TouchButton godBtn_{};
+    TouchButton sfxBtn_{};
+
+    TouchButton saveBtn_{};
+    TouchButton resetBtn_{};
+    TouchButton backBtn_{};
+};
+
+} // namespace plat
