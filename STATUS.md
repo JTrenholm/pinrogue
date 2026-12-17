@@ -1,7 +1,8 @@
-﻿# PINROGUE STATUS (Keep <= 35 lines)
+# PINROGUE STATUS (Keep <= 35 lines)
 
 ## Verified Working
-- Step 0: devkitPro 3ds-dev, Azahar, Box2D v2.4.1, Python Pillow .venv, build.ps1, run.ps1, AGENTS.md.
+- Step 0: Toolchain, Box2D v2.4.1, Python Pillow .venv, build.ps1, run.ps1.
+- Slice 1.1: constants.h (Tier 1+2), rng.h, tween.h (ARM11 C++17 verified clean).
 
 ## Locked Files (Do Not Modify Unless Assigned)
 - build.ps1, run.ps1, third_party/box2d/**, AGENTS.md
@@ -13,4 +14,4 @@
 - tools/            : palette.py, build_assets.py, art_bosses_cards.py, font_gen.py
 
 ## Exact Next Slice
-- Slice 1.1 (Aider+Qwen 0%): Create src/data/constants.h, src/core/rng.h, src/core/tween.h.
+- Slice 1.2 (Aider+Qwen 0%): Create src/core/event_bus.h and Tier-3 src/data/tuning.h.

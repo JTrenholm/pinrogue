@@ -9,3 +9,4 @@ third_party/
 *.t3x
 *.cia
 __pycache__/
+.aider*
