@@ -17,4 +17,4 @@
 - tools/            : palette.py, build_assets.py, art_bosses_cards.py, art_ui_icons.py, art_extras.py, font_gen.py
 
 ## Exact Next Slice
-- Slice 2.2 (Antigravity Orchestrator): tables_data.h (260x380 Arcade Crypt) & Box2D PinballWorld.
+- Slice 2.3 (Antigravity Orchestrator): 6-layer GameRenderer (end-pivoted flippers, follow-cam, trails, wireframes) + Live DevMenu.

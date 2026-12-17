@@ -1,15 +1,15 @@
 #include <3ds.h>
-#include <box2d/box2d.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <memory>
 
 #include "core/event_bus.h"
+#include "core/pinball_world.h"
 #include "core/rng.h"
 #include "core/tween.h"
 #include "data/assets_dims.h"
 #include "data/constants.h"
+#include "data/tables_data.h"
 #include "data/tuning.h"
 #include "platform_3ds/gfx_engine.h"
 #include "platform_3ds/pixel_font.h"
@@ -21,23 +21,19 @@
 namespace {
 
 bool runBox2DSmokeCheck() {
-    auto world = std::make_unique<b2World>(b2Vec2(0.0f, 19.5f));
-    b2BodyDef bodyDef;
-    bodyDef.type = b2_dynamicBody;
-    bodyDef.bullet = true;
-    b2Body* ball = world->CreateBody(&bodyDef);
-    if (ball == nullptr) return false;
+    core::PinballWorld world;
+    if (!world.init(data::getArcadeCryptTable(), cfg::defaultTuning())) return false;
+    if (world.spawnBallInShooter(core::BallType::Silver) < 0) return false;
 
-    b2CircleShape circle;
-    circle.m_radius = cfg::pxToM(7.0f);
-    b2FixtureDef fixtureDef;
-    fixtureDef.shape = &circle;
-    fixtureDef.density = 1.0f;
-    fixtureDef.restitution = 0.6f;
-    ball->CreateFixture(&fixtureDef);
-
-    world->Step(cfg::kSubStepDtSec, cfg::kBox2DVelIters, cfg::kBox2DPosIters);
-    return ball->GetPosition().y > 0.0f;
+    core::EventBus bus;
+    core::Rng rng;
+    rng.seed(0xB2D02200u);
+    core::PinballInput input{};
+    for (int i = 0; i < 10; ++i) {
+        bus.clear();
+        world.step(cfg::kFixedDtSec, input, bus, rng);
+    }
+    return world.activeBallCount() == 1;
 }
 
 struct TouchCard {
@@ -206,7 +202,9 @@ void renderBottomDeck(const plat::GfxEngine& gfx, const plat::PixelFont& font,
 
 } // namespace
 
-extern "C" u32 __stacksize__ = 256 * 1024;
+extern "C" {
+u32 __stacksize__ = 256 * 1024;
+}
 
 int main() {
     bool box2dOk = runBox2DSmokeCheck();

@@ -1,0 +1,271 @@
+#pragma once
+
+#include <box2d/box2d.h>
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+#include "core/event_bus.h"
+#include "core/light_show.h"
+#include "core/rng.h"
+#include "data/constants.h"
+#include "data/tables_data.h"
+#include "data/tuning.h"
+
+namespace core {
+
+enum class BallType : uint8_t {
+    Silver = 0,
+    Volt,
+    Iron,
+    Mini
+};
+
+struct PinballInput {
+    bool leftFlipper = false;
+    bool rightFlipper = false;
+    bool plungerHeld = false;
+    float nudgeX = 0.0f;
+    float nudgeY = 0.0f;
+};
+
+struct BallSnapshot {
+    static constexpr int kTrailLen = 10;
+
+    bool active = false;
+    BallType type = BallType::Silver;
+    float xPx = 0.0f;
+    float yPx = 0.0f;
+    float vxPx = 0.0f;
+    float vyPx = 0.0f;
+    float radiusPx = 7.0f;
+    bool captured = false;
+    data::Vec2 trail[kTrailLen]{};
+    int trailHead = 0;
+    int trailCount = 0;
+
+    data::Vec2 trailPointNewestFirst(int i) const {
+        if (i < 0 || i >= trailCount) return {xPx, yPx};
+        int idx = (trailHead - 1 - i + kTrailLen * 2) % kTrailLen;
+        return trail[idx];
+    }
+};
+
+struct FlipperSnapshot {
+    float pivotXPx = 0.0f;
+    float pivotYPx = 0.0f;
+    float angleRad = 0.0f;
+    float lengthPx = 40.0f;
+    bool isRight = false;
+    bool pressed = false;
+};
+
+struct BumperSnapshot {
+    float xPx = 0.0f;
+    float yPx = 0.0f;
+    float radiusPx = 13.0f;
+    bool isAmber = false;
+    float flashTimer = 0.0f;
+    float recoil01 = 0.0f;
+};
+
+struct SlingshotSnapshot {
+    data::Vec2 vertsPx[3]{};
+    bool isRight = false;
+    float flashTimer = 0.0f;
+};
+
+enum class WireKind : uint8_t {
+    Wall = 0,
+    OneWayGate,
+    Bumper,
+    Slingshot,
+    Flipper,
+    Ball,
+    Hole,
+    Spinner
+};
+
+struct WireSegment {
+    float x1 = 0.0f;
+    float y1 = 0.0f;
+    float x2 = 0.0f;
+    float y2 = 0.0f;
+    uint8_t kind = 0;
+};
+
+struct WireCircle {
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+    uint8_t kind = 0;
+};
+
+struct WirePoly {
+    data::Vec2 verts[8]{};
+    int count = 0;
+    uint8_t kind = 0;
+};
+
+class PinballWorld {
+public:
+    PinballWorld() = default;
+    ~PinballWorld();
+
+    PinballWorld(const PinballWorld&) = delete;
+    PinballWorld& operator=(const PinballWorld&) = delete;
+
+    bool init(const data::TableDef& table, const cfg::TuningConfig& tuning);
+    void shutdown();
+    void reset();
+    void applyTuning(const cfg::TuningConfig& tuning);
+
+    int spawnBall(float xPx, float yPx, BallType type = BallType::Silver,
+                  float vxMps = 0.0f, float vyMps = 0.0f);
+    int spawnBallInShooter(BallType type = BallType::Silver);
+    void clearBalls();
+
+    void step(float dtSec, const PinballInput& input, EventBus& bus, Rng& rng);
+
+    const data::TableDef& table() const { return *table_; }
+    const cfg::TuningConfig& tuning() const { return tuning_; }
+
+    int activeBallCount() const;
+    constexpr int maxBalls() const { return cfg::kMaxBalls; }
+    const BallSnapshot& ball(int i) const { return ballSnaps_[i]; }
+
+    const FlipperSnapshot& leftFlipper() const { return flipperSnaps_[0]; }
+    const FlipperSnapshot& rightFlipper() const { return flipperSnaps_[1]; }
+    const FlipperSnapshot& flipper(int i) const { return flipperSnaps_[i]; }
+
+    int bumperCount() const { return table_ ? table_->bumperCount : 0; }
+    const BumperSnapshot& bumper(int i) const { return bumperSnaps_[i]; }
+
+    int slingshotCount() const { return table_ ? table_->slingshotCount : 0; }
+    const SlingshotSnapshot& slingshot(int i) const { return slingshotSnaps_[i]; }
+
+    float plungerCharge01() const { return plungerCharge01_; }
+    float spinnerAngleRad() const { return spinnerAngleRad_; }
+    float ballSaveTimer() const { return ballSaveTimer_; }
+    bool isTilted() const { return tilted_; }
+    float nudgeHeat() const { return nudgeHeat_; }
+    int comboCount() const { return comboCount_; }
+
+    int ledCount() const { return table_ ? table_->ledCount : 0; }
+    LedState ledState(int i) const { return ledStates_[i]; }
+    data::Vec2 ledPos(int i) const { return table_->leds[i]; }
+    const LightShow& lightShow() const { return lightShow_; }
+
+    const std::vector<WireSegment>& wallSegments() const { return wallSegments_; }
+    const std::vector<WireCircle>& circleFixtures() const { return circleFixtures_; }
+    const std::vector<WirePoly>& polygonFixtures() const { return polygonFixtures_; }
+
+private:
+    enum class HitKind : uint8_t { Bumper = 0, Slingshot, Spinner, Hole };
+
+    struct PendingHit {
+        HitKind kind = HitKind::Bumper;
+        int ballIndex = -1;
+        int targetIndex = -1;
+    };
+
+    struct BallSlot {
+        b2Body* body = nullptr;
+        b2Fixture* fixture = nullptr;
+        bool active = false;
+        BallType type = BallType::Silver;
+        float radiusPx = 7.0f;
+        bool inShooterLane = false;
+        bool captured = false;
+        int capturedHoleIdx = -1;
+        float captureTimer = 0.0f;
+        float holeCooldown = 0.0f;
+    };
+
+    struct FlipperSlot {
+        b2Body* body = nullptr;
+        b2Fixture* fixture = nullptr;
+        b2RevoluteJoint* joint = nullptr;
+        bool prevPressed = false;
+    };
+
+    class ContactListener final : public b2ContactListener {
+    public:
+        explicit ContactListener(PinballWorld* owner) : owner_(owner) {}
+        void BeginContact(b2Contact* contact) override;
+        void PreSolve(b2Contact* contact, const b2Manifold* oldManifold) override;
+    private:
+        PinballWorld* owner_ = nullptr;
+    };
+
+    static constexpr int kMaxPendingHits = 32;
+
+    enum class FixtureKind : uint8_t {
+        Wall = 0, OneWayGate, Bumper, Slingshot, Spinner, Hole, Flipper, Ball
+    };
+
+    static constexpr uintptr_t packFixtureData(FixtureKind kind, int index) {
+        return (static_cast<uintptr_t>(kind) << 8) | static_cast<uintptr_t>(index & 0xFF);
+    }
+    static constexpr FixtureKind unpackFixtureKind(uintptr_t ptr) {
+        return static_cast<FixtureKind>((ptr >> 8) & 0xFF);
+    }
+    static constexpr int unpackFixtureIndex(uintptr_t ptr) {
+        return static_cast<int>(ptr & 0xFF);
+    }
+
+    void buildTableGeometry();
+    void updateFlippers(const PinballInput& input, EventBus& bus);
+    void updatePlunger(const PinballInput& input, Rng& rng);
+    void updateNudge(float dtSec, const PinballInput& input, EventBus& bus);
+    void processPendingHits(EventBus& bus, Rng& rng);
+    void updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng);
+    void syncSnapshotsAndWireframes();
+    void pushTrailSample(BallSnapshot& snap, float xPx, float yPx);
+    void destroyBallSlot(int idx);
+
+    const data::TableDef* table_ = nullptr;
+    cfg::TuningConfig tuning_{};
+
+    ContactListener contactListener_{this};
+    std::unique_ptr<b2World> world_;
+    b2Body* groundBody_ = nullptr;
+
+    BallSlot balls_[cfg::kMaxBalls]{};
+    BallSnapshot ballSnaps_[cfg::kMaxBalls]{};
+    FlipperSlot flippers_[2]{};
+    FlipperSnapshot flipperSnaps_[2]{};
+    BumperSnapshot bumperSnaps_[data::kMaxBumpers]{};
+    float bumperCooldowns_[data::kMaxBumpers]{};
+    SlingshotSnapshot slingshotSnaps_[data::kMaxSlingshots]{};
+    float slingCooldowns_[data::kMaxSlingshots]{};
+
+    PendingHit pendingHits_[kMaxPendingHits]{};
+    int pendingHitCount_ = 0;
+
+    float plungerCharge01_ = 0.0f;
+    bool prevPlungerHeld_ = false;
+    float spinnerAngleRad_ = 0.0f;
+    float spinnerVelRadPerSec_ = 0.0f;
+    float spinnerTickAccum_ = 0.0f;
+    float spinnerCooldown_ = 0.0f;
+
+    float ballSaveTimer_ = 0.0f;
+    bool ballSaveArmed_ = false;
+    float nudgeHeat_ = 0.0f;
+    float nudgeCooldown_ = 0.0f;
+    bool tilted_ = false;
+    int comboCount_ = 0;
+    float comboDecayTimer_ = 0.0f;
+
+    LightShow lightShow_{};
+    LedState ledStates_[data::kMaxLeds]{};
+
+    std::vector<WireSegment> wallSegments_;
+    std::vector<WireCircle> circleFixtures_;
+    std::vector<WirePoly> polygonFixtures_;
+    size_t staticCircleCount_ = 0;
+    size_t staticPolyCount_ = 0;
+};
+
+} // namespace core
