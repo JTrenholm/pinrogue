@@ -439,6 +439,11 @@ def main():
         import art_bosses_cards
         if hasattr(art_bosses_cards, "generate"):
             art_bosses_cards.generate(manifest)
+    if os.path.exists(os.path.join(TOOLS_DIR, "art_ui_icons.py")):
+        import art_ui_icons
+        if hasattr(art_ui_icons, "generate"):
+            art_ui_icons.generate(manifest)
+
 
     if os.path.exists(os.path.join(TOOLS_DIR, "font_gen.py")):
         import font_gen
@@ -464,3 +469,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
