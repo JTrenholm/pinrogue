@@ -2,7 +2,8 @@
 
 ## Verified Working
 - Step 0: Toolchain, Box2D v2.4.1, Python Pillow .venv, build.ps1, run.ps1.
-- Slices 1.1?1.2: constants.h, rng.h, tween.h, event_bus.h, tuning.h (ARM11 C++17 verified clean).
+- Slices 1.1?1.2: constants.h, rng.h, tween.h, event_bus.h, tuning.h.
+- Slice 1.3: tools/palette.py & tools/build_assets.py generate 32 core PNGs, sprites.t3s, assets_dims.h.
 
 ## Locked Files (Do Not Modify Unless Assigned)
 - build.ps1, run.ps1, third_party/box2d/**, AGENTS.md, src/data/constants.h
@@ -14,4 +15,4 @@
 - tools/            : palette.py, build_assets.py, art_bosses_cards.py, font_gen.py
 
 ## Exact Next Slice
-- Slice 1.3 (Aider+Qwen 0%): Create tools/palette.py and tools/build_assets.py.
+- Slice 1.4: Create tools/art_bosses_cards.py and tools/font_gen.py (bosses, 3 cards, 8x8 font.t3s).
