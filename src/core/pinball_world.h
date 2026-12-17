@@ -40,6 +40,11 @@ struct BallSnapshot {
     float vyPx = 0.0f;
     float radiusPx = 7.0f;
     bool captured = false;
+    bool inPlayfield = false;
+    bool onRail = false;
+    float railProgress = 0.0f;
+    bool rescuing = false;
+    float rescueProgress01 = 0.0f;
     data::Vec2 trail[kTrailLen]{};
     int trailHead = 0;
     int trailCount = 0;
@@ -83,7 +88,12 @@ enum class WireKind : uint8_t {
     Flipper,
     Ball,
     Hole,
-    Spinner
+    Spinner,
+    Rollover,
+    DropTarget,
+    AlcoveGate,
+    Post,
+    RampEntry
 };
 
 struct WireSegment {
@@ -122,6 +132,8 @@ public:
 
     int spawnBall(float xPx, float yPx, BallType type = BallType::Silver,
                   float vxMps = 0.0f, float vyMps = 0.0f);
+    int spawnPlayfieldBall(float xPx, float yPx, float vxMps, float vyMps,
+                           BallType type = BallType::Silver);
     int spawnBallInShooter(BallType type = BallType::Silver);
     void clearBalls();
 
@@ -131,6 +143,10 @@ public:
     const cfg::TuningConfig& tuning() const { return tuning_; }
 
     int activeBallCount() const;
+    bool hasBallInShooter() const;
+    int inPlayfieldBallCount() const;
+    bool isBallSaveRescuing() const;
+    int rampClearedCount() const { return rampClearedCount_; }
     constexpr int maxBalls() const { return cfg::kMaxBalls; }
     const BallSnapshot& ball(int i) const { return ballSnaps_[i]; }
 
@@ -143,6 +159,12 @@ public:
 
     int slingshotCount() const { return table_ ? table_->slingshotCount : 0; }
     const SlingshotSnapshot& slingshot(int i) const { return slingshotSnaps_[i]; }
+
+    bool rolloverLit(int i) const;
+    int rolloverLitCount() const;
+    bool dropTargetDown(int i) const;
+    int dropTargetsDownCount() const;
+    bool alcoveUnlocked(int i) const;
 
     float plungerCharge01() const { return plungerCharge01_; }
     float spinnerAngleRad() const { return spinnerAngleRad_; }
@@ -161,7 +183,9 @@ public:
     const std::vector<WirePoly>& polygonFixtures() const { return polygonFixtures_; }
 
 private:
-    enum class HitKind : uint8_t { Bumper = 0, Slingshot, Spinner, Hole };
+    enum class HitKind : uint8_t {
+        Bumper = 0, Slingshot, Spinner, Hole, Rollover, DropTarget, RampEntry
+    };
 
     struct PendingHit {
         HitKind kind = HitKind::Bumper;
@@ -175,11 +199,20 @@ private:
         bool active = false;
         BallType type = BallType::Silver;
         float radiusPx = 7.0f;
-        bool inShooterLane = false;
+        bool inPlayfield = false;
         bool captured = false;
         int capturedHoleIdx = -1;
         float captureTimer = 0.0f;
         float holeCooldown = 0.0f;
+        bool onRail = false;
+        float railProgress = 0.0f;
+        float railSpeedU = 0.78f;
+        float railCooldown = 0.0f;
+        int railTickStep = 0;
+        bool rescuing = false;
+        float rescueTimer = 0.0f;
+        data::Vec2 rescueStartPx{};
+        float stuckSec = 0.0f;
     };
 
     struct FlipperSlot {
@@ -199,9 +232,12 @@ private:
     };
 
     static constexpr int kMaxPendingHits = 32;
+    static constexpr float kRescueDurationSec = 0.75f;
+    static constexpr float kFlipperTorqueScale = 10.0f;
 
     enum class FixtureKind : uint8_t {
-        Wall = 0, OneWayGate, Bumper, Slingshot, Spinner, Hole, Flipper, Ball
+        Wall = 0, OneWayGate, Bumper, Slingshot, Spinner, Hole,
+        Flipper, Ball, Rollover, DropTarget, AlcoveGate, Post, RampEntry
     };
 
     static constexpr uintptr_t packFixtureData(FixtureKind kind, int index) {
@@ -215,8 +251,11 @@ private:
     }
 
     void buildTableGeometry();
+    void updateAlcoveGate(int idx);
+    void setDropTargetActive(int idx, bool active);
+    void unlockAlcove(int idx, EventBus& bus);
     void updateFlippers(const PinballInput& input, EventBus& bus);
-    void updatePlunger(const PinballInput& input, Rng& rng);
+    void updatePlunger(const PinballInput& input);
     void updateNudge(float dtSec, const PinballInput& input, EventBus& bus);
     void processPendingHits(EventBus& bus, Rng& rng);
     void updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng);
@@ -240,6 +279,14 @@ private:
     SlingshotSnapshot slingshotSnaps_[data::kMaxSlingshots]{};
     float slingCooldowns_[data::kMaxSlingshots]{};
 
+    bool rolloverLit_[data::kMaxRollovers]{};
+    float rolloverCooldowns_[data::kMaxRollovers]{};
+    bool dropTargetDown_[data::kMaxDropTargets]{};
+    b2Fixture* dropTargetFixtures_[data::kMaxDropTargets]{};
+    float dropResetTimer_ = 0.0f;
+    bool alcoveUnlocked_[data::kMaxHoles]{};
+    b2Fixture* alcoveGateFixtures_[data::kMaxHoles]{};
+
     PendingHit pendingHits_[kMaxPendingHits]{};
     int pendingHitCount_ = 0;
 
@@ -257,6 +304,7 @@ private:
     bool tilted_ = false;
     int comboCount_ = 0;
     float comboDecayTimer_ = 0.0f;
+    int rampClearedCount_ = 0;
 
     LightShow lightShow_{};
     LedState ledStates_[data::kMaxLeds]{};

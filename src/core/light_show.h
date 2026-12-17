@@ -41,6 +41,9 @@ public:
         flashTimer_ = durationSec;
     }
 
+    bool isFlashing() const { return flashTimer_ > 0.0f; }
+    LedColor flashColor() const { return flashColor_; }
+
     void update(float dtSec, int comboCount = 0) {
         timeSec_ += dtSec;
         combo_ = (comboCount > 0) ? comboCount : 0;
@@ -68,19 +71,14 @@ public:
         const LightMode mode = activeMode();
 
         switch (mode) {
-            case LightMode::Idle: {
-                const int head = static_cast<int>(timeSec_ * 4.5f) % count;
-                if (idx == head) return {LedColor::Cyan, 1.0f};
-                if (idx == (head + count - 1) % count) return {LedColor::Amber, 0.55f};
+            case LightMode::Idle:
                 return {LedColor::Off, 0.0f};
-            }
             case LightMode::Combo: {
                 const float speed = 6.5f + static_cast<float>(combo_ > 12 ? 12 : combo_) * 0.75f;
                 const int step = static_cast<int>(timeSec_ * speed);
                 const int head = step % count;
                 if (idx == head) return {LedColor::Cyan, 1.0f};
                 if (idx == (head + count / 2) % count) return {LedColor::Amber, 0.85f};
-                if (((idx + step) & 3) == 0) return {LedColor::Violet, 0.5f};
                 return {LedColor::Off, 0.0f};
             }
             case LightMode::BossAlert: {

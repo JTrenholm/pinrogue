@@ -25,46 +25,62 @@
 
 namespace {
 
-struct DeckCard {
-    plat::TouchButton btn{};
-    size_t spriteIdx = 0;
-    u32 barColor = plat::pal::kCyanBright;
-    float charge01 = 1.0f;
+constexpr int kMaxHandCards = 6;
+constexpr int kVisibleSlots = 3;
 
-    void init(float x, size_t sprite, const char* label, u32 color) {
-        btn.init(x, 28.0f, static_cast<float>(asset_dims::kCardVoltW),
-                 static_cast<float>(asset_dims::kCardVoltH), label, 0, 1, plat::pal::kWhiteHi);
-        spriteIdx = sprite;
-        barColor = color;
+enum class CardId : uint8_t { Empty = 0, Volt, Split, Magnet };
+
+struct CardMeta {
+    const char* name;
+    const char* desc;
+    size_t spriteIdx;
+    u32 color;
+};
+
+CardMeta cardMeta(CardId id) {
+    switch (id) {
+        case CardId::Volt:   return {"VOLT",   "VOLT SURGE", sprites_card_volt_idx,   plat::pal::kCyanBright};
+        case CardId::Split:  return {"SPLIT",  "MINI SPLIT", sprites_card_split_idx,  plat::pal::kVioletBright};
+        case CardId::Magnet: return {"MAGNET", "MAG FIELD",  sprites_card_magnet_idx, plat::pal::kAmber};
+        default:             return {"EMPTY",  "LOCKED",     0,                       plat::pal::kSteelMid};
     }
-    void resetTouch() {
-        btn.pressed = btn.hovered = btn.prevTouchDown = false;
-        btn.scaleSpring.target = 1.0f;
+}
+
+struct HandState {
+    CardId ids[kMaxHandCards]{};
+    float charge01[kMaxHandCards]{};
+    int count = 0;
+    int page = 0;
+
+    void resetStarter() {
+        for (int i = 0; i < kMaxHandCards; ++i) { ids[i] = CardId::Empty; charge01[i] = 0.0f; }
+        ids[0] = CardId::Volt;
+        count = 1;
+        page = 0;
     }
-    bool update(bool touchDown, int tx, int ty, float dtSec) {
-        charge01 = std::min(1.0f, charge01 + dtSec / 1.4f);
-        if (!btn.update(touchDown, tx, ty, dtSec)) return false;
-        charge01 = 0.0f;
+    bool hasCard(CardId id) const {
+        for (int i = 0; i < count; ++i) if (ids[i] == id) return true;
+        return false;
+    }
+    bool unlockCard(CardId id) {
+        if (id == CardId::Empty || hasCard(id) || count >= kMaxHandCards) return false;
+        ids[count] = id;
+        charge01[count] = 0.0f;
+        ++count;
         return true;
+    }
+    void addChargeAll(float delta) {
+        for (int i = 0; i < count; ++i) charge01[i] = std::min(1.0f, charge01[i] + delta);
     }
 };
 
-const core::BallSnapshot* findPrimaryBall(const core::PinballWorld& world) {
+const core::BallSnapshot* findPlayfieldBall(const core::PinballWorld& world) {
     const core::BallSnapshot* best = nullptr;
     for (int i = 0; i < world.maxBalls(); ++i) {
         const core::BallSnapshot& b = world.ball(i);
-        if (b.active && (!best || b.yPx > best->yPx)) best = &b;
+        if (b.active && b.inPlayfield && !b.captured && (!best || b.yPx > best->yPx)) best = &b;
     }
     return best;
-}
-
-bool hasBallInShooter(const core::PinballWorld& world) {
-    const float shooterX = world.table().shooterLaneMinXPx;
-    for (int i = 0; i < world.maxBalls(); ++i) {
-        const core::BallSnapshot& b = world.ball(i);
-        if (b.active && b.xPx >= shooterX) return true;
-    }
-    return false;
 }
 
 void syncWireButton(plat::TouchButton& btn, bool showWireframes) {
@@ -74,22 +90,50 @@ void syncWireButton(plat::TouchButton& btn, bool showWireframes) {
 }
 
 void renderCommandDeck(const plat::GfxEngine& gfx, const plat::PixelFont& font,
-                       const char* statusLine, const DeckCard cards[3],
+                       const char* statusLine, const HandState& hand,
+                       const plat::TouchButton slotBtns[kVisibleSlots],
+                       const plat::TouchButton& prevPageBtn, const plat::TouchButton& nextPageBtn,
                        const plat::TouchButton& wireBtn, const plat::TouchButton& ballBtn,
                        const plat::TouchButton& devBtn, float fadeAlpha) {
     plat::drawNineSlice(gfx, sprites_panel_9slice_idx, 4.0f, 4.0f, 312.0f, 232.0f, 8, 0.20f);
-    font.draw(statusLine, 160.0f, 14.0f, 1, plat::pal::kGoldHi, plat::TextAlign::Center, 0.85f);
-    for (int i = 0; i < 3; ++i) {
-        const DeckCard& c = cards[i];
-        const float sc = std::max(0.85f, std::min(1.12f, c.btn.scaleSpring.value));
-        const float cx = c.btn.x + c.btn.w * 0.5f, cy = c.btn.y + c.btn.h * 0.5f;
-        const bool active = c.btn.pressed && c.btn.hovered;
-        gfx.drawSpriteCentered(c.spriteIdx, cx, cy, 0.45f, sc, sc, 0.0f,
-                               active ? c.barColor : 0xFFFFFFFFu, active ? 0.20f : 0.0f);
-        font.draw(c.btn.label, cx, 142.0f, 1, plat::pal::kWhiteHi, plat::TextAlign::Center, 0.85f);
-        plat::drawChargeBar(gfx, c.btn.x + 4.0f, 154.0f, c.btn.w - 8.0f, 10.0f,
-                            c.charge01, c.barColor, plat::pal::kBgDeep, 0.65f);
+    prevPageBtn.draw(gfx, font, 0.60f);
+    nextPageBtn.draw(gfx, font, 0.60f);
+    font.draw(statusLine, 160.0f, 12.0f, 1, plat::pal::kGoldHi, plat::TextAlign::Center, 0.85f);
+
+    const int base = hand.page * kVisibleSlots;
+    for (int i = 0; i < kVisibleSlots; ++i) {
+        const int idx = base + i;
+        const plat::TouchButton& b = slotBtns[i];
+        const float cx = b.x + b.w * 0.5f, cy = b.y + b.h * 0.5f;
+        const CardId id = (idx < hand.count) ? hand.ids[idx] : CardId::Empty;
+        if (id == CardId::Empty) {
+            plat::drawNineSlice(gfx, sprites_panel_9slice_idx, b.x, b.y, b.w, b.h, 8, 0.45f);
+            font.draw("EMPTY", cx, b.y + 42.0f, 1, plat::pal::kSteelMid, plat::TextAlign::Center, 0.85f);
+            font.drawf(cx, b.y + 56.0f, 1, plat::pal::kSteelLight, plat::TextAlign::Center, 0.85f, "SLOT %d", idx + 1);
+            plat::drawChargeBar(gfx, b.x + 4.0f, 154.0f, b.w - 8.0f, 10.0f, 0.0f,
+                                plat::pal::kSteelMid, plat::pal::kBgDeep, 0.65f);
+            continue;
+        }
+        const CardMeta meta = cardMeta(id);
+        const float ch = hand.charge01[idx];
+        const bool ready = ch >= 0.999f;
+        const float sc = std::max(0.85f, std::min(1.12f, b.scaleSpring.value));
+        const bool active = ready && b.pressed && b.hovered;
+        gfx.drawSpriteCentered(meta.spriteIdx, cx, cy, 0.45f, sc, sc, 0.0f,
+                               ready ? (active ? meta.color : 0xFFFFFFFFu) : plat::pal::kBgDeep,
+                               ready ? (active ? 0.22f : 0.0f) : 0.55f);
+        font.draw(meta.desc, cx, b.y + 78.0f, 1, ready ? plat::pal::kWhiteHi : plat::pal::kSteelLight,
+                  plat::TextAlign::Center, 0.85f);
+        font.drawf(cx, b.y + 92.0f, 1, ready ? meta.color : plat::pal::kSteelMid, plat::TextAlign::Center,
+                   0.85f, ready ? "READY!" : "%d%%", static_cast<int>(ch * 100.0f));
+        font.draw(meta.name, cx, 142.0f, 1, ready ? plat::pal::kGoldHi : plat::pal::kSteelLight,
+                  plat::TextAlign::Center, 0.85f);
+        plat::drawChargeBar(gfx, b.x + 4.0f, 154.0f, b.w - 8.0f, 10.0f, ch,
+                            ready ? meta.color : plat::pal::kSteelMid, plat::pal::kBgDeep, 0.65f);
     }
+
+    font.drawf(160.0f, 167.0f, 1, plat::pal::kCyanHi, plat::TextAlign::Center, 0.85f,
+               "HAND %d/%d  PG %d/2", hand.count, kMaxHandCards, hand.page + 1);
     wireBtn.draw(gfx, font, 0.60f);
     ballBtn.draw(gfx, font, 0.60f);
     devBtn.draw(gfx, font, 0.60f);
@@ -98,39 +142,76 @@ void renderCommandDeck(const plat::GfxEngine& gfx, const plat::PixelFont& font,
 }
 
 void processBusFeedback(const core::EventBus& bus, core::LightShow& lightShow,
+                        const core::PinballWorld& world, HandState& hand,
                         core::SmoothCounter& xpCounter, char* statusLine, size_t statusSize) {
     for (int i = 0; i < bus.size(); ++i) {
         const core::GameEvent& e = bus[i];
         switch (e.type) {
             case core::EventType::BumperHit:
                 xpCounter.target += std::max(1, e.valueInt) * 25;
+                hand.addChargeAll(0.10f);
                 lightShow.triggerFlash(e.tag ? core::LedColor::Amber : core::LedColor::Cyan, 0.14f);
                 std::snprintf(statusLine, statusSize, "BUMPER COMBO %dX!", std::max(1, e.valueInt));
                 break;
             case core::EventType::SlingshotHit:
                 xpCounter.target += 15;
+                hand.addChargeAll(0.06f);
                 lightShow.triggerFlash(core::LedColor::Amber, 0.12f);
                 break;
             case core::EventType::SpinnerTick:
                 xpCounter.target += 10;
-                lightShow.triggerFlash(core::LedColor::Violet, 0.10f);
+                hand.addChargeAll(0.03f);
                 break;
-            case core::EventType::HoleCaptured:
-                xpCounter.target += 100;
-                lightShow.triggerFlash(core::LedColor::Violet, 0.22f);
-                std::snprintf(statusLine, statusSize, "HOLE CAPTURED +100 XP!");
+            case core::EventType::RampCleared:
+                xpCounter.target += 200;
+                hand.addChargeAll(0.30f);
+                if (hand.unlockCard(CardId::Magnet)) {
+                    std::snprintf(statusLine, statusSize, "RAMP +1X! UNLOCKED MAGNET!");
+                } else {
+                    std::snprintf(statusLine, statusSize, "RAMP +1X! +200 XP");
+                }
                 break;
+            case core::EventType::BarrierHit:
+                hand.addChargeAll(0.12f);
+                if (e.tag == 1) {
+                    xpCounter.target += 40;
+                    std::snprintf(statusLine, statusSize, "DROP TARGETS %d/3", e.valueInt);
+                } else if (e.tag == 2) {
+                    xpCounter.target += 25;
+                    std::snprintf(statusLine, statusSize, "TOP LANES %d/3  L/R SHIFT", e.valueInt);
+                }
+                break;
+            case core::EventType::BarrierShattered:
+                xpCounter.target += 120;
+                if (e.tag == 0 && hand.unlockCard(CardId::Magnet)) {
+                    std::snprintf(statusLine, statusSize, "SHOP OPEN + MAGNET CARD!");
+                } else if (e.tag == 1 && hand.unlockCard(CardId::Split)) {
+                    std::snprintf(statusLine, statusSize, "MULTI OPEN + SPLIT CARD!");
+                } else {
+                    std::snprintf(statusLine, statusSize, (e.tag == 0) ? "SHOP ALCOVE OPEN!" : "MULTIBALL ALCOVE OPEN!");
+                }
+                break;
+            case core::EventType::HoleCaptured: {
+                xpCounter.target += 150;
+                hand.addChargeAll(0.25f);
+                const bool isShop = (e.tag == static_cast<uint8_t>(data::HoleKind::Shop));
+                lightShow.triggerFlash(isShop ? core::LedColor::Amber : core::LedColor::Violet, 0.30f);
+                std::snprintf(statusLine, statusSize, isShop ? "SHOP ALCOVE +150 XP!" : "MULTIBALL ALCOVE +150 XP!");
+                break;
+            }
             case core::EventType::CardCast:
                 lightShow.triggerFlash((e.tag == 0) ? core::LedColor::Cyan
                     : ((e.tag == 1) ? core::LedColor::Violet : core::LedColor::Amber), 0.22f);
                 break;
             case core::EventType::BallSaved:
-                lightShow.triggerFlash(core::LedColor::Cyan, 0.22f);
-                std::snprintf(statusLine, statusSize, "BALL SAVED! HOLD A");
+                lightShow.triggerFlash(core::LedColor::Cyan, 0.35f);
+                std::snprintf(statusLine, statusSize, "BALL SAVED! LAUNCH!");
                 break;
             case core::EventType::BallDrained:
                 lightShow.triggerFlash(core::LedColor::Crimson, 0.20f);
-                std::snprintf(statusLine, statusSize, "BALL DRAINED! TAP A/BALL");
+                std::snprintf(statusLine, statusSize,
+                              (world.activeBallCount() == 0) ? "DRAINED! PRESS A FOR BALL" : "EXTRA BALL LOST (%d LEFT)",
+                              world.activeBallCount());
                 break;
             case core::EventType::NudgeWarn:
                 lightShow.triggerFlash(core::LedColor::Amber, 0.16f);
@@ -180,20 +261,26 @@ int main() {
     rng.seed(0xC0DE2300u);
     core::LightShow lightShow;
     core::SmoothCounter xpCounter{};
+    HandState hand;
+    hand.resetStarter();
 
-    DeckCard cards[3];
-    cards[0].init(14.0f, sprites_card_volt_idx, "VOLT", plat::pal::kCyanBright);
-    cards[1].init(116.0f, sprites_card_split_idx, "SPLIT", plat::pal::kVioletBright);
-    cards[2].init(218.0f, sprites_card_magnet_idx, "MAGNET", plat::pal::kAmber);
+    plat::TouchButton slotBtns[kVisibleSlots]{};
+    const float cardXs[kVisibleSlots] = {14.0f, 116.0f, 218.0f};
+    for (int i = 0; i < kVisibleSlots; ++i) {
+        slotBtns[i].init(cardXs[i], 28.0f, static_cast<float>(asset_dims::kCardVoltW),
+                         static_cast<float>(asset_dims::kCardVoltH), "", 0, 1, plat::pal::kWhiteHi);
+    }
 
-    plat::TouchButton wireBtn, ballBtn, devBtn;
-    wireBtn.init(14.0f, 178.0f, 92.0f, 42.0f, "WIRE", sprites_panel_9slice_idx, 1, plat::pal::kCyanHi);
-    ballBtn.init(114.0f, 178.0f, 92.0f, 42.0f, "BALL", sprites_panel_9slice_idx, 1, plat::pal::kWhiteHi);
-    devBtn.init(214.0f, 178.0f, 92.0f, 42.0f, "DEV", sprites_panel_gold_9slice_idx, 1, plat::pal::kGoldHi);
+    plat::TouchButton prevPageBtn, nextPageBtn, wireBtn, ballBtn, devBtn;
+    prevPageBtn.init(10.0f, 7.0f, 24.0f, 18.0f, "<", sprites_panel_9slice_idx, 1, plat::pal::kCyanHi);
+    nextPageBtn.init(286.0f, 7.0f, 24.0f, 18.0f, ">", sprites_panel_9slice_idx, 1, plat::pal::kCyanHi);
+    wireBtn.init(14.0f, 182.0f, 92.0f, 38.0f, "WIRE", sprites_panel_9slice_idx, 1, plat::pal::kCyanHi);
+    ballBtn.init(114.0f, 182.0f, 92.0f, 38.0f, "BALL", sprites_panel_9slice_idx, 1, plat::pal::kWhiteHi);
+    devBtn.init(214.0f, 182.0f, 92.0f, 38.0f, "DEV", sprites_panel_gold_9slice_idx, 1, plat::pal::kGoldHi);
     devBtn.pressedTint = plat::pal::kAmber;
     syncWireButton(wireBtn, tuning.showWireframes);
 
-    char statusLine[48] = "HOLD A:LAUNCH  L/R:FLIP  X:+BALL";
+    char statusLine[48] = "HOLD A TO LAUNCH  L/R:FLIP";
     float elapsedSec = 0.0f, prevCpadMag = 0.0f, voltTimer = 0.0f, magnetTimer = 0.0f;
     bool sandboxGravityDirty = false, waitDeckTouchRelease = false;
     int multiBallCycle = 0;
@@ -217,8 +304,7 @@ int main() {
         if (kDown & KEY_SELECT) {
             if ((kHeld & KEY_L) && (kHeld & KEY_R)) {
                 devMenu.toggle();
-                if (devMenu.isOpen()) { for (int i = 0; i < 3; ++i) cards[i].resetTouch(); }
-                else { waitDeckTouchRelease = true; }
+                if (!devMenu.isOpen()) waitDeckTouchRelease = true;
             } else {
                 renderer.toggleCameraMode();
                 std::snprintf(statusLine, sizeof(statusLine),
@@ -231,10 +317,10 @@ int main() {
         core::PinballInput input{};
         input.leftFlipper = (kHeld & (KEY_L | KEY_ZL)) != 0;
         input.rightFlipper = (kHeld & (KEY_R | KEY_ZR)) != 0;
-        if ((kDown & KEY_A) && world->activeBallCount() == 0) {
+        if ((kDown & (KEY_A | KEY_DDOWN)) && world->activeBallCount() == 0) {
             world->spawnBallInShooter(core::BallType::Silver);
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
-            std::snprintf(statusLine, sizeof(statusLine), "BALL READY - HOLD A TO LAUNCH");
+            std::snprintf(statusLine, sizeof(statusLine), "HOLD A TO LAUNCH");
         } else {
             input.plungerHeld = (kHeld & (KEY_A | KEY_DDOWN)) != 0;
         }
@@ -251,12 +337,17 @@ int main() {
             static constexpr core::BallType kTypes[3] = {
                 core::BallType::Silver, core::BallType::Volt, core::BallType::Iron
             };
-            const core::BallType bType = kTypes[multiBallCycle++ % 3];
-            if (!hasBallInShooter(*world)) world->spawnBallInShooter(bType);
-            else world->spawnBall(world->table().centerlineX + rng.rangeFloat(-18.0f, 18.0f),
-                                  78.0f, bType, rng.rangeFloat(-1.5f, 1.5f), 1.5f);
+            const auto& kick = world->table().kickoutSpawnPx;
+            world->spawnPlayfieldBall(kick.x + rng.rangeFloat(-12.0f, 12.0f), kick.y,
+                                      rng.rangeFloat(-2.5f, 2.5f), 4.2f, kTypes[multiBallCycle++ % 3]);
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
-            std::snprintf(statusLine, sizeof(statusLine), "MULTIBALL %d ACTIVE!", world->activeBallCount());
+        }
+        if (kDown & KEY_Y) {
+            hand.unlockCard(CardId::Split);
+            hand.unlockCard(CardId::Magnet);
+            hand.addChargeAll(1.0f);
+            std::snprintf(statusLine, sizeof(statusLine), "DEV: DECK FILLED + CHARGED");
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         }
 
         if (devMenu.isOpen()) {
@@ -269,26 +360,41 @@ int main() {
         } else if (waitDeckTouchRelease) {
             if (!touchDown) waitDeckTouchRelease = false;
         } else {
-            for (int i = 0; i < 3; ++i) {
-                if (!cards[i].update(touchDown, touch.px, touch.py, dt)) continue;
-                const core::BallSnapshot* primary = findPrimaryBall(*world);
-                const float fx = primary ? primary->xPx : world->table().centerlineX;
-                const float fy = primary ? primary->yPx : 180.0f;
-                bus.push({core::EventType::CardCast, fx, fy, 1.0f, i, static_cast<uint8_t>(i)});
-                if (i == 0) {
+            if (prevPageBtn.update(touchDown, touch.px, touch.py, dt)) {
+                hand.page = (hand.page + 1) % 2;
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+            }
+            if (nextPageBtn.update(touchDown, touch.px, touch.py, dt)) {
+                hand.page = (hand.page + 1) % 2;
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+            }
+            const int base = hand.page * kVisibleSlots;
+            for (int i = 0; i < kVisibleSlots; ++i) {
+                if (!slotBtns[i].update(touchDown, touch.px, touch.py, dt)) continue;
+                const int idx = base + i;
+                if (idx >= hand.count || hand.charge01[idx] < 0.999f) continue;
+                hand.charge01[idx] = 0.0f;
+                const CardId id = hand.ids[idx];
+                const core::BallSnapshot* primary = findPlayfieldBall(*world);
+                const auto& kick = world->table().kickoutSpawnPx;
+                const float fx = primary ? primary->xPx : kick.x;
+                const float fy = primary ? primary->yPx : kick.y;
+                const uint8_t tag = (id == CardId::Volt) ? 0 : ((id == CardId::Split) ? 1 : 2);
+                bus.push({core::EventType::CardCast, fx, fy, 1.0f, idx, tag});
+                if (id == CardId::Volt) {
                     if (world->activeBallCount() == 0) {
-                        world->spawnBall(world->table().centerlineX, 220.0f, core::BallType::Volt, 0.0f, -9.0f);
+                        world->spawnPlayfieldBall(world->table().centerlineX, 220.0f, 0.0f, -9.0f, core::BallType::Volt);
                     }
                     voltTimer = 0.28f;
                     std::snprintf(statusLine, sizeof(statusLine), "VOLT SURGE!");
-                } else if (i == 1) {
+                } else if (id == CardId::Split) {
                     if (world->activeBallCount() < cfg::kMaxBalls) {
-                        const float sx = std::max(22.0f, std::min(216.0f, fx + ((fx < 119.0f) ? 10.0f : -10.0f)));
-                        world->spawnBall(sx, std::max(44.0f, fy - 4.0f), core::BallType::Mini,
-                                         (fx < 119.0f) ? 2.6f : -2.6f, -5.8f);
+                        const float sx = primary ? std::max(24.0f, std::min(214.0f, fx + ((fx < 119.0f) ? 12.0f : -12.0f))) : kick.x;
+                        const float sy = primary ? std::max(44.0f, fy - 4.0f) : kick.y;
+                        world->spawnPlayfieldBall(sx, sy, (fx < 119.0f) ? 2.6f : -2.6f, -4.8f, core::BallType::Mini);
                     }
                     std::snprintf(statusLine, sizeof(statusLine), "SPLIT MINI BALL!");
-                } else {
+                } else if (id == CardId::Magnet) {
                     magnetTimer = 1.25f;
                     std::snprintf(statusLine, sizeof(statusLine), "MAGNET FIELD ACTIVE!");
                 }
@@ -300,13 +406,12 @@ int main() {
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
             }
             if (ballBtn.update(touchDown, touch.px, touch.py, dt)) {
-                if (hasBallInShooter(*world) || world->activeBallCount() >= cfg::kMaxBalls) world->clearBalls();
+                world->clearBalls();
                 world->spawnBallInShooter(core::BallType::Silver);
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
-                std::snprintf(statusLine, sizeof(statusLine), "FRESH BALL IN SHOOTER");
+                std::snprintf(statusLine, sizeof(statusLine), "HOLD A TO LAUNCH");
             }
             if (devBtn.update(touchDown, touch.px, touch.py, dt)) {
-                for (int i = 0; i < 3; ++i) cards[i].resetTouch();
                 devMenu.setOpen(true);
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
             }
@@ -318,10 +423,10 @@ int main() {
                 if (voltTimer > 0.0f) { voltTimer = std::max(0.0f, voltTimer - dt); temp.gravityMps2 = -28.0f; }
                 if (magnetTimer > 0.0f) {
                     magnetTimer = std::max(0.0f, magnetTimer - dt);
-                    const core::BallSnapshot* primary = findPrimaryBall(*world);
-                    const float py = primary ? primary->yPx : 120.0f;
+                    const core::BallSnapshot* primary = findPlayfieldBall(*world);
+                    const float py = primary ? primary->yPx : 122.0f;
                     temp.ballLinearDamping = std::max(tuning.ballLinearDamping, 2.4f);
-                    temp.gravityMps2 = (py > 132.0f) ? -18.0f : ((py < 108.0f) ? 10.0f : 0.0f);
+                    temp.gravityMps2 = (py > 134.0f) ? -18.0f : ((py < 110.0f) ? 10.0f : 0.0f);
                 }
                 world->applyTuning(temp);
                 sandboxGravityDirty = true;
@@ -332,12 +437,7 @@ int main() {
             world->step(dt, input, bus, rng);
         }
 
-        if (world->isTilted()) lightShow.setBaseMode(core::LightMode::Tilt);
-        else if (world->activeBallCount() > 1) lightShow.setBaseMode(core::LightMode::Multiball);
-        else if (world->comboCount() >= 2) lightShow.setBaseMode(core::LightMode::Combo);
-        else lightShow.setBaseMode(core::LightMode::Idle);
-
-        processBusFeedback(bus, lightShow, xpCounter, statusLine, sizeof(statusLine));
+        processBusFeedback(bus, lightShow, *world, hand, xpCounter, statusLine, sizeof(statusLine));
         lightShow.update(dt, world->comboCount());
         vfx.consumeEvents(bus, rng, tuning.hitStopFrames, tuning.shakeScale);
         sfx.consumeEvents(bus, tuning.sfxEnabled);
@@ -359,7 +459,8 @@ int main() {
             plat::drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kBottomScreenWidthPx),
                                   static_cast<float>(cfg::kBottomScreenHeightPx));
         } else {
-            renderCommandDeck(gfx, font, statusLine, cards, wireBtn, ballBtn, devBtn, fadeAlpha);
+            renderCommandDeck(gfx, font, statusLine, hand, slotBtns, prevPageBtn, nextPageBtn,
+                              wireBtn, ballBtn, devBtn, fadeAlpha);
         }
         gfx.endFrame();
     }
@@ -369,3 +470,4 @@ int main() {
     gfx.shutdown();
     return 0;
 }
+

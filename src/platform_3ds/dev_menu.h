@@ -11,12 +11,13 @@
 namespace plat {
 
 /**
- * @brief Bottom-screen 9-slice live physics tuner overlay for cfg::TuningConfig.
+ * @brief Bottom-screen 9-slice live physics tuner overlay with presets and hints.
  */
 class DevMenu {
 public:
     static constexpr int kRowsPerPage = 5;
     static constexpr int kPageCount = 3;
+    static constexpr int kPresetCount = 3;
 
     void init();
     void setOpen(bool open);
@@ -31,17 +32,21 @@ public:
 
 private:
     void clearButtonStates();
+    void syncPresetButtons();
     void syncToggleLabels(const cfg::TuningConfig& tuning);
 
     bool open_ = false;
     bool waitTouchRelease_ = false;
     int page_ = 0;
+    int activePreset_ = 0;
+    const char* hintText_ = nullptr;
 
     float bannerTimer_ = 0.0f;
     char bannerText_[24]{};
 
     TouchButton prevBtn_{};
     TouchButton nextBtn_{};
+    TouchButton presetBtns_[kPresetCount]{};
     TouchButton minusBtns_[kRowsPerPage]{};
     TouchButton plusBtns_[kRowsPerPage]{};
 

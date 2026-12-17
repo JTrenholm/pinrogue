@@ -17,6 +17,7 @@ enum class KnobKind : uint8_t {
 
 struct KnobDef {
     const char* label;
+    const char* hint;
     KnobKind kind;
     float step;
     float minVal;
@@ -28,25 +29,40 @@ struct KnobDef {
 
 constexpr KnobDef kKnobs[] = {
     // Page 0
-    { "GRAVITY",  KnobKind::Float, 0.5f,   8.0f,  32.0f, "%.1f", &cfg::TuningConfig::gravityMps2,          nullptr },
-    { "FLIP UP",  KnobKind::Float, 1.0f,  10.0f,  40.0f, "%.0f", &cfg::TuningConfig::flipperUpRadPerSec,   nullptr },
-    { "FLIP DN",  KnobKind::Float, 1.0f, -30.0f,  -6.0f, "%.0f", &cfg::TuningConfig::flipperDownRadPerSec, nullptr },
-    { "FLIP TRQ", KnobKind::Float, 2.0f,  15.0f,  90.0f, "%.0f", &cfg::TuningConfig::flipperMaxTorqueNm,   nullptr },
-    { "BALL RST", KnobKind::Float, 0.05f,  0.10f,  0.90f,"%.2f", &cfg::TuningConfig::ballRestitution,      nullptr },
+    { "GRAVITY",  "GRAVITY: BALL FALL SPEED",         KnobKind::Float, 0.5f,   8.0f,  32.0f, "%.1f", &cfg::TuningConfig::gravityMps2,          nullptr },
+    { "FLIP UP",  "FLIP UP: FLIPPER SNAP POWER",      KnobKind::Float, 1.0f,  10.0f,  40.0f, "%.0f", &cfg::TuningConfig::flipperUpRadPerSec,   nullptr },
+    { "FLIP DN",  "FLIP DN: FLIPPER RETURN SPEED",    KnobKind::Float, 1.0f, -30.0f,  -6.0f, "%.0f", &cfg::TuningConfig::flipperDownRadPerSec, nullptr },
+    { "FLIP TRQ", "FLIP TRQ: BALL STRIKE FORCE",      KnobKind::Float, 2.0f,  15.0f,  90.0f, "%.0f", &cfg::TuningConfig::flipperMaxTorqueNm,   nullptr },
+    { "BALL RST", "BALL RST: BALL BOUNCINESS",        KnobKind::Float, 0.05f,  0.10f,  0.90f,"%.2f", &cfg::TuningConfig::ballRestitution,      nullptr },
     // Page 1
-    { "MAX SPD",  KnobKind::Float, 1.0f,  12.0f,  40.0f, "%.0f", &cfg::TuningConfig::ballMaxSpeedMps,      nullptr },
-    { "BUMP IMP", KnobKind::Float, 0.2f,   1.0f,  10.0f, "%.1f", &cfg::TuningConfig::bumperImpulseNs,      nullptr },
-    { "SLNG IMP", KnobKind::Float, 0.2f,   1.0f,   9.0f, "%.1f", &cfg::TuningConfig::slingshotImpulseNs,   nullptr },
-    { "PLNG IMP", KnobKind::Float, 0.2f,   3.0f,  14.0f, "%.1f", &cfg::TuningConfig::plungerMaxImpulseNs,  nullptr },
-    { "NUDG IMP", KnobKind::Float, 0.2f,   0.6f,   6.0f, "%.1f", &cfg::TuningConfig::nudgeImpulseNs,       nullptr },
+    { "MAX SPD",  "MAX SPD: TOP BALL SPEED LIMIT",    KnobKind::Float, 1.0f,  12.0f,  40.0f, "%.0f", &cfg::TuningConfig::ballMaxSpeedMps,      nullptr },
+    { "BUMP IMP", "BUMP IMP: POP BUMPER KICK",        KnobKind::Float, 0.2f,   1.0f,  10.0f, "%.1f", &cfg::TuningConfig::bumperImpulseNs,      nullptr },
+    { "SLNG IMP", "SLNG IMP: SLINGSHOT KICK POWER",   KnobKind::Float, 0.2f,   1.0f,   9.0f, "%.1f", &cfg::TuningConfig::slingshotImpulseNs,   nullptr },
+    { "PLNG IMP", "PLNG IMP: PLUNGER LAUNCH SCALE",   KnobKind::Float, 0.2f,   3.0f,  14.0f, "%.1f", &cfg::TuningConfig::plungerMaxImpulseNs,  nullptr },
+    { "NUDG IMP", "NUDG IMP: TABLE SHOVE STRENGTH",   KnobKind::Float, 0.2f,   0.6f,   6.0f, "%.1f", &cfg::TuningConfig::nudgeImpulseNs,       nullptr },
     // Page 2
-    { "BALL SAV", KnobKind::Float, 1.0f,   0.0f,  20.0f, "%.0fS",&cfg::TuningConfig::ballSaveSec,          nullptr },
-    { "CAM LERP", KnobKind::Float, 0.5f,   2.0f,  20.0f, "%.1f", &cfg::TuningConfig::cameraLerpPerSec,     nullptr },
-    { "HIT STOP", KnobKind::Int,   1.0f,   0.0f,   6.0f, "%dF",  nullptr, &cfg::TuningConfig::hitStopFrames },
-    { "SHAKE",    KnobKind::Float, 0.1f,   0.0f,   2.0f, "%.1f", &cfg::TuningConfig::shakeScale,           nullptr }
+    { "BALL SAV", "BALL SAV: EARLY DRAIN SAVE TIME",  KnobKind::Float, 1.0f,   0.0f,  20.0f, "%.0fS",&cfg::TuningConfig::ballSaveSec,          nullptr },
+    { "CAM LERP", "CAM LERP: CAMERA FOLLOW TIGHTNESS",KnobKind::Float, 0.5f,   2.0f,  20.0f, "%.1f", &cfg::TuningConfig::cameraLerpPerSec,     nullptr },
+    { "HIT STOP", "HIT STOP: IMPACT FREEZE FRAMES",   KnobKind::Int,   1.0f,   0.0f,   6.0f, "%dF",  nullptr, &cfg::TuningConfig::hitStopFrames },
+    { "SHAKE",    "SHAKE: SCREEN SHAKE INTENSITY",    KnobKind::Float, 0.1f,   0.0f,   2.0f, "%.1f", &cfg::TuningConfig::shakeScale,           nullptr }
 };
 
 constexpr int kKnobCount = static_cast<int>(sizeof(kKnobs) / sizeof(kKnobs[0]));
+constexpr const char* kDefaultHint = "TAP A PRESET OR ADJUST ANY SLIDER";
+
+void applyPresetValues(int idx, cfg::TuningConfig& t) {
+    const bool wire = t.showWireframes, god = t.godModeNoDrain, sfx = t.sfxEnabled;
+    if (idx == 1) {
+        t = cfg::TuningConfig{23.0f, 31.0f, -18.0f, 66.0f, 0.14f, 0.34f, 0.05f, 0.02f, 34.0f,
+                              5.2f, 4.4f, 11.0f, 2.8f, 6.0f, 13.0f, 2, 1.0f, wire, god, sfx};
+    } else if (idx == 2) {
+        t = cfg::TuningConfig{13.5f, 22.0f, -12.0f, 44.0f, 0.20f, 0.48f, 0.06f, 0.05f, 26.0f,
+                              3.4f, 3.0f, 8.5f, 2.2f, 12.0f, 8.5f, 1, 0.7f, wire, god, sfx};
+    } else {
+        t = cfg::defaultTuning();
+        t.showWireframes = wire; t.godModeNoDrain = god; t.sfxEnabled = sfx;
+    }
+}
 
 void resetButtonInteraction(TouchButton& b) {
     b.pressed = false;
@@ -89,26 +105,32 @@ void DevMenu::init() {
     open_ = false;
     waitTouchRelease_ = false;
     page_ = 0;
+    activePreset_ = 0;
+    hintText_ = kDefaultHint;
     bannerTimer_ = 0.0f;
     bannerText_[0] = '\0';
 
-    prevBtn_.init(12.0f, 10.0f, 52.0f, 24.0f, "PREV", sprites_panel_9slice_idx, 1, pal::kCyanHi);
-    nextBtn_.init(256.0f, 10.0f, 52.0f, 24.0f, "NEXT", sprites_panel_9slice_idx, 1, pal::kCyanHi);
+    prevBtn_.init(10.0f, 8.0f, 48.0f, 20.0f, "PREV", sprites_panel_9slice_idx, 1, pal::kCyanHi);
+    nextBtn_.init(262.0f, 8.0f, 48.0f, 20.0f, "NEXT", sprites_panel_9slice_idx, 1, pal::kCyanHi);
+
+    presetBtns_[0].init(10.0f, 31.0f, 96.0f, 20.0f, "ARCADE", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
+    presetBtns_[1].init(112.0f, 31.0f, 96.0f, 20.0f, "HEAVY", sprites_panel_9slice_idx, 1, pal::kSteelLight);
+    presetBtns_[2].init(214.0f, 31.0f, 96.0f, 20.0f, "FLOATY", sprites_panel_9slice_idx, 1, pal::kSteelLight);
 
     for (int r = 0; r < kRowsPerPage; ++r) {
-        const float rowY = 38.0f + static_cast<float>(r) * 26.0f;
-        minusBtns_[r].init(152.0f, rowY, 36.0f, 23.0f, "-", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
-        plusBtns_[r].init(266.0f, rowY, 36.0f, 23.0f, "+", sprites_panel_9slice_idx, 1, pal::kCyanHi);
+        const float rowY = 54.0f + static_cast<float>(r) * 21.0f;
+        minusBtns_[r].init(154.0f, rowY, 34.0f, 19.0f, "-", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
+        plusBtns_[r].init(270.0f, rowY, 34.0f, 19.0f, "+", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     }
 
-    wireBtn_.init(12.0f, 172.0f, 94.0f, 24.0f, "WIRE:OFF", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    godBtn_.init(113.0f, 172.0f, 94.0f, 24.0f, "GOD:OFF", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    sfxBtn_.init(214.0f, 172.0f, 94.0f, 24.0f, "SFX:ON", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    wireBtn_.init(10.0f, 179.0f, 96.0f, 22.0f, "WIRE:OFF", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    godBtn_.init(112.0f, 179.0f, 96.0f, 22.0f, "GOD:OFF", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    sfxBtn_.init(214.0f, 179.0f, 96.0f, 22.0f, "SFX:ON", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
 
-    saveBtn_.init(12.0f, 200.0f, 94.0f, 28.0f, "SAVE", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
+    saveBtn_.init(10.0f, 204.0f, 96.0f, 26.0f, "SAVE", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     saveBtn_.pressedTint = pal::kAmber;
-    resetBtn_.init(113.0f, 200.0f, 94.0f, 28.0f, "RESET", sprites_panel_9slice_idx, 1, pal::kAmber);
-    backBtn_.init(214.0f, 200.0f, 94.0f, 28.0f, "BACK", sprites_panel_9slice_idx, 1, pal::kCyanHi);
+    resetBtn_.init(112.0f, 204.0f, 96.0f, 26.0f, "RESET", sprites_panel_9slice_idx, 1, pal::kAmber);
+    backBtn_.init(214.0f, 204.0f, 96.0f, 26.0f, "BACK", sprites_panel_9slice_idx, 1, pal::kCyanHi);
 }
 
 void DevMenu::setOpen(bool open) {
@@ -120,6 +142,7 @@ void DevMenu::setOpen(bool open) {
 void DevMenu::clearButtonStates() {
     resetButtonInteraction(prevBtn_);
     resetButtonInteraction(nextBtn_);
+    for (int p = 0; p < kPresetCount; ++p) resetButtonInteraction(presetBtns_[p]);
     for (int r = 0; r < kRowsPerPage; ++r) {
         resetButtonInteraction(minusBtns_[r]);
         resetButtonInteraction(plusBtns_[r]);
@@ -130,6 +153,14 @@ void DevMenu::clearButtonStates() {
     resetButtonInteraction(saveBtn_);
     resetButtonInteraction(resetBtn_);
     resetButtonInteraction(backBtn_);
+}
+
+void DevMenu::syncPresetButtons() {
+    for (int i = 0; i < kPresetCount; ++i) {
+        const bool sel = (activePreset_ == i);
+        presetBtns_[i].panelSpriteIdx = sel ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx;
+        presetBtns_[i].labelColor = sel ? pal::kGoldHi : pal::kSteelLight;
+    }
 }
 
 void DevMenu::syncToggleLabels(const cfg::TuningConfig& tuning) {
@@ -154,12 +185,11 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
         bannerTimer_ = std::max(0.0f, bannerTimer_ - dtSec);
     }
 
+    syncPresetButtons();
     syncToggleLabels(tuning);
 
     if (waitTouchRelease_) {
-        if (!touchDown) {
-            waitTouchRelease_ = false;
-        }
+        if (!touchDown) waitTouchRelease_ = false;
         return false;
     }
 
@@ -174,17 +204,40 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
         pushUiClick(bus);
     }
 
+    static constexpr const char* kPresetHints[kPresetCount] = {
+        "ARCADE: BALANCED POKEMON PINBALL",
+        "HEAVY: FAST STEEL + SNAPPY FLIPS",
+        "FLOATY: SLOWER GRAVITY + LONG SAVE"
+    };
+    for (int p = 0; p < kPresetCount; ++p) {
+        if (presetBtns_[p].update(touchDown, tx, ty, dtSec)) {
+            applyPresetValues(p, tuning);
+            activePreset_ = p;
+            hintText_ = kPresetHints[p];
+            changed = true;
+            pushUiClick(bus);
+        }
+    }
+
     const int startIdx = page_ * kRowsPerPage;
     for (int r = 0; r < kRowsPerPage; ++r) {
         const int idx = startIdx + r;
         if (idx >= kKnobCount) continue;
+        const float rowY = 54.0f + static_cast<float>(r) * 21.0f;
+        if (touchDown && tx >= 12 && tx < 152 && ty >= static_cast<int>(rowY) && ty < static_cast<int>(rowY + 19.0f)) {
+            hintText_ = kKnobs[idx].hint;
+        }
         if (minusBtns_[r].update(touchDown, tx, ty, dtSec)) {
             adjustKnob(kKnobs[idx], tuning, -1);
+            activePreset_ = -1;
+            hintText_ = kKnobs[idx].hint;
             changed = true;
             pushUiClick(bus);
         }
         if (plusBtns_[r].update(touchDown, tx, ty, dtSec)) {
             adjustKnob(kKnobs[idx], tuning, +1);
+            activePreset_ = -1;
+            hintText_ = kKnobs[idx].hint;
             changed = true;
             pushUiClick(bus);
         }
@@ -192,16 +245,19 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
 
     if (wireBtn_.update(touchDown, tx, ty, dtSec)) {
         tuning.showWireframes = !tuning.showWireframes;
+        hintText_ = "WIRE: SHOW BOX2D COLLISION SHAPES";
         changed = true;
         pushUiClick(bus);
     }
     if (godBtn_.update(touchDown, tx, ty, dtSec)) {
         tuning.godModeNoDrain = !tuning.godModeNoDrain;
+        hintText_ = "GOD: NEVER DRAIN AT BOTTOM";
         changed = true;
         pushUiClick(bus);
     }
     if (sfxBtn_.update(touchDown, tx, ty, dtSec)) {
         tuning.sfxEnabled = !tuning.sfxEnabled;
+        hintText_ = "SFX: TOGGLE SYNTH SOUND EFFECTS";
         changed = true;
         pushUiClick(bus);
     }
@@ -213,8 +269,10 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
         pushUiClick(bus);
     }
     if (resetBtn_.update(touchDown, tx, ty, dtSec)) {
-        tuning = cfg::defaultTuning();
-        std::snprintf(bannerText_, sizeof(bannerText_), "DEFAULTS SET");
+        applyPresetValues(0, tuning);
+        activePreset_ = 0;
+        hintText_ = kPresetHints[0];
+        std::snprintf(bannerText_, sizeof(bannerText_), "ARCADE DEFAULTS");
         bannerTimer_ = 1.5f;
         changed = true;
         pushUiClick(bus);
@@ -224,6 +282,7 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
         pushUiClick(bus);
     }
 
+    syncPresetButtons();
     syncToggleLabels(tuning);
     return changed;
 }
@@ -237,10 +296,14 @@ void DevMenu::draw(const GfxEngine& gfx, const PixelFont& font,
     prevBtn_.draw(gfx, font, 0.60f);
     nextBtn_.draw(gfx, font, 0.60f);
     if (bannerTimer_ > 0.0f) {
-        font.draw(bannerText_, 160.0f, 18.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
+        font.draw(bannerText_, 160.0f, 14.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
     } else {
-        font.drawf(160.0f, 18.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
+        font.drawf(160.0f, 14.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
                    "DEV TUNER %d/%d", page_ + 1, kPageCount);
+    }
+
+    for (int p = 0; p < kPresetCount; ++p) {
+        presetBtns_[p].draw(gfx, font, 0.60f);
     }
 
     const int startIdx = page_ * kRowsPerPage;
@@ -248,14 +311,17 @@ void DevMenu::draw(const GfxEngine& gfx, const PixelFont& font,
     for (int r = 0; r < kRowsPerPage; ++r) {
         const int idx = startIdx + r;
         if (idx >= kKnobCount) break;
-        const float rowY = 38.0f + static_cast<float>(r) * 26.0f;
-        gfx.drawRectSolid(12.0f, rowY, 296.0f, 23.0f, 0.35f, pal::kBgDeep);
-        font.draw(kKnobs[idx].label, 18.0f, rowY + 8.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
+        const float rowY = 54.0f + static_cast<float>(r) * 21.0f;
+        gfx.drawRectSolid(10.0f, rowY, 300.0f, 19.0f, 0.35f, pal::kBgDeep);
+        font.draw(kKnobs[idx].label, 16.0f, rowY + 6.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
         minusBtns_[r].draw(gfx, font, 0.60f);
         formatKnobValue(kKnobs[idx], tuning, valBuf, sizeof(valBuf));
-        font.draw(valBuf, 226.0f, rowY + 8.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+        font.draw(valBuf, 228.0f, rowY + 6.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
         plusBtns_[r].draw(gfx, font, 0.60f);
     }
+
+    gfx.drawRectSolid(10.0f, 160.0f, 300.0f, 15.0f, 0.35f, pal::kBgDeep);
+    font.draw(hintText_ ? hintText_ : kDefaultHint, 160.0f, 164.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
 
     wireBtn_.draw(gfx, font, 0.60f);
     godBtn_.draw(gfx, font, 0.60f);
