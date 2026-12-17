@@ -65,4 +65,18 @@ namespace asset_dims {
     constexpr int kSparkH = 8;
     constexpr int kRingShockwaveW = 32;
     constexpr int kRingShockwaveH = 32;
+    constexpr int kBossClockworkW = 76;
+    constexpr int kBossClockworkH = 56;
+    constexpr int kBossSentinelW = 68;
+    constexpr int kBossSentinelH = 52;
+    constexpr int kBossBarrierW = 52;
+    constexpr int kBossBarrierH = 12;
+    constexpr int kMinionGearW = 18;
+    constexpr int kMinionGearH = 18;
+    constexpr int kCardVoltW = 88;
+    constexpr int kCardVoltH = 112;
+    constexpr int kCardSplitW = 88;
+    constexpr int kCardSplitH = 112;
+    constexpr int kCardMagnetW = 88;
+    constexpr int kCardMagnetH = 112;
 } // namespace asset_dims

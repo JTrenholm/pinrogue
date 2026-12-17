@@ -3,7 +3,7 @@
 ## Verified Working
 - Step 0: Toolchain, Box2D v2.4.1, Python Pillow .venv, build.ps1, run.ps1.
 - Slices 1.1?1.2: constants.h, rng.h, tween.h, event_bus.h, tuning.h.
-- Slice 1.3: tools/palette.py & tools/build_assets.py generate 32 core PNGs, sprites.t3s, assets_dims.h.
+- Slices 1.3-1.4: All 39 sprites + 64 8x8 font glyphs generated; tex3ds packs sprites.t3x & font.t3x cleanly.
 
 ## Locked Files (Do Not Modify Unless Assigned)
 - build.ps1, run.ps1, third_party/box2d/**, AGENTS.md, src/data/constants.h
@@ -15,4 +15,4 @@
 - tools/            : palette.py, build_assets.py, art_bosses_cards.py, font_gen.py
 
 ## Exact Next Slice
-- Slice 1.4: Create tools/art_bosses_cards.py and tools/font_gen.py (bosses, 3 cards, 8x8 font.t3s).
+- Slice 1.5 (Antigravity Orchestrator): Makefile (Box2D + dual tex3ds), gfx_engine, pixel_font, ui_kit, visual harness.
