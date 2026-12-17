@@ -155,4 +155,6 @@ namespace asset_dims {
     constexpr int kItemShieldCellH = 18;
     constexpr int kItemLuckyChipW = 18;
     constexpr int kItemLuckyChipH = 18;
+    constexpr int kLedCrimsonW = 10;
+    constexpr int kLedCrimsonH = 10;
 } // namespace asset_dims

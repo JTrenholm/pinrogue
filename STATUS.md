@@ -3,7 +3,7 @@
 ## Verified Working
 - Step 0: Toolchain, Box2D v2.4.1, Python Pillow .venv, build.ps1, run.ps1.
 - Slices 1.1?1.2: constants.h, rng.h, tween.h, event_bus.h, tuning.h.
-- Slices 1.3-1.4: Complete 77-sprite + 64-glyph (141 PNG) art/font library; tex3ds packs both atlases cleanly.
+- Slices 1.3-1.4: Complete 78-sprite + 64-glyph (142 PNG) library + 48x48 icon.png; tex3ds packs cleanly.
 
 ## Locked Files (Do Not Modify Unless Assigned)
 - build.ps1, run.ps1, third_party/box2d/**, AGENTS.md, src/data/constants.h

@@ -443,6 +443,11 @@ def main():
         import art_ui_icons
         if hasattr(art_ui_icons, "generate"):
             art_ui_icons.generate(manifest)
+    if os.path.exists(os.path.join(TOOLS_DIR, "art_extras.py")):
+        import art_extras
+        if hasattr(art_extras, "generate"):
+            art_extras.generate(manifest)
+
 
 
     if os.path.exists(os.path.join(TOOLS_DIR, "font_gen.py")):
@@ -469,4 +474,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
