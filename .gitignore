@@ -1,0 +1,11 @@
+build/
+.venv/
+romfs/
+assets/raw/
+third_party/
+*.3dsx
+*.elf
+*.smdh
+*.t3x
+*.cia
+__pycache__/

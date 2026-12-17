@@ -1,0 +1,14 @@
+﻿.venv/
+build/
+romfs/
+assets/raw/
+third_party/box2d/docs/
+third_party/box2d/testbed/
+third_party/box2d/unit-test/
+third_party/box2d/extern/
+*.3dsx
+*.elf
+*.smdh
+*.t3x
+*.o
+*.d
