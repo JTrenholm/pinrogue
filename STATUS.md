@@ -2,10 +2,10 @@
 
 ## Verified Working
 - Step 0: Toolchain, Box2D v2.4.1, Python Pillow .venv, build.ps1, run.ps1.
-- Slice 1.1: constants.h (Tier 1+2), rng.h, tween.h (ARM11 C++17 verified clean).
+- Slices 1.1?1.2: constants.h, rng.h, tween.h, event_bus.h, tuning.h (ARM11 C++17 verified clean).
 
 ## Locked Files (Do Not Modify Unless Assigned)
-- build.ps1, run.ps1, third_party/box2d/**, AGENTS.md
+- build.ps1, run.ps1, third_party/box2d/**, AGENTS.md, src/data/constants.h
 
 ## Architecture Map
 - src/data/         : constants.h, assets_dims.h (auto), tuning.h, tables_data.h, items_data.h, boss_data.h
@@ -14,4 +14,4 @@
 - tools/            : palette.py, build_assets.py, art_bosses_cards.py, font_gen.py
 
 ## Exact Next Slice
-- Slice 1.2 (Aider+Qwen 0%): Create src/core/event_bus.h and Tier-3 src/data/tuning.h.
+- Slice 1.3 (Aider+Qwen 0%): Create tools/palette.py and tools/build_assets.py.
