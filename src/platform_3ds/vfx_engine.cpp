@@ -134,8 +134,8 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 spawnShockwave(e.xPx, e.yPx, 0.35f, 1.45f, 0.24f, c1);
                 addTrauma(0.22f * intensity);
                 int xp = (e.valueInt > 0 && e.valueInt <= 12)
-                             ? (e.valueInt * 25)
-                             : ((e.valueInt > 0) ? e.valueInt : 25);
+                             ? (6 * std::min(e.valueInt, 5))
+                             : ((e.valueInt > 0) ? e.valueInt : 6);
                 spawnText(e.xPx, e.yPx - 10.0f, -38.0f, 0.65f, 1, pal::kGoldHi, "+%d XP", xp);
                 break;
             }
@@ -206,10 +206,27 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 break;
             }
             case core::EventType::SlingshotHit: {
-                spawnBurst(rng, e.xPx, e.yPx, 10, 75.0f, 165.0f, 0.0f, kTwoPi,
-                           0.18f, 0.35f, 0.95f, pal::kAmber, pal::kCyanBright, 70.0f);
-                spawnShockwave(e.xPx, e.yPx, 0.30f, 1.30f, 0.22f, pal::kGoldHi);
-                addTrauma(0.24f * intensity);
+                if (e.tag == 2) {
+                    spawnBurst(rng, e.xPx, e.yPx, 16, 85.0f, 195.0f, 0.0f, kTwoPi,
+                               0.22f, 0.44f, 1.05f, pal::kCyanBright, pal::kCyanHi, 60.0f);
+                    spawnShockwave(e.xPx, e.yPx, 0.35f, 1.85f, 0.28f, pal::kCyanBright);
+                    spawnText(e.xPx + 22.0f, e.yPx - 14.0f, -44.0f, 0.78f, 1, pal::kCyanHi, "KICKBACK!");
+                    addTrauma(0.32f * intensity);
+                } else {
+                    spawnBurst(rng, e.xPx, e.yPx, 10, 75.0f, 165.0f, 0.0f, kTwoPi,
+                               0.18f, 0.35f, 0.95f, pal::kAmber, pal::kCyanBright, 70.0f);
+                    spawnShockwave(e.xPx, e.yPx, 0.30f, 1.30f, 0.22f, pal::kGoldHi);
+                    addTrauma(0.24f * intensity);
+                }
+                break;
+            }
+            case core::EventType::PortalEntered: {
+                spawnBurst(rng, e.xPx, e.yPx, 24, 95.0f, 225.0f, 0.0f, kTwoPi,
+                           0.28f, 0.58f, 1.25f, pal::kVioletBright, pal::kCyanHi, 50.0f);
+                spawnShockwave(e.xPx, e.yPx, 0.40f, 2.40f, 0.30f, pal::kVioletBright);
+                spawnShockwave(e.xPx, e.yPx, 0.30f, 1.90f, 0.24f, pal::kCyanHi);
+                addTrauma(0.48f * intensity);
+                spawnText(e.xPx, e.yPx - 14.0f, -44.0f, 0.85f, 2, pal::kVioletHi, "DIVE!");
                 break;
             }
             case core::EventType::NudgeWarn: {

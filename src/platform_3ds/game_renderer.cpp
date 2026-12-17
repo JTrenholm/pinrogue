@@ -108,23 +108,22 @@ core::LedState evalPurposefulLed(const core::PinballWorld& world, const core::Li
     return {core::LedColor::Off, 0.0f};
 }
 
-void drawModSocketBay(const GfxEngine& gfx, float cx, float cy, float pulse01) {
-    C2D_DrawCircleSolid(cx, cy, 0.20f, 11.0f, pal::kBgDeep);
-    gfx.drawCircleOutline(cx, cy, 10.5f, 1.2f, 0.21f, pal::kSteelMid, 16);
+void drawModSocketBay(const GfxEngine& gfx, float cx, float cy, float pulse01, bool buildPhaseActive) {
+    C2D_DrawCircleSolid(cx, cy, 0.20f, 11.2f, pal::kOutline);
+    C2D_DrawCircleSolid(cx, cy, 0.205f, 10.0f, pal::kBgDeep);
+    gfx.drawCircleOutline(cx, cy, 9.2f, 1.0f, 0.21f, pal::kSteelDark, 16);
     gfx.drawSpriteCentered(sprites_socket_empty_idx, cx, cy, 0.215f);
-    const u32 brk = withAlpha(pal::kCyanHi, 0.45f + 0.40f * pulse01);
-    const float r = 11.0f, s = 3.5f;
-    gfx.drawLine(cx - r, cy - r, cx - r + s, cy - r, 1.2f, 0.22f, brk);
-    gfx.drawLine(cx - r, cy - r, cx - r, cy - r + s, 1.2f, 0.22f, brk);
-    gfx.drawLine(cx + r, cy - r, cx + r - s, cy - r, 1.2f, 0.22f, brk);
-    gfx.drawLine(cx + r, cy - r, cx + r, cy - r + s, 1.2f, 0.22f, brk);
-    gfx.drawLine(cx - r, cy + r, cx - r + s, cy + r, 1.2f, 0.22f, brk);
-    gfx.drawLine(cx - r, cy + r, cx - r, cy + r - s, 1.2f, 0.22f, brk);
-    gfx.drawLine(cx + r, cy + r, cx + r - s, cy + r, 1.2f, 0.22f, brk);
-    gfx.drawLine(cx + r, cy + r, cx + r, cy + r - s, 1.2f, 0.22f, brk);
-    const u32 plusCol = withAlpha(pal::kGoldHi, 0.35f + 0.45f * pulse01);
-    gfx.drawLine(cx - 3.0f, cy, cx + 3.0f, cy, 1.2f, 0.22f, plusCol);
-    gfx.drawLine(cx, cy - 3.0f, cx, cy + 3.0f, 1.2f, 0.22f, plusCol);
+    for (int sx = -1; sx <= 1; sx += 2) {
+        for (int sy = -1; sy <= 1; sy += 2) {
+            C2D_DrawCircleSolid(cx + sx * 6.5f, cy + sy * 6.5f, 0.22f, 1.0f, pal::kSteelMid);
+        }
+    }
+    if (buildPhaseActive) {
+        gfx.drawCircleOutline(cx, cy, 12.8f + 1.4f * pulse01, 1.4f, 0.225f,
+                              withAlpha(pal::kCyanBright, 0.55f + 0.35f * pulse01), 20);
+        gfx.drawCircleOutline(cx, cy, 10.8f, 1.2f, 0.23f,
+                              withAlpha(pal::kGoldHi, 0.65f + 0.35f * pulse01), 20);
+    }
 }
 
 void drawTableInserts(const GfxEngine& gfx, const core::PinballWorld& world,
@@ -140,7 +139,8 @@ void drawTableInserts(const GfxEngine& gfx, const core::PinballWorld& world,
 
     const float sockPulse = 0.5f + 0.5f * std::sin(animTimeSec * 3.2f);
     for (int i = 0; i < table.socketCount; ++i) {
-        drawModSocketBay(gfx, boardX + table.sockets[i].x, boardY + table.sockets[i].y, sockPulse);
+        drawModSocketBay(gfx, boardX + table.sockets[i].x, boardY + table.sockets[i].y,
+                         sockPulse, hud.buildPhaseActive);
     }
 
     if (table.ramp.enabled) {
@@ -171,6 +171,27 @@ void drawTableInserts(const GfxEngine& gfx, const core::PinballWorld& world,
             const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 7.5f + static_cast<float>(i));
             const u32 ringCol = withAlpha((i == 0) ? pal::kGoldHi : pal::kVioletBright, 0.55f + 0.45f * pulse);
             gfx.drawCircleOutline(hx, hy, h.radiusPx + 2.5f + 1.5f * pulse, 1.5f, 0.25f, ringCol, 16);
+        }
+    }
+    // 2-Ball Multiball Lock pips near Right Alcove
+    {
+        const float pipPulse = 0.5f + 0.5f * std::sin(animTimeSec * 8.0f);
+        const bool lockOpen = world.alcoveUnlocked(1);
+        const int locked = world.lockedBalls();
+        const float pipXs[2] = { boardX + 183.0f, boardX + 205.0f };
+        const float pipY = boardY + 110.0f;
+        for (int p = 0; p < 2; ++p) {
+            const bool lit = (p == 0 && locked >= 1) || (world.activeBallCount() > 1 && pipPulse > 0.4f);
+            const bool ready = lockOpen && !lit;
+            C2D_DrawCircleSolid(pipXs[p], pipY, 0.24f, 4.0f, pal::kOutline);
+            C2D_DrawCircleSolid(pipXs[p], pipY, 0.25f, 2.8f,
+                                lit ? pal::kVioletBright : (ready ? pal::kVioletDark : pal::kBgDeep));
+            if (lit) {
+                C2D_DrawCircleSolid(pipXs[p] - 0.6f, pipY - 0.6f, 0.26f, 1.1f, pal::kWhiteHi);
+            } else if (ready) {
+                gfx.drawCircleOutline(pipXs[p], pipY, 3.4f, 1.0f, 0.26f,
+                                      withAlpha(pal::kVioletHi, 0.45f + 0.55f * pipPulse), 12);
+            }
         }
     }
 
@@ -219,6 +240,45 @@ void drawTableHardware(const GfxEngine& gfx, const core::PinballWorld& world,
     }
     drawPost(boardX + table.leftWallXPx, boardY + table.funnelTopYPx, 2.5f, 0.40f, true);
     drawPost(boardX + table.rightPlayfieldXPx, boardY + table.funnelTopYPx, 2.5f, 0.40f, true);
+
+    // Pop-up center save post
+    {
+        const float px = boardX + table.centerPostPosPx.x, py = boardY + table.centerPostPosPx.y;
+        const float pr = table.centerPostRadiusPx;
+        C2D_DrawCircleSolid(px, py, 0.37f, pr + 2.0f, pal::kOutline);
+        C2D_DrawCircleSolid(px, py, 0.38f, pr + 0.6f, pal::kBgDeep);
+        if (world.isCenterPostRaised()) {
+            const float rem = world.centerPostTimer();
+            const bool blinkOn = (rem >= 3.0f) || (std::sin(animTimeSec * 22.0f) > 0.0f);
+            drawPost(px, py, pr, 0.41f, true);
+            if (blinkOn) {
+                const float p = 0.5f + 0.5f * std::sin(animTimeSec * 8.0f);
+                gfx.drawCircleOutline(px, py, pr + 2.4f, 1.5f, 0.42f,
+                                      withAlpha(pal::kCyanHi, 0.55f + 0.45f * p), 16);
+            }
+        }
+    }
+
+    // Left outlane dynamic energy kickback gate
+    {
+        const float ky = boardY + table.kickbackCenterPx.y;
+        const float lx = boardX + 6.5f, rx = boardX + 28.5f;
+        gfx.drawLine(lx, ky, lx + 3.0f, ky, 5.0f, 0.39f, pal::kOutline);
+        gfx.drawLine(rx - 3.0f, ky, rx, ky, 5.0f, 0.39f, pal::kOutline);
+        gfx.drawLine(lx, ky, lx + 2.5f, ky, 3.0f, 0.40f, pal::kSteelMid);
+        gfx.drawLine(rx - 2.5f, ky, rx, ky, 3.0f, 0.40f, pal::kSteelMid);
+        if (world.isKickbackArmed()) {
+            const float p = 0.5f + 0.5f * std::sin(animTimeSec * 9.0f);
+            gfx.drawLine(lx + 2.0f, ky, rx - 2.0f, ky, 4.2f, 0.41f,
+                         withAlpha(pal::kCyanBright, 0.35f + 0.30f * p));
+            gfx.drawLine(lx + 2.0f, ky, rx - 2.0f, ky, 1.6f, 0.42f, pal::kCyanHi);
+        }
+        if (world.kickbackFlashTimer() > 0.0f) {
+            const float a = core::clamp01(world.kickbackFlashTimer() / 0.35f);
+            const float cx = boardX + table.kickbackCenterPx.x;
+            gfx.drawLine(cx, ky, cx, boardY + 256.0f, 5.0f * a + 1.0f, 0.43f, withAlpha(pal::kCyanHi, a * 0.85f));
+        }
+    }
 
     for (int i = 0; i < table.dropTargetCount; ++i) {
         const auto& dt = table.dropTargets[i];
@@ -307,24 +367,66 @@ void drawShadowsAndEntities(const GfxEngine& gfx, const core::PinballWorld& worl
 }
 
 void drawOverheadWireformAndBalls(const GfxEngine& gfx, const core::PinballWorld& world,
-                                  float boardX, float boardY) {
+                                  float animTimeSec, float boardX, float boardY) {
     const auto& ramp = world.table().ramp;
     if (ramp.enabled && ramp.ptCount >= 2) {
-        constexpr float kHalfW = 5.2f;
-        const u32 shadowCol = withAlpha(pal::kOutline, 0.32f);
+        constexpr float kHalfW = 5.4f;
+        const float rampLen = data::wireformRampLengthPx(ramp);
+        float activeRailU = -1.0f;
+        for (int i = 0; i < world.maxBalls(); ++i) {
+            const core::BallSnapshot& b = world.ball(i);
+            if (b.active && b.onRail) { activeRailU = b.railProgress; break; }
+        }
+
+        // Entrance hood/arch framing ramp mouth
+        const float ex = boardX + ramp.entryCenterPx.x, ey = boardY + ramp.entryCenterPx.y;
+        gfx.drawLine(ex - 9.0f, ey + 6.0f, ex - 8.0f, ey - 5.0f, 4.0f, 0.60f, pal::kOutline);
+        gfx.drawLine(ex + 9.0f, ey + 6.0f, ex + 8.0f, ey - 5.0f, 4.0f, 0.60f, pal::kOutline);
+        gfx.drawLine(ex - 8.0f, ey - 5.0f, ex + 8.0f, ey - 5.0f, 5.0f, 0.61f, pal::kOutline);
+        gfx.drawLine(ex - 8.0f, ey - 5.0f, ex + 8.0f, ey - 5.0f, 3.0f, 0.62f, pal::kSteelMid);
+        gfx.drawLine(ex - 7.0f, ey - 6.0f, ex + 7.0f, ey - 6.0f, 1.4f, 0.63f, pal::kGoldHi);
+
+        const u32 shadowCol = withAlpha(pal::kOutline, 0.42f);
+        float accumLen = 0.0f;
         for (int i = 0; i + 1 < ramp.ptCount; ++i) {
             const float x0 = boardX + ramp.pts[i].x, y0 = boardY + ramp.pts[i].y;
             const float x1 = boardX + ramp.pts[i + 1].x, y1 = boardY + ramp.pts[i + 1].y;
             const float dx = x1 - x0, dy = y1 - y0;
-            const float len = std::max(0.001f, std::hypot(dx, dy));
-            const float nx = (-dy / len) * kHalfW, ny = (dx / len) * kHalfW;
-            gfx.drawLine(x0 + 6.0f, y0 + 8.0f, x1 + 6.0f, y1 + 8.0f, 9.0f, 0.56f, shadowCol);
-            gfx.drawLine(x0 + nx, y0 + ny, x1 + nx, y1 + ny, 3.0f, 0.61f, pal::kOutline);
-            gfx.drawLine(x0 - nx, y0 - ny, x1 - nx, y1 - ny, 3.0f, 0.61f, pal::kOutline);
-            gfx.drawLine(x0 + nx, y0 + ny, x1 + nx, y1 + ny, 1.4f, 0.62f, pal::kGoldHi);
-            gfx.drawLine(x0 - nx, y0 - ny, x1 - nx, y1 - ny, 1.4f, 0.62f, pal::kSteelLight);
+            const float segLen = std::max(0.001f, std::hypot(dx, dy));
+            const float nx = (-dy / segLen) * kHalfW, ny = (dx / segLen) * kHalfW;
+            const float u0 = accumLen / rampLen;
+            accumLen += segLen;
+            const float u1 = accumLen / rampLen;
+
+            // Vertical support stanchions at key bends down to floor anchor rivets
+            if (i == 1 || i == 3 || i == 5 || i == 7 || i == 8) {
+                const float ax = x0 + 5.5f, ay = y0 + 9.5f;
+                C2D_DrawCircleSolid(ax, ay, 0.54f, 2.5f, pal::kOutline);
+                C2D_DrawCircleSolid(ax, ay, 0.55f, 1.5f, pal::kBrassDark);
+                gfx.drawLine(x0, y0, ax, ay, 2.6f, 0.57f, pal::kOutline);
+                gfx.drawLine(x0, y0, ax, ay, 1.4f, 0.58f, pal::kSteelDark);
+            }
+
+            gfx.drawLine(x0 + 7.0f, y0 + 10.0f, x1 + 7.0f, y1 + 10.0f, 10.0f, 0.56f, shadowCol);
+            gfx.drawLine(x0 + nx, y0 + ny, x1 + nx, y1 + ny, 3.4f, 0.61f, pal::kOutline);
+            gfx.drawLine(x0 - nx, y0 - ny, x1 - nx, y1 - ny, 3.4f, 0.61f, pal::kOutline);
+            gfx.drawLine(x0 + nx, y0 + ny, x1 + nx, y1 + ny, 2.0f, 0.615f, pal::kSteelDark);
+            gfx.drawLine(x0 - nx, y0 - ny, x1 - nx, y1 - ny, 2.0f, 0.615f, pal::kSteelDark);
+            gfx.drawLine(x0 + nx - 0.7f, y0 + ny - 0.7f, x1 + nx - 0.7f, y1 + ny - 0.7f, 1.3f, 0.625f, pal::kGoldHi);
+            gfx.drawLine(x0 - nx - 0.7f, y0 - ny - 0.7f, x1 - nx - 0.7f, y1 - ny - 0.7f, 1.3f, 0.625f, pal::kSteelLight);
             if (i > 0) {
-                gfx.drawLine(x0 - nx, y0 - ny, x0 + nx, y0 + ny, 1.5f, 0.60f, pal::kBrassMid);
+                gfx.drawLine(x0 - nx, y0 - ny, x0 + nx, y0 + ny, 2.2f, 0.605f, pal::kOutline);
+                gfx.drawLine(x0 - nx, y0 - ny, x0 + nx, y0 + ny, 1.3f, 0.61f, pal::kBrassMid);
+            }
+            const float mx = 0.5f * (x0 + x1), my = 0.5f * (y0 + y1);
+            gfx.drawLine(mx - nx, my - ny, mx + nx, my + ny, 1.2f, 0.605f, pal::kBrassDark);
+
+            // Animated cyan/gold energy streak behind riding ball
+            if (activeRailU >= 0.0f && u1 >= activeRailU - 0.28f && u0 <= activeRailU + 0.06f) {
+                const float glow = 0.65f + 0.35f * std::sin(animTimeSec * 24.0f + u0 * 12.0f);
+                const u32 streakCol = withAlpha(pal::kCyanBright, glow * 0.90f);
+                gfx.drawLine(x0 + nx, y0 + ny, x1 + nx, y1 + ny, 2.4f, 0.635f, streakCol);
+                gfx.drawLine(x0 - nx, y0 - ny, x1 - nx, y1 - ny, 2.4f, 0.635f, streakCol);
             }
         }
     }
@@ -389,6 +491,21 @@ void drawTrailsAndWireframes(const GfxEngine& gfx, const core::PinballWorld& wor
             gfx.drawLine(boardX + a.x, boardY + a.y, boardX + b.x, boardY + b.y, 1.2f, 0.83f, col);
         }
     }
+    const data::TableDef& tbl = world.table();
+    if (world.isCenterPostRaised()) {
+        gfx.drawCircleOutline(boardX + tbl.centerPostPosPx.x, boardY + tbl.centerPostPosPx.y,
+                              tbl.centerPostRadiusPx, 1.2f, 0.83f, pal::kGoldHi, 16);
+    }
+    if (world.isKickbackArmed()) {
+        const float x0 = boardX + tbl.kickbackCenterPx.x - tbl.kickbackHalfW;
+        const float x1 = boardX + tbl.kickbackCenterPx.x + tbl.kickbackHalfW;
+        const float y0 = boardY + tbl.kickbackCenterPx.y - tbl.kickbackHalfH;
+        const float y1 = boardY + tbl.kickbackCenterPx.y + tbl.kickbackHalfH;
+        gfx.drawLine(x0, y0, x1, y0, 1.2f, 0.83f, pal::kCyanBright);
+        gfx.drawLine(x1, y0, x1, y1, 1.2f, 0.83f, pal::kCyanBright);
+        gfx.drawLine(x1, y1, x0, y1, 1.2f, 0.83f, pal::kCyanBright);
+        gfx.drawLine(x0, y1, x0, y0, 1.2f, 0.83f, pal::kCyanBright);
+    }
 }
 
 void drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
@@ -431,6 +548,13 @@ void drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
     const bool sfxOn = hud.sfxReady && tuning.sfxEnabled;
     font.draw("SFX", rightCx, 186.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
     font.draw(sfxOn ? "ON" : "OFF", rightCx, 198.0f, 1, sfxOn ? pal::kCyanHi : pal::kAmber, TextAlign::Center, 0.95f);
+
+    if (hud.diveHold01 > 0.01f) {
+        drawNineSlice(gfx, sprites_panel_9slice_idx, 84.0f, 204.0f, 232.0f, 30.0f, 8, 0.94f);
+        font.draw("HOLD A: SACRIFICE BALL", 200.0f, 209.0f, 1, pal::kGoldHi, TextAlign::Center, 0.95f);
+        drawChargeBar(gfx, 94.0f, 221.0f, 212.0f, 8.0f, hud.diveHold01,
+                      (hud.diveHold01 > 0.80f) ? pal::kGoldHi : pal::kVioletBright, pal::kBgDeep, 0.95f);
+    }
 }
 
 } // namespace
@@ -493,7 +617,7 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
     drawTableHardware(gfx, world, animTimeSec_, boardX, boardY);
     drawShadowsAndEntities(gfx, world, animTimeSec_, boardX, boardY);
     drawTrailsAndWireframes(gfx, world, tuning.showWireframes, boardX, boardY);
-    drawOverheadWireformAndBalls(gfx, world, boardX, boardY);
+    drawOverheadWireformAndBalls(gfx, world, animTimeSec_, boardX, boardY);
     vfx.drawWorld(gfx, font, boardX, boardY);
     drawBezelsAndHud(gfx, font, world, tuning, hud, mode_);
     drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kTopScreenWidthPx),

@@ -21,6 +21,8 @@ struct TopHudInfo {
     int displayedXp = 0;
     bool sfxReady = false;
     bool magnetActive = false;
+    bool buildPhaseActive = false;
+    float diveHold01 = 0.0f;
 };
 
 /**

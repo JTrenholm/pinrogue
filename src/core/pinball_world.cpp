@@ -42,6 +42,8 @@ void PinballWorld::shutdown() {
     flippers_[1] = {};
     for (int i = 0; i < data::kMaxDropTargets; ++i) dropTargetFixtures_[i] = nullptr;
     for (int i = 0; i < data::kMaxHoles; ++i) alcoveGateFixtures_[i] = nullptr;
+    centerPostFixture_ = nullptr;
+    kickbackFixture_ = nullptr;
     groundBody_ = nullptr;
     world_.reset();
     table_ = nullptr;
@@ -63,6 +65,11 @@ void PinballWorld::reset() {
     comboCount_ = 0;
     comboDecayTimer_ = dropResetTimer_ = 0.0f;
     rampClearedCount_ = 0;
+    centerPostTimer_ = 0.0f;
+    kickbackArmed_ = true;
+    kickbackCooldown_ = 0.0f;
+    kickbackFlashTimer_ = 0.0f;
+    lockedBalls_ = 0;
     lightShow_.setBaseMode(LightMode::Idle);
     lightShow_.update(0.0f, 0);
 
@@ -84,6 +91,7 @@ void PinballWorld::reset() {
         alcoveUnlocked_[i] = (table_ && i < table_->holeCount) ? !table_->holes[i].startsLocked : false;
         updateAlcoveGate(i);
     }
+    setCenterPostRaised(false);
     if (world_ && table_) {
         const data::FlipperDef fDefs[2] = {table_->leftFlipper, table_->rightFlipper};
         for (int i = 0; i < 2; ++i) {
@@ -117,7 +125,7 @@ void PinballWorld::applyTuning(const cfg::TuningConfig& tuning) {
     }
 }
 
-int PinballWorld::spawnBall(float xPx, float yPx, BallType type, float vxMps, float vyMps) {
+int PinballWorld::spawnBall(float xPx, float yPx, BallType type, float vxMps, float vyMps, bool canBallSave) {
     if (!world_ || !table_) return -1;
     const bool shooterTarget = (xPx >= table_->shooterExitXPx);
     if (shooterTarget && hasBallInShooter()) return -1;
@@ -128,7 +136,8 @@ int PinballWorld::spawnBall(float xPx, float yPx, BallType type, float vxMps, fl
     }
     if (slot < 0) return -1;
 
-    if (activeBallCount() == 0) {
+    const bool wasEmpty = (activeBallCount() == 0);
+    if (wasEmpty) {
         tilted_ = false;
         nudgeHeat_ = 0.0f;
     }
@@ -161,6 +170,10 @@ int PinballWorld::spawnBall(float xPx, float yPx, BallType type, float vxMps, fl
     bs.type = type;
     bs.radiusPx = radiusPx;
     bs.inPlayfield = !shooterTarget;
+    bs.canBallSave = (type == BallType::Mini) ? false : canBallSave;
+    if (wasEmpty && !bs.inPlayfield) {
+        kickbackArmed_ = true;
+    }
 
     BallSnapshot& snap = ballSnaps_[slot];
     snap = {};
@@ -175,27 +188,50 @@ int PinballWorld::spawnBall(float xPx, float yPx, BallType type, float vxMps, fl
     pushTrailSample(snap, xPx, yPx);
 
     if (!bs.inPlayfield) {
-        ballSaveArmed_ = true;
+        ballSaveArmed_ = bs.canBallSave;
         ballSaveTimer_ = 0.0f;
-    } else if (ballSaveTimer_ <= 0.0f && tuning_.ballSaveSec > 0.0f) {
+    } else if (bs.canBallSave && ballSaveTimer_ <= 0.0f && tuning_.ballSaveSec > 0.0f) {
         ballSaveTimer_ = tuning_.ballSaveSec;
         ballSaveArmed_ = false;
     }
     return slot;
 }
 
-int PinballWorld::spawnPlayfieldBall(float xPx, float yPx, float vxMps, float vyMps, BallType type) {
+int PinballWorld::spawnPlayfieldBall(float xPx, float yPx, float vxMps, float vyMps,
+                                     BallType type, bool canBallSave) {
     return spawnBall(std::max(16.0f, std::min(222.0f, xPx)),
-                     std::max(24.0f, std::min(310.0f, yPx)), type, vxMps, vyMps);
+                     std::max(24.0f, std::min(310.0f, yPx)), type, vxMps, vyMps, canBallSave);
 }
 
 int PinballWorld::spawnBallInShooter(BallType type) {
     if (!table_ || hasBallInShooter()) return -1;
-    return spawnBall(table_->plungerSpawnPx.x, table_->plungerSpawnPx.y, type, 0.0f, 0.0f);
+    return spawnBall(table_->plungerSpawnPx.x, table_->plungerSpawnPx.y, type, 0.0f, 0.0f, true);
 }
 
 void PinballWorld::clearBalls() {
     for (int i = 0; i < cfg::kMaxBalls; ++i) destroyBallSlot(i);
+}
+
+void PinballWorld::sacrificeActiveBalls(EventBus& bus) {
+    if (!table_) return;
+    float vx = table_->centerlineX, vy = 220.0f;
+    int count = 0;
+    for (int i = 0; i < cfg::kMaxBalls; ++i) {
+        if (!balls_[i].active) continue;
+        if (balls_[i].inPlayfield && count == 0) {
+            vx = ballSnaps_[i].xPx;
+            vy = ballSnaps_[i].yPx;
+        }
+        ++count;
+    }
+    bus.push({EventType::PortalEntered, vx, vy, 1.2f, count, 1});
+    clearBalls();
+    tilted_ = false;
+    nudgeHeat_ = comboDecayTimer_ = ballSaveTimer_ = 0.0f;
+    ballSaveArmed_ = false;
+    comboCount_ = 0;
+    lightShow_.triggerFlash(LedColor::Violet, 0.50f);
+    syncSnapshotsAndWireframes();
 }
 
 void PinballWorld::destroyBallSlot(int idx) {
@@ -266,6 +302,21 @@ void PinballWorld::setDropTargetActive(int idx, bool active) {
     dropTargetFixtures_[idx]->SetFilterData(filter);
 }
 
+void PinballWorld::setCenterPostRaised(bool raised) {
+    if (!centerPostFixture_) return;
+    b2Filter filter = centerPostFixture_->GetFilterData();
+    filter.maskBits = raised ? 0xFFFF : 0x0000;
+    centerPostFixture_->SetFilterData(filter);
+}
+
+void PinballWorld::raiseCenterPost(float durationSec, EventBus& bus) {
+    if (!table_) return;
+    centerPostTimer_ = std::max(centerPostTimer_, durationSec);
+    setCenterPostRaised(true);
+    lightShow_.triggerFlash(LedColor::Cyan, 0.25f);
+    bus.push({EventType::UiClick, table_->centerPostPosPx.x, table_->centerPostPosPx.y, 0.9f, 0, 5});
+}
+
 void PinballWorld::unlockAlcove(int idx, EventBus& bus) {
     if (!table_ || idx < 0 || idx >= table_->holeCount || alcoveUnlocked_[idx]) return;
     alcoveUnlocked_[idx] = true;
@@ -314,6 +365,12 @@ void PinballWorld::step(float dtSec, const PinballInput& input, EventBus& bus, R
     }
 
     spinnerCooldown_ = std::max(0.0f, spinnerCooldown_ - dtSec);
+    kickbackCooldown_ = std::max(0.0f, kickbackCooldown_ - dtSec);
+    kickbackFlashTimer_ = std::max(0.0f, kickbackFlashTimer_ - dtSec);
+    if (centerPostTimer_ > 0.0f) {
+        centerPostTimer_ = std::max(0.0f, centerPostTimer_ - dtSec);
+        if (centerPostTimer_ == 0.0f) setCenterPostRaised(false);
+    }
     if (comboDecayTimer_ > 0.0f) {
         comboDecayTimer_ = std::max(0.0f, comboDecayTimer_ - dtSec);
         if (comboDecayTimer_ == 0.0f) comboCount_ = 0;

@@ -2,6 +2,7 @@
 
 ## Verified Working
 - Milestone 1 COMPLETE (Slices 1.1-1.6): 142-PNG art/font + icon.png, Box2D, GfxEngine, PixelFont, 9-slice UiKit, VfxEngine, procedural ndsp SfxEngine verified on Azahar.
+- Milestone 2 Slice 2.4c COMPLETE: Tangent inlane-to-flipper seams, pop-up center save post, dynamic left outlane energy kickback, 2-ball multiball lock, per-ball Ball Save gating, Hold-A Dive sacrifice, 3D wireform habitrail depth, recessed sockets, and rebalanced XP/card unlocks.
 
 ## Locked Files (Do Not Modify Unless Assigned)
 - build.ps1, run.ps1, Makefile, third_party/box2d/**, AGENTS.md, src/data/constants.h, tools/**, icon.png

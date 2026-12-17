@@ -223,6 +223,12 @@ struct TableDef {
     PostDef posts[kMaxPosts]{};
     int postCount = 0;
 
+    Vec2 centerPostPosPx{119.0f, 346.0f};
+    float centerPostRadiusPx = 4.5f;
+    Vec2 kickbackCenterPx{17.5f, 302.0f};
+    float kickbackHalfW = 9.5f;
+    float kickbackHalfH = 5.0f;
+
     HoleDef holes[kMaxHoles]{};
     int holeCount = 0;
 
@@ -271,24 +277,23 @@ inline TableDef buildArcadeCryptTable() {
     t.walls[6].pts[1] = {16.0f, 156.0f};
     t.walls[6].pts[2] = {24.0f, 220.0f};
     t.walls[6].pts[3] = {6.0f, 232.0f};
-    // Mid-right rebound bank (tucked cleanly to keep right ramp shot wide)
+    // Mid-right rebound bank (staggered slightly to break SDTM drops)
     t.walls[7].count = 4;
     t.walls[7].pts[0] = {232.0f, 162.0f};
-    t.walls[7].pts[1] = {225.0f, 174.0f};
-    t.walls[7].pts[2] = {225.0f, 212.0f};
+    t.walls[7].pts[1] = {223.0f, 176.0f};
+    t.walls[7].pts[2] = {226.0f, 212.0f};
     t.walls[7].pts[3] = {232.0f, 224.0f};
-    // Left side deflector & wide angled inlane rail feeding left flipper
-    t.walls[8].count = 4;
-    t.walls[8].pts[0] = {6.0f, 250.0f};
-    t.walls[8].pts[1] = {18.0f, 270.0f};
-    t.walls[8].pts[2] = {18.0f, 304.0f};
-    t.walls[8].pts[3] = {64.5f, 330.5f};
-    // Right side deflector & wide angled inlane rail feeding right flipper
+    // Left outlane divider & tangent inlane rail feeding left flipper top edge
+    t.walls[8].count = 3;
+    t.walls[8].pts[0] = {29.0f, 258.0f};
+    t.walls[8].pts[1] = {29.0f, 307.5f};
+    t.walls[8].pts[2] = {69.0f, 329.2f};
+    // Right side deflector & tangent inlane rail feeding right flipper top edge
     t.walls[9].count = 4;
     t.walls[9].pts[0] = {232.0f, 250.0f};
     t.walls[9].pts[1] = {220.0f, 270.0f};
-    t.walls[9].pts[2] = {220.0f, 304.0f};
-    t.walls[9].pts[3] = {173.5f, 330.5f};
+    t.walls[9].pts[2] = {220.0f, 301.5f};
+    t.walls[9].pts[3] = {169.0f, 329.2f};
 
     t.oneWayGate = { {234.0f, 24.0f}, {234.0f, 54.0f}, 0.0f };
 
@@ -312,7 +317,7 @@ inline TableDef buildArcadeCryptTable() {
     t.bumperCount = 3;
     t.bumpers[0] = { {86.0f, 122.0f}, 13.0f, false };
     t.bumpers[1] = { {152.0f, 122.0f}, 13.0f, false };
-    t.bumpers[2] = { {119.0f, 166.0f}, 13.0f, true };
+    t.bumpers[2] = { {113.0f, 168.0f}, 13.0f, true };
 
     t.slingshotCount = 2;
     t.slingshots[0] = {
@@ -343,11 +348,11 @@ inline TableDef buildArcadeCryptTable() {
     t.ramp.pts[5] = {146.0f, 98.0f};
     t.ramp.pts[6] = {120.0f, 148.0f};
     t.ramp.pts[7] = {78.0f, 188.0f};
-    t.ramp.pts[8] = {40.0f, 228.0f};
-    t.ramp.pts[9] = {35.0f, 276.0f};
+    t.ramp.pts[8] = {44.0f, 228.0f};
+    t.ramp.pts[9] = {40.5f, 276.0f};
 
     t.postCount = 6;
-    t.posts[0] = { {18.0f, 270.0f}, 3.0f, true };
+    t.posts[0] = { {29.0f, 258.0f}, 3.0f, true };
     t.posts[1] = { {220.0f, 270.0f}, 3.0f, true };
     t.posts[2] = { {30.0f, 128.0f}, 2.0f, false };
     t.posts[3] = { {208.0f, 124.0f}, 2.0f, false };

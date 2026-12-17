@@ -35,8 +35,12 @@ void PinballWorld::buildTableGeometry() {
     wallSegments_.clear();
     circleFixtures_.clear();
     polygonFixtures_.clear();
+    circleFixtures_.reserve(32);
+    polygonFixtures_.reserve(32);
     for (int i = 0; i < data::kMaxDropTargets; ++i) dropTargetFixtures_[i] = nullptr;
     for (int i = 0; i < data::kMaxHoles; ++i) alcoveGateFixtures_[i] = nullptr;
+    centerPostFixture_ = nullptr;
+    kickbackFixture_ = nullptr;
 
     b2BodyDef groundDef;
     groundDef.type = b2_staticBody;
@@ -253,6 +257,32 @@ void PinballWorld::buildTableGeometry() {
         alcoveGateFixtures_[i] = groundBody_->CreateFixture(&gf);
         wallSegments_.push_back({h.gateA.x, h.gateA.y, h.gateB.x, h.gateB.y,
                                  static_cast<uint8_t>(WireKind::AlcoveGate)});
+    }
+
+    // Pop-up center save post (starts lowered)
+    {
+        b2CircleShape postCirc;
+        postCirc.m_p = toMeters(t.centerPostPosPx);
+        postCirc.m_radius = cfg::pxToM(t.centerPostRadiusPx);
+        b2FixtureDef pf;
+        pf.shape = &postCirc;
+        pf.restitution = 0.85f;
+        pf.friction = 0.04f;
+        pf.filter.maskBits = 0x0000;
+        pf.userData.pointer = packFixtureData(FixtureKind::CenterPost, 0);
+        centerPostFixture_ = groundBody_->CreateFixture(&pf);
+    }
+
+    // Left outlane dynamic energy kickback sensor
+    {
+        b2PolygonShape kbBox;
+        kbBox.SetAsBox(cfg::pxToM(t.kickbackHalfW), cfg::pxToM(t.kickbackHalfH),
+                       toMeters(t.kickbackCenterPx), 0.0f);
+        b2FixtureDef kf;
+        kf.shape = &kbBox;
+        kf.isSensor = true;
+        kf.userData.pointer = packFixtureData(FixtureKind::Kickback, 0);
+        kickbackFixture_ = groundBody_->CreateFixture(&kf);
     }
 
     // End-pivoted dynamic flippers

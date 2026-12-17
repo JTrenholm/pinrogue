@@ -131,11 +131,12 @@ public:
     void applyTuning(const cfg::TuningConfig& tuning);
 
     int spawnBall(float xPx, float yPx, BallType type = BallType::Silver,
-                  float vxMps = 0.0f, float vyMps = 0.0f);
+                  float vxMps = 0.0f, float vyMps = 0.0f, bool canBallSave = true);
     int spawnPlayfieldBall(float xPx, float yPx, float vxMps, float vyMps,
-                           BallType type = BallType::Silver);
+                           BallType type = BallType::Silver, bool canBallSave = true);
     int spawnBallInShooter(BallType type = BallType::Silver);
     void clearBalls();
+    void sacrificeActiveBalls(EventBus& bus);
 
     void step(float dtSec, const PinballInput& input, EventBus& bus, Rng& rng);
 
@@ -169,6 +170,11 @@ public:
     float plungerCharge01() const { return plungerCharge01_; }
     float spinnerAngleRad() const { return spinnerAngleRad_; }
     float ballSaveTimer() const { return ballSaveTimer_; }
+    bool isCenterPostRaised() const { return centerPostTimer_ > 0.0f; }
+    float centerPostTimer() const { return centerPostTimer_; }
+    bool isKickbackArmed() const { return kickbackArmed_; }
+    float kickbackFlashTimer() const { return kickbackFlashTimer_; }
+    int lockedBalls() const { return lockedBalls_; }
     bool isTilted() const { return tilted_; }
     float nudgeHeat() const { return nudgeHeat_; }
     int comboCount() const { return comboCount_; }
@@ -184,7 +190,7 @@ public:
 
 private:
     enum class HitKind : uint8_t {
-        Bumper = 0, Slingshot, Spinner, Hole, Rollover, DropTarget, RampEntry
+        Bumper = 0, Slingshot, Spinner, Hole, Rollover, DropTarget, RampEntry, Kickback
     };
 
     struct PendingHit {
@@ -213,6 +219,7 @@ private:
         float rescueTimer = 0.0f;
         data::Vec2 rescueStartPx{};
         float stuckSec = 0.0f;
+        bool canBallSave = true;
     };
 
     struct FlipperSlot {
@@ -237,7 +244,8 @@ private:
 
     enum class FixtureKind : uint8_t {
         Wall = 0, OneWayGate, Bumper, Slingshot, Spinner, Hole,
-        Flipper, Ball, Rollover, DropTarget, AlcoveGate, Post, RampEntry
+        Flipper, Ball, Rollover, DropTarget, AlcoveGate, Post, RampEntry,
+        CenterPost, Kickback
     };
 
     static constexpr uintptr_t packFixtureData(FixtureKind kind, int index) {
@@ -253,6 +261,8 @@ private:
     void buildTableGeometry();
     void updateAlcoveGate(int idx);
     void setDropTargetActive(int idx, bool active);
+    void setCenterPostRaised(bool raised);
+    void raiseCenterPost(float durationSec, EventBus& bus);
     void unlockAlcove(int idx, EventBus& bus);
     void updateFlippers(const PinballInput& input, EventBus& bus);
     void updatePlunger(const PinballInput& input);
@@ -286,6 +296,8 @@ private:
     float dropResetTimer_ = 0.0f;
     bool alcoveUnlocked_[data::kMaxHoles]{};
     b2Fixture* alcoveGateFixtures_[data::kMaxHoles]{};
+    b2Fixture* centerPostFixture_ = nullptr;
+    b2Fixture* kickbackFixture_ = nullptr;
 
     PendingHit pendingHits_[kMaxPendingHits]{};
     int pendingHitCount_ = 0;
@@ -305,6 +317,11 @@ private:
     int comboCount_ = 0;
     float comboDecayTimer_ = 0.0f;
     int rampClearedCount_ = 0;
+    float centerPostTimer_ = 0.0f;
+    bool kickbackArmed_ = true;
+    float kickbackCooldown_ = 0.0f;
+    float kickbackFlashTimer_ = 0.0f;
+    int lockedBalls_ = 0;
 
     LightShow lightShow_{};
     LedState ledStates_[data::kMaxLeds]{};

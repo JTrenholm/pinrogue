@@ -148,57 +148,76 @@ void processBusFeedback(const core::EventBus& bus, core::LightShow& lightShow,
         const core::GameEvent& e = bus[i];
         switch (e.type) {
             case core::EventType::BumperHit:
-                xpCounter.target += std::max(1, e.valueInt) * 25;
+                xpCounter.target += 6 * std::min(std::max(1, e.valueInt), 5);
                 hand.addChargeAll(0.10f);
                 lightShow.triggerFlash(e.tag ? core::LedColor::Amber : core::LedColor::Cyan, 0.14f);
                 std::snprintf(statusLine, statusSize, "BUMPER COMBO %dX!", std::max(1, e.valueInt));
                 break;
             case core::EventType::SlingshotHit:
-                xpCounter.target += 15;
-                hand.addChargeAll(0.06f);
-                lightShow.triggerFlash(core::LedColor::Amber, 0.12f);
+                xpCounter.target += 5;
+                if (e.tag == 2) {
+                    hand.addChargeAll(0.08f);
+                    lightShow.triggerFlash(core::LedColor::Cyan, 0.20f);
+                    std::snprintf(statusLine, statusSize, "KICKBACK SAVE!");
+                } else {
+                    hand.addChargeAll(0.05f);
+                    lightShow.triggerFlash(core::LedColor::Amber, 0.12f);
+                }
                 break;
             case core::EventType::SpinnerTick:
-                xpCounter.target += 10;
+                xpCounter.target += 3;
                 hand.addChargeAll(0.03f);
                 break;
             case core::EventType::RampCleared:
-                xpCounter.target += 200;
-                hand.addChargeAll(0.30f);
-                if (hand.unlockCard(CardId::Magnet)) {
+                xpCounter.target += 60;
+                hand.addChargeAll(0.28f);
+                if (world.rampClearedCount() >= 2 && hand.unlockCard(CardId::Magnet)) {
                     std::snprintf(statusLine, statusSize, "RAMP +1X! UNLOCKED MAGNET!");
                 } else {
-                    std::snprintf(statusLine, statusSize, "RAMP +1X! +200 XP");
+                    std::snprintf(statusLine, statusSize, "RAMP +1X! +60 XP");
                 }
                 break;
             case core::EventType::BarrierHit:
-                hand.addChargeAll(0.12f);
+                hand.addChargeAll(0.10f);
                 if (e.tag == 1) {
-                    xpCounter.target += 40;
+                    xpCounter.target += 15;
                     std::snprintf(statusLine, statusSize, "DROP TARGETS %d/3", e.valueInt);
                 } else if (e.tag == 2) {
-                    xpCounter.target += 25;
+                    xpCounter.target += 12;
                     std::snprintf(statusLine, statusSize, "TOP LANES %d/3  L/R SHIFT", e.valueInt);
                 }
                 break;
             case core::EventType::BarrierShattered:
-                xpCounter.target += 120;
-                if (e.tag == 0 && hand.unlockCard(CardId::Magnet)) {
-                    std::snprintf(statusLine, statusSize, "SHOP OPEN + MAGNET CARD!");
-                } else if (e.tag == 1 && hand.unlockCard(CardId::Split)) {
-                    std::snprintf(statusLine, statusSize, "MULTI OPEN + SPLIT CARD!");
-                } else {
-                    std::snprintf(statusLine, statusSize, (e.tag == 0) ? "SHOP ALCOVE OPEN!" : "MULTIBALL ALCOVE OPEN!");
-                }
+                xpCounter.target += 25;
+                std::snprintf(statusLine, statusSize,
+                              (e.tag == 0) ? "SHOP ALCOVE OPEN!" : "LOCK READY! RIGHT ALCOVE");
                 break;
             case core::EventType::HoleCaptured: {
-                xpCounter.target += 150;
-                hand.addChargeAll(0.25f);
+                hand.addChargeAll(0.20f);
                 const bool isShop = (e.tag == static_cast<uint8_t>(data::HoleKind::Shop));
                 lightShow.triggerFlash(isShop ? core::LedColor::Amber : core::LedColor::Violet, 0.30f);
-                std::snprintf(statusLine, statusSize, isShop ? "SHOP ALCOVE +150 XP!" : "MULTIBALL ALCOVE +150 XP!");
+                if (isShop) {
+                    xpCounter.target += 75;
+                    std::snprintf(statusLine, statusSize, "SHOP ALCOVE +75 XP!");
+                }
                 break;
             }
+            case core::EventType::HoleEjected:
+                if (e.tag == static_cast<uint8_t>(data::HoleKind::Multiball)) {
+                    if (e.valueInt == 1) {
+                        xpCounter.target += 75;
+                        std::snprintf(statusLine, statusSize, "BALL 1 LOCKED! (1/2)");
+                    } else if (e.valueInt == 2) {
+                        xpCounter.target += 75;
+                        hand.addChargeAll(0.30f);
+                        if (hand.unlockCard(CardId::Split)) {
+                            std::snprintf(statusLine, statusSize, "MULTIBALL UNLEASHED! +SPLIT");
+                        } else {
+                            std::snprintf(statusLine, statusSize, "MULTIBALL UNLEASHED!");
+                        }
+                    }
+                }
+                break;
             case core::EventType::CardCast:
                 lightShow.triggerFlash((e.tag == 0) ? core::LedColor::Cyan
                     : ((e.tag == 1) ? core::LedColor::Violet : core::LedColor::Amber), 0.22f);
@@ -281,7 +300,7 @@ int main() {
     syncWireButton(wireBtn, tuning.showWireframes);
 
     char statusLine[48] = "HOLD A TO LAUNCH  L/R:FLIP";
-    float elapsedSec = 0.0f, prevCpadMag = 0.0f, voltTimer = 0.0f, magnetTimer = 0.0f;
+    float elapsedSec = 0.0f, prevCpadMag = 0.0f, voltTimer = 0.0f, magnetTimer = 0.0f, diveHold01 = 0.0f;
     bool sandboxGravityDirty = false, waitDeckTouchRelease = false;
     int multiBallCycle = 0;
 
@@ -339,7 +358,8 @@ int main() {
             };
             const auto& kick = world->table().kickoutSpawnPx;
             world->spawnPlayfieldBall(kick.x + rng.rangeFloat(-12.0f, 12.0f), kick.y,
-                                      rng.rangeFloat(-2.5f, 2.5f), 4.2f, kTypes[multiBallCycle++ % 3]);
+                                      rng.rangeFloat(-2.5f, 2.5f), 4.2f, kTypes[multiBallCycle++ % 3],
+                                      world->activeBallCount() == 0);
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         }
         if (kDown & KEY_Y) {
@@ -391,7 +411,7 @@ int main() {
                     if (world->activeBallCount() < cfg::kMaxBalls) {
                         const float sx = primary ? std::max(24.0f, std::min(214.0f, fx + ((fx < 119.0f) ? 12.0f : -12.0f))) : kick.x;
                         const float sy = primary ? std::max(44.0f, fy - 4.0f) : kick.y;
-                        world->spawnPlayfieldBall(sx, sy, (fx < 119.0f) ? 2.6f : -2.6f, -4.8f, core::BallType::Mini);
+                        world->spawnPlayfieldBall(sx, sy, (fx < 119.0f) ? 2.6f : -2.6f, -4.8f, core::BallType::Mini, false);
                     }
                     std::snprintf(statusLine, sizeof(statusLine), "SPLIT MINI BALL!");
                 } else if (id == CardId::Magnet) {
@@ -408,6 +428,7 @@ int main() {
             if (ballBtn.update(touchDown, touch.px, touch.py, dt)) {
                 world->clearBalls();
                 world->spawnBallInShooter(core::BallType::Silver);
+                diveHold01 = 0.0f;
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
                 std::snprintf(statusLine, sizeof(statusLine), "HOLD A TO LAUNCH");
             }
@@ -415,6 +436,24 @@ int main() {
                 devMenu.setOpen(true);
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
             }
+        }
+
+        const bool canDive = !devMenu.isOpen() &&
+                             world->inPlayfieldBallCount() > 0 &&
+                             !world->hasBallInShooter() &&
+                             world->ballSaveTimer() <= 0.0f &&
+                             !world->isBallSaveRescuing();
+        if (canDive && (kHeld & (KEY_A | KEY_DDOWN))) {
+            diveHold01 = std::min(1.0f, diveHold01 + dt / 1.20f);
+            if (diveHold01 >= 1.0f) {
+                diveHold01 = 0.0f;
+                world->sacrificeActiveBalls(bus);
+                const int bonusXp = std::max(15, (xpCounter.target * 15 + 50) / 100);
+                xpCounter.target += bonusXp;
+                std::snprintf(statusLine, sizeof(statusLine), "TACTICAL DIVE! +%d XP", bonusXp);
+            }
+        } else {
+            diveHold01 = 0.0f;
         }
 
         if (!vfx.isHitStopped()) {
@@ -447,7 +486,7 @@ int main() {
         xpCounter.step(dt);
         renderer.updateCamera(*world, tuning, dt);
 
-        const plat::TopHudInfo hud{ 1, xpCounter.displayed(), sfxReady, magnetTimer > 0.0f };
+        const plat::TopHudInfo hud{ 1, xpCounter.displayed(), sfxReady, magnetTimer > 0.0f, false, diveHold01 };
         const float fadeAlpha = 1.0f - core::easeOutCubic(elapsedSec / 0.35f);
 
         gfx.beginFrame();
