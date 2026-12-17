@@ -31,3 +31,5 @@
 - `Makefile` builds Box2D from `third_party/box2d/src/{collision,common,dynamics,rope}`, compiles `gfx/sprites.t3s` and `gfx/font.t3s` via `tex3ds` into `romfs/gfx/*.t3x` + `build/*.h`, links `-lcitro2d -lcitro3d -lctru -lm`.
 - `ndsp` audio MUST fail silently if `dspfirm.cdc` is missing—never crash.
 - Saves/config live in `sdmc:/3ds/pinrogue/` (mkdir on boot, fail gracefully if read-only).
+
+- **3DS Stack Safety:** Keep extern "C" u32 __stacksize__ = 256 * 1024; in src/main.cpp, and ALWAYS heap-allocate 2World (std::unique_ptr<b2World>)—never place 2World on the stack (its internal 2StackAllocator is 100 KB).

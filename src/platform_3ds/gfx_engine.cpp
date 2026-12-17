@@ -1,0 +1,303 @@
+#include "platform_3ds/gfx_engine.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace plat {
+
+namespace {
+constexpr float kTwoPi = 6.28318530718f;
+
+const C2D_ImageTint* buildTint(C2D_ImageTint& outTint, u32 tintColor, float tintBlend) {
+    u8 alpha = static_cast<u8>((tintColor >> 24) & 0xFFu);
+    if (tintBlend <= 0.0f && alpha == 255u) {
+        return nullptr;
+    }
+    C2D_PlainImageTint(&outTint, tintColor, C2D_Clamp(tintBlend, 0.0f, 1.0f));
+    return &outTint;
+}
+
+void setAtlasNearestFilter(C2D_SpriteSheet sheet, size_t count) {
+    if (sheet == nullptr || count == 0) {
+        return;
+    }
+    C2D_Image first = C2D_SpriteSheetGetImage(sheet, 0);
+    if (first.tex != nullptr) {
+        C3D_TexSetFilter(first.tex, GPU_NEAREST, GPU_NEAREST);
+    }
+}
+} // namespace
+
+GfxEngine::~GfxEngine() {
+    shutdown();
+}
+
+bool GfxEngine::init() {
+    if (initialized_) {
+        return isReady();
+    }
+
+    gfxInitDefault();
+    gfxOk_ = true;
+    romfsOk_ = R_SUCCEEDED(romfsInit());
+    if (!romfsOk_) {
+        shutdown();
+        return false;
+    }
+
+    if (!C3D_Init(C3D_DEFAULT_CMDBUF_SIZE)) {
+        shutdown();
+        return false;
+    }
+    c3dOk_ = true;
+
+    if (!C2D_Init(C2D_DEFAULT_MAX_OBJECTS)) {
+        shutdown();
+        return false;
+    }
+    c2dOk_ = true;
+    C2D_Prepare();
+
+    topTarget_ = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+    bottomTarget_ = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
+    if (topTarget_ == nullptr || bottomTarget_ == nullptr) {
+        shutdown();
+        return false;
+    }
+
+    spriteSheet_ = C2D_SpriteSheetLoad("romfs:/gfx/sprites.t3x");
+    fontSheet_ = C2D_SpriteSheetLoad("romfs:/gfx/font.t3x");
+    if (spriteSheet_ == nullptr || fontSheet_ == nullptr) {
+        shutdown();
+        return false;
+    }
+
+    spriteCount_ = C2D_SpriteSheetCount(spriteSheet_);
+    fontGlyphCount_ = C2D_SpriteSheetCount(fontSheet_);
+    setAtlasNearestFilter(spriteSheet_, spriteCount_);
+    setAtlasNearestFilter(fontSheet_, fontGlyphCount_);
+
+    initialized_ = true;
+    return true;
+}
+
+void GfxEngine::shutdown() {
+    if (fontSheet_ != nullptr) {
+        C2D_SpriteSheetFree(fontSheet_);
+        fontSheet_ = nullptr;
+    }
+    if (spriteSheet_ != nullptr) {
+        C2D_SpriteSheetFree(spriteSheet_);
+        spriteSheet_ = nullptr;
+    }
+    spriteCount_ = 0;
+    fontGlyphCount_ = 0;
+    topTarget_ = nullptr;
+    bottomTarget_ = nullptr;
+
+    if (c2dOk_) {
+        C2D_Fini();
+        c2dOk_ = false;
+    }
+    if (c3dOk_) {
+        C3D_Fini();
+        c3dOk_ = false;
+    }
+    if (romfsOk_) {
+        romfsExit();
+        romfsOk_ = false;
+    }
+    if (gfxOk_) {
+        gfxExit();
+        gfxOk_ = false;
+    }
+    initialized_ = false;
+}
+
+void GfxEngine::beginFrame() {
+    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+}
+
+void GfxEngine::beginTop(u32 clearColor) {
+    if (topTarget_ == nullptr) {
+        return;
+    }
+    C2D_TargetClear(topTarget_, clearColor);
+    C2D_SceneBegin(topTarget_);
+}
+
+void GfxEngine::beginBottom(u32 clearColor) {
+    if (bottomTarget_ == nullptr) {
+        return;
+    }
+    C2D_TargetClear(bottomTarget_, clearColor);
+    C2D_SceneBegin(bottomTarget_);
+}
+
+void GfxEngine::endFrame() {
+    C3D_FrameEnd(0);
+}
+
+bool GfxEngine::getSpriteSize(size_t idx, float& outW, float& outH) const {
+    if (spriteSheet_ == nullptr || idx >= spriteCount_) {
+        outW = 0.0f;
+        outH = 0.0f;
+        return false;
+    }
+    C2D_Image img = C2D_SpriteSheetGetImage(spriteSheet_, idx);
+    if (img.subtex == nullptr) {
+        outW = 0.0f;
+        outH = 0.0f;
+        return false;
+    }
+    outW = static_cast<float>(img.subtex->width);
+    outH = static_cast<float>(img.subtex->height);
+    return true;
+}
+
+void GfxEngine::drawSprite(size_t idx, float x, float y, float depth,
+                           float scaleX, float scaleY, float angleRad,
+                           u32 tintColor, float tintBlend) const {
+    if (spriteSheet_ == nullptr || idx >= spriteCount_) {
+        return;
+    }
+    C2D_Image img = C2D_SpriteSheetGetImage(spriteSheet_, idx);
+    if (img.tex == nullptr || img.subtex == nullptr) {
+        return;
+    }
+
+    float drawW = scaleX * static_cast<float>(img.subtex->width);
+    float drawH = scaleY * static_cast<float>(img.subtex->height);
+    C2D_DrawParams params{};
+    if (angleRad != 0.0f) {
+        params.pos = { x + drawW * 0.5f, y + drawH * 0.5f, drawW, drawH };
+        params.center = { drawW * 0.5f, drawH * 0.5f };
+    } else {
+        params.pos = { x, y, drawW, drawH };
+        params.center = { 0.0f, 0.0f };
+    }
+    params.depth = depth;
+    params.angle = angleRad;
+
+    C2D_ImageTint tint{};
+    C2D_DrawImage(img, &params, buildTint(tint, tintColor, tintBlend));
+}
+
+void GfxEngine::drawSpriteCentered(size_t idx, float cx, float cy, float depth,
+                                   float scaleX, float scaleY, float angleRad,
+                                   u32 tintColor, float tintBlend) const {
+    if (spriteSheet_ == nullptr || idx >= spriteCount_) {
+        return;
+    }
+    C2D_Image img = C2D_SpriteSheetGetImage(spriteSheet_, idx);
+    if (img.tex == nullptr || img.subtex == nullptr) {
+        return;
+    }
+
+    float drawW = scaleX * static_cast<float>(img.subtex->width);
+    float drawH = scaleY * static_cast<float>(img.subtex->height);
+    C2D_DrawParams params = {
+        { cx, cy, drawW, drawH },
+        { drawW * 0.5f, drawH * 0.5f },
+        depth,
+        angleRad
+    };
+
+    C2D_ImageTint tint{};
+    C2D_DrawImage(img, &params, buildTint(tint, tintColor, tintBlend));
+}
+
+void GfxEngine::drawFontGlyph(size_t glyphIdx, float x, float y, float depth,
+                              float scale, u32 color) const {
+    if (fontSheet_ == nullptr || glyphIdx >= fontGlyphCount_) {
+        return;
+    }
+    C2D_Image img = C2D_SpriteSheetGetImage(fontSheet_, glyphIdx);
+    if (img.tex == nullptr || img.subtex == nullptr) {
+        return;
+    }
+
+    C2D_DrawParams params = {
+        { x, y, scale * static_cast<float>(img.subtex->width),
+          scale * static_cast<float>(img.subtex->height) },
+        { 0.0f, 0.0f },
+        depth,
+        0.0f
+    };
+
+    C2D_ImageTint tint{};
+    C2D_PlainImageTint(&tint, color, 1.0f);
+    C2D_DrawImage(img, &params, &tint);
+}
+
+void GfxEngine::drawSubImage(size_t sheetIdx, float srcX, float srcY, float srcW, float srcH,
+                             float dstX, float dstY, float dstW, float dstH,
+                             float depth, u32 tintColor, float tintBlend) const {
+    if (spriteSheet_ == nullptr || sheetIdx >= spriteCount_ || srcW <= 0.0f || srcH <= 0.0f) {
+        return;
+    }
+    C2D_Image img = C2D_SpriteSheetGetImage(spriteSheet_, sheetIdx);
+    const Tex3DS_SubTexture* orig = img.subtex;
+    if (img.tex == nullptr || orig == nullptr || orig->width == 0 || orig->height == 0) {
+        return;
+    }
+
+    float origW = static_cast<float>(orig->width);
+    float origH = static_cast<float>(orig->height);
+    float u0 = C2D_Clamp(srcX / origW, 0.0f, 1.0f);
+    float u1 = C2D_Clamp((srcX + srcW) / origW, 0.0f, 1.0f);
+    float v0 = C2D_Clamp(srcY / origH, 0.0f, 1.0f);
+    float v1 = C2D_Clamp((srcY + srcH) / origH, 0.0f, 1.0f);
+    if (u1 <= u0 || v1 <= v0) {
+        return;
+    }
+
+    // Preserves rotated packing (top < bottom) as well as unrotated (top > bottom).
+    Tex3DS_SubTexture sub{};
+    sub.width = static_cast<u16>(std::max(1.0f, std::round(srcW)));
+    sub.height = static_cast<u16>(std::max(1.0f, std::round(srcH)));
+    sub.left = orig->left + (orig->right - orig->left) * u0;
+    sub.right = orig->left + (orig->right - orig->left) * u1;
+    sub.top = orig->top + (orig->bottom - orig->top) * v0;
+    sub.bottom = orig->top + (orig->bottom - orig->top) * v1;
+
+    C2D_Image subImg = { img.tex, &sub };
+    C2D_DrawParams params = {
+        { dstX, dstY, dstW, dstH },
+        { 0.0f, 0.0f },
+        depth,
+        0.0f
+    };
+
+    C2D_ImageTint tint{};
+    C2D_DrawImage(subImg, &params, buildTint(tint, tintColor, tintBlend));
+}
+
+void GfxEngine::drawRectSolid(float x, float y, float w, float h, float depth, u32 color) const {
+    C2D_DrawRectSolid(x, y, depth, w, h, color);
+}
+
+void GfxEngine::drawLine(float x0, float y0, float x1, float y1,
+                         float thickness, float depth, u32 color) const {
+    C2D_DrawLine(x0, y0, color, x1, y1, color, thickness, depth);
+}
+
+void GfxEngine::drawCircleOutline(float cx, float cy, float radius, float thickness,
+                                  float depth, u32 color, int segments) const {
+    if (radius <= 0.0f || segments < 3) {
+        return;
+    }
+    float step = kTwoPi / static_cast<float>(segments);
+    float prevX = cx + radius;
+    float prevY = cy;
+    for (int i = 1; i <= segments; ++i) {
+        float ang = step * static_cast<float>(i);
+        float nextX = cx + std::cos(ang) * radius;
+        float nextY = cy + std::sin(ang) * radius;
+        C2D_DrawLine(prevX, prevY, color, nextX, nextY, color, thickness, depth);
+        prevX = nextX;
+        prevY = nextY;
+    }
+}
+
+} // namespace plat

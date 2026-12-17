@@ -6,8 +6,9 @@ if (Test-Path ".\tools\build_assets.py") {
 }
 
 Write-Host "[2/2] Compiling pinrogue.3dsx..." -ForegroundColor Cyan
-$msysPath = ($PWD.Path -replace "\\", "/") -replace "^([A-Za-z]):", { "/" + $_.Groups[1].Value.ToLower() }
-& "C:\devkitPro\msys2\usr\bin\bash.exe" -lc "source /etc/profile.d/devkit-env.sh && cd '$msysPath' && make -j4"
+$msysPath = [regex]::Replace(($PWD.Path -replace "\\", "/"), "^([A-Za-z]):", { param($m) "/" + $m.Groups[1].Value.ToLower() })
+$bashCmd = 'source /etc/profile.d/devkit-env.sh && export PATH="$DEVKITARM/bin:$DEVKITPRO/tools/bin:$PATH" && cd "' + $msysPath + '" && make -j4'
+& "C:\devkitPro\msys2\usr\bin\bash.exe" -lc $bashCmd
 
 if ($LASTEXITCODE -eq 0) {
     Write-Host "Build succeeded!" -ForegroundColor Green
