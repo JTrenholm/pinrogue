@@ -181,6 +181,18 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                     c0 = pal::kVioletBright;
                     c1 = pal::kVioletHi;
                     label = "SPLIT!";
+                } else if (e.tag == 3) {
+                    c0 = pal::kCyanBright;
+                    c1 = pal::kGoldHi;
+                    label = "OVERCLOCK!";
+                } else if (e.tag == 4) {
+                    c0 = pal::kCyanBright;
+                    c1 = pal::kWhiteHi;
+                    label = "AEGIS!";
+                } else if (e.tag == 5) {
+                    c0 = pal::kGoldHi;
+                    c1 = pal::kAmber;
+                    label = "GOLD!";
                 }
                 spawnShockwave(e.xPx, e.yPx, 0.40f, 3.00f, 0.38f, c1);
                 for (int k = 0; k < 16; ++k) {
@@ -226,7 +238,8 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 spawnShockwave(e.xPx, e.yPx, 0.40f, 2.40f, 0.30f, pal::kVioletBright);
                 spawnShockwave(e.xPx, e.yPx, 0.30f, 1.90f, 0.24f, pal::kCyanHi);
                 addTrauma(0.48f * intensity);
-                spawnText(e.xPx, e.yPx - 14.0f, -44.0f, 0.85f, 2, pal::kVioletHi, "DIVE!");
+                spawnText(e.xPx, e.yPx - 14.0f, -44.0f, 0.85f, 2, pal::kVioletHi,
+                          (e.tag == 2u) ? "CLEAR!" : "DIVE!");
                 break;
             }
             case core::EventType::NudgeWarn: {

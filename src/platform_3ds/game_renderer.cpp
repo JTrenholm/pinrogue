@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 
+#include "core/boss_system.h"
 #include "core/tween.h"
 #include "data/assets_dims.h"
 #include "data/constants.h"
@@ -510,7 +511,8 @@ void drawTrailsAndWireframes(const GfxEngine& gfx, const core::PinballWorld& wor
 
 void drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
                       const core::PinballWorld& world, const cfg::TuningConfig& tuning,
-                      const TopHudInfo& hud, CameraMode mode) {
+                      const TopHudInfo& hud, CameraMode mode, float animTimeSec,
+                      const core::BossSystem* boss) {
     const float rightBezelX = static_cast<float>(cfg::kTopScreenWidthPx - cfg::kBezelWidthPx);
     gfx.drawSprite(sprites_bezel_left_idx, 0.0f, 0.0f, 0.90f);
     gfx.drawSprite(sprites_bezel_right_idx, rightBezelX, 0.0f, 0.90f);
@@ -523,10 +525,18 @@ void drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
     font.draw("CMBO", leftCx, 164.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
     font.drawf(leftCx, 180.0f, 1, pal::kAmber, TextAlign::Center, 0.95f, "%dX", std::max(1, world.comboCount()));
 
-    const int activeBalls = world.activeBallCount();
-    font.draw("BALLS", rightCx, 20.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
-    font.drawf(rightCx, 36.0f, 1, (activeBalls > 0) ? pal::kCyanBright : pal::kCrimsonHi,
-               TextAlign::Center, 0.95f, "%d", activeBalls);
+    if (hud.inBossBattle) {
+        font.draw("HULL", rightCx, 18.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
+        for (int h = 0; h < 3; ++h) {
+            const bool full = (h < hud.bossHullHearts);
+            gfx.drawSpriteCentered(full ? sprites_heart_full_idx : sprites_heart_empty_idx,
+                                   rightCx + static_cast<float>(h - 1) * 12.0f, 38.0f, 0.95f, 0.78f, 0.78f);
+        }
+    } else {
+        font.draw("BALLS", rightCx, 20.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
+        font.drawf(rightCx, 36.0f, 1, (hud.prepBallsLeft > 0) ? pal::kCyanBright : pal::kCrimsonHi,
+                   TextAlign::Center, 0.95f, "%d", hud.prepBallsLeft);
+    }
 
     if (world.isTilted()) {
         font.draw("STATE", rightCx, 86.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
@@ -537,17 +547,27 @@ void drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
     } else if (world.ballSaveTimer() > 0.0f) {
         font.draw("SAVE", rightCx, 86.0f, 1, pal::kCyanHi, TextAlign::Center, 0.95f);
         font.drawf(rightCx, 102.0f, 1, pal::kGoldHi, TextAlign::Center, 0.95f, "%.1fS", world.ballSaveTimer());
+    } else if (hud.inBossBattle) {
+        const bool jammed = (boss && boss->isFlipperJammed());
+        font.draw("BOSS", rightCx, 86.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
+        font.draw(jammed ? "JAM!" : "LIVE", rightCx, 102.0f, 1,
+                  jammed ? pal::kCrimsonHi : pal::kCyanBright, TextAlign::Center, 0.95f);
     } else {
-        font.draw("STATE", rightCx, 86.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
-        font.draw("LIVE", rightCx, 102.0f, 1, pal::kCyanBright, TextAlign::Center, 0.95f);
+        const float d01 = core::clamp01(hud.dread01);
+        const bool warn = (d01 >= 0.50f);
+        const bool blink = warn && (std::sin(animTimeSec * 12.0f) > 0.0f);
+        const u32 dreadCol = warn ? (blink ? pal::kCrimsonHi : pal::kCrimson) : pal::kAmber;
+        font.draw("DREAD", rightCx, 83.0f, 1, warn ? dreadCol : pal::kSteelLight, TextAlign::Center, 0.95f);
+        drawChargeBar(gfx, rightBezelX + 12.0f, 94.0f, 38.0f, 6.0f, d01, dreadCol, pal::kBgDeep, 0.95f);
+        font.drawf(rightCx, 104.0f, 1, dreadCol, TextAlign::Center, 0.95f, "%d%%",
+                   static_cast<int>(std::lround(d01 * 100.0f)));
     }
 
-    font.draw("CAM", rightCx, 152.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
-    font.draw((mode == CameraMode::Follow) ? "FLLW" : "LOCK", rightCx, 164.0f, 1,
+    font.draw("COINS", rightCx, 150.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
+    font.drawf(rightCx, 162.0f, 1, pal::kGoldHi, TextAlign::Center, 0.95f, "%d", std::min(99999, hud.coins));
+    font.draw("CAM", rightCx, 184.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
+    font.draw((mode == CameraMode::Follow) ? "FLLW" : "LOCK", rightCx, 196.0f, 1,
               (mode == CameraMode::Follow) ? pal::kCyanHi : pal::kAmber, TextAlign::Center, 0.95f);
-    const bool sfxOn = hud.sfxReady && tuning.sfxEnabled;
-    font.draw("SFX", rightCx, 186.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
-    font.draw(sfxOn ? "ON" : "OFF", rightCx, 198.0f, 1, sfxOn ? pal::kCyanHi : pal::kAmber, TextAlign::Center, 0.95f);
 
     if (hud.diveHold01 > 0.01f) {
         drawNineSlice(gfx, sprites_panel_9slice_idx, 84.0f, 202.0f, 232.0f, 32.0f, 8, 0.94f);
@@ -618,7 +638,8 @@ void GameRenderer::updateCamera(const core::PinballWorld& world, const cfg::Tuni
 
 void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const VfxEngine& vfx,
                              const core::PinballWorld& world, const core::LightShow& lightShow,
-                             const cfg::TuningConfig& tuning, const TopHudInfo& hud, float fadeAlpha) const {
+                             const cfg::TuningConfig& tuning, const TopHudInfo& hud, float fadeAlpha,
+                             const core::BossSystem* boss, const core::GameState* state) const {
     float shakeX = 0.0f, shakeY = 0.0f;
     vfx.getShakeOffset(shakeX, shakeY);
     const float boardX = static_cast<float>(cfg::kViewportXStartPx + cfg::kBoardOffsetInViewportPx) + shakeX;
@@ -626,12 +647,14 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
 
     gfx.drawSprite(sprites_bg_crypt_idx, boardX, boardY, 0.10f);
     drawTableInserts(gfx, world, lightShow, hud, animTimeSec_, boardX, boardY);
+    drawMountedPieces(gfx, world, state, boardX, boardY);
     drawTableHardware(gfx, world, animTimeSec_, boardX, boardY);
     drawShadowsAndEntities(gfx, world, animTimeSec_, boardX, boardY);
+    drawBossLayer(gfx, font, boss, boardX, boardY);
     drawTrailsAndWireframes(gfx, world, tuning.showWireframes, boardX, boardY);
     drawOverheadWireformAndBalls(gfx, world, animTimeSec_, boardX, boardY);
     vfx.drawWorld(gfx, font, boardX, boardY);
-    drawBezelsAndHud(gfx, font, world, tuning, hud, mode_);
+    drawBezelsAndHud(gfx, font, world, tuning, hud, mode_, animTimeSec_, boss);
     drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kTopScreenWidthPx),
                     static_cast<float>(cfg::kTopScreenHeightPx));
 }

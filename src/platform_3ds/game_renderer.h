@@ -9,6 +9,11 @@
 #include "platform_3ds/pixel_font.h"
 #include "platform_3ds/vfx_engine.h"
 
+namespace core {
+class BossSystem;
+class GameState;
+} // namespace core
+
 namespace plat {
 
 enum class CameraMode : uint8_t {
@@ -23,6 +28,11 @@ struct TopHudInfo {
     bool magnetActive = false;
     bool buildPhaseActive = false;
     float diveHold01 = 0.0f;
+    int coins = 0;
+    float dread01 = 0.0f;
+    bool inBossBattle = false;
+    int bossHullHearts = 3;
+    int prepBallsLeft = 3;
 };
 
 /**
@@ -41,9 +51,15 @@ public:
 
     void renderTop(const GfxEngine& gfx, const PixelFont& font, const VfxEngine& vfx,
                    const core::PinballWorld& world, const core::LightShow& lightShow,
-                   const cfg::TuningConfig& tuning, const TopHudInfo& hud, float fadeAlpha) const;
+                   const cfg::TuningConfig& tuning, const TopHudInfo& hud, float fadeAlpha,
+                   const core::BossSystem* boss = nullptr,
+                   const core::GameState* state = nullptr) const;
 
 private:
+    void drawMountedPieces(const GfxEngine& gfx, const core::PinballWorld& world,
+                           const core::GameState* state, float boardX, float boardY) const;
+    void drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
+                       const core::BossSystem* boss, float boardX, float boardY) const;
     float cameraY_ = 0.0f;
     float animTimeSec_ = 0.0f;
     CameraMode mode_ = CameraMode::Follow;

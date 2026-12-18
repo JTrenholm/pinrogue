@@ -64,6 +64,9 @@ void PinballWorld::reset() {
     tilted_ = false;
     comboCount_ = 0;
     comboDecayTimer_ = dropResetTimer_ = 0.0f;
+    flipperSpeedScale_ = 1.0f;
+    comboDecayScale_ = 1.0f;
+    ballDensityScale_ = 1.0f;
     rampClearedCount_ = 0;
     centerPostTimer_ = 0.0f;
     kickbackArmed_ = true;
@@ -157,7 +160,7 @@ int PinballWorld::spawnBall(float xPx, float yPx, BallType type, float vxMps, fl
     circle.m_radius = cfg::pxToM(radiusPx);
     b2FixtureDef fd;
     fd.shape = &circle;
-    fd.density = ballDensityForType(type);
+    fd.density = ballDensityForType(type) * ballDensityScale_;
     fd.restitution = tuning_.ballRestitution;
     fd.friction = tuning_.ballFriction;
     fd.userData.pointer = packFixtureData(FixtureKind::Ball, slot);
@@ -232,6 +235,47 @@ void PinballWorld::sacrificeActiveBalls(EventBus& bus) {
     comboCount_ = 0;
     lightShow_.triggerFlash(LedColor::Violet, 0.50f);
     syncSnapshotsAndWireframes();
+}
+
+void PinballWorld::applyBallImpulse(int ballIdx, float ixNs, float iyNs) {
+    if (ballIdx < 0 || ballIdx >= cfg::kMaxBalls) return;
+    BallSlot& bs = balls_[ballIdx];
+    if (!bs.active || !bs.body || bs.captured || bs.onRail || bs.rescuing) return;
+    bs.body->SetAwake(true);
+    bs.body->ApplyLinearImpulseToCenter(b2Vec2(ixNs, iyNs), true);
+}
+
+void PinballWorld::setKickbackArmed(bool armed) {
+    kickbackArmed_ = armed;
+}
+
+void PinballWorld::triggerCenterPost(float durationSec, EventBus& bus) {
+    raiseCenterPost(durationSec, bus);
+}
+
+void PinballWorld::setFlipperSpeedScale(float scale) {
+    flipperSpeedScale_ = std::max(0.45f, std::min(1.25f, scale));
+}
+
+void PinballWorld::setComboDecayScale(float scale) {
+    comboDecayScale_ = std::max(0.5f, std::min(2.5f, scale));
+}
+
+void PinballWorld::setBallDensityScale(float scale) {
+    const float clamped = std::max(0.5f, std::min(2.0f, scale));
+    if (std::fabs(clamped - ballDensityScale_) < 0.001f) return;
+    ballDensityScale_ = clamped;
+    for (int i = 0; i < cfg::kMaxBalls; ++i) {
+        if (!balls_[i].active || !balls_[i].body || !balls_[i].fixture) continue;
+        balls_[i].fixture->SetDensity(ballDensityForType(balls_[i].type) * ballDensityScale_);
+        balls_[i].body->ResetMassData();
+    }
+}
+
+void PinballWorld::addCombo(int delta, float decaySec) {
+    if (delta <= 0) return;
+    comboCount_ += delta;
+    comboDecayTimer_ = std::max(comboDecayTimer_, decaySec);
 }
 
 void PinballWorld::destroyBallSlot(int idx) {
@@ -372,7 +416,7 @@ void PinballWorld::step(float dtSec, const PinballInput& input, EventBus& bus, R
         if (centerPostTimer_ == 0.0f) setCenterPostRaised(false);
     }
     if (comboDecayTimer_ > 0.0f) {
-        comboDecayTimer_ = std::max(0.0f, comboDecayTimer_ - dtSec);
+        comboDecayTimer_ = std::max(0.0f, comboDecayTimer_ - (dtSec / comboDecayScale_));
         if (comboDecayTimer_ == 0.0f) comboCount_ = 0;
     }
     if (ballSaveTimer_ > 0.0f && inPlayfieldBallCount() > 0) {

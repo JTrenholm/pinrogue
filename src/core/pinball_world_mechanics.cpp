@@ -91,7 +91,7 @@ void PinballWorld::updateFlippers(const PinballInput& input, EventBus& bus) {
     for (int i = 0; i < 2; ++i) {
         FlipperSlot& fl = flippers_[i];
         if (!fl.joint || !fl.body) continue;
-        const float upMag = std::fabs(tuning_.flipperUpRadPerSec);
+        const float upMag = std::fabs(tuning_.flipperUpRadPerSec) * flipperSpeedScale_;
         const float downMag = std::fabs(tuning_.flipperDownRadPerSec);
         fl.body->SetAwake(true);
         fl.joint->SetMaxMotorTorque(tuning_.flipperMaxTorqueNm * kFlipperTorqueScale);

@@ -1,0 +1,253 @@
+#include "core/game_state.h"
+
+#include <algorithm>
+
+namespace core {
+namespace {
+
+const BallSnapshot* findPlayfieldBallEv(const PinballWorld& world) {
+    const BallSnapshot* best = nullptr;
+    for (int i = 0; i < world.maxBalls(); ++i) {
+        const BallSnapshot& b = world.ball(i);
+        if (b.active && b.inPlayfield && !b.captured && (!best || b.yPx > best->yPx)) best = &b;
+    }
+    return best;
+}
+
+} // namespace
+
+void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
+                                  BossStepResult& bossAccum, EventBus& bus, Rng& rng) {
+    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    const SynergyCounts syn = synergies();
+    const int procMult = (syn.swarm >= 4) ? 2 : 1;
+    const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
+    const int teslaCount = countSocketPiece(data::TablePieceKind::TeslaCoil);
+
+    for (int i = 0; i < bus.size(); ++i) {
+        const GameEvent& e = bus[i];
+        switch (e.type) {
+            case EventType::BumperHit: {
+                r.runBumpersHit += 1;
+                r.runMaxCombo = std::max<int32_t>(r.runMaxCombo, std::max(1, e.valueInt));
+                const int baseXp = 6 * std::min(std::max(1, e.valueInt), 5) * (1 + teslaCount);
+                addXp(baseXp);
+                addChargeAll(0.10f);
+                if (hasRelicOp(data::EffectOp::BumperCoinMint)) addCoins(3 * procMult);
+                if (hasRelicOp(data::EffectOp::BumperChainArc) && phase() == RunPhase::BossBattle) {
+                    boss.shockNearestMinion(14 * procMult, e.xPx, e.yPx, bus, bossAccum);
+                }
+                if (syn.volt >= 4 && (++voltHitCounter_ % 3) == 0 && phase() == RunPhase::BossBattle) {
+                    boss.shockNearestMinion(20, e.xPx, e.yPx, bus, bossAccum);
+                }
+                if (starter.chainEveryNHits > 0 && (++voltCoreHitCounter_ % starter.chainEveryNHits) == 0) {
+                    if (phase() == RunPhase::BossBattle) {
+                        boss.shockNearestMinion(22, e.xPx, e.yPx, bus, bossAccum);
+                    } else {
+                        addXp(18);
+                    }
+                }
+                setStatus("BUMPER COMBO %dX!", std::max(1, e.valueInt));
+                break;
+            }
+            case EventType::SlingshotHit:
+                addXp(5);
+                addChargeAll((e.tag == 2) ? 0.08f : 0.05f);
+                if (e.tag == 2) setStatus("KICKBACK SAVE!");
+                break;
+            case EventType::SpinnerTick:
+                addXp(3);
+                addChargeAll(0.03f);
+                if (skillChainStage_ == 0) {
+                    skillChainStage_ = 1;
+                    skillChainTimer_ = 9.0f;
+                }
+                break;
+            case EventType::RampCleared:
+                r.runRampsCleared += 1;
+                addXp(60);
+                addCoins(10);
+                addChargeAll(0.28f);
+                if (skillChainStage_ == 1 && skillChainTimer_ > 0.0f) {
+                    skillChainStage_ = 2;
+                    skillChainTimer_ = 9.0f;
+                    setStatus("CHAIN 2/3! HIT DROP TARGET!");
+                } else {
+                    setStatus("RAMP CLEARED! +60 XP");
+                }
+                break;
+            case EventType::BarrierHit:
+                addChargeAll(0.09f);
+                if (e.tag == 1) {
+                    addXp(15);
+                    if (skillChainStage_ == 2 && skillChainTimer_ > 0.0f) {
+                        skillChainStage_ = 0;
+                        skillChainTimer_ = 0.0f;
+                        addXp(120);
+                        addCoins(45);
+                        cardShards_ += 1;
+                        setStatus("SECRET VAULT! +120XP +45C");
+                        bus.push({EventType::CardCast, e.xPx, e.yPx, 1.3f, 0, 5});
+                        if (cardShards_ >= 3) grantCardShardReward(bus, rng);
+                    } else {
+                        setStatus("DROP TARGETS %d/3", e.valueInt);
+                    }
+                } else if (e.tag == 2) {
+                    addXp(12);
+                    if (hasRelicOp(data::EffectOp::AutoTurretFire)) {
+                        if (phase() == RunPhase::BossBattle && boss.isActive()) {
+                            bossAccum.bossDamageDealt += boss.dealExternalDamage(18 * procMult, e.xPx, e.yPx, 0x1u, bus);
+                            setStatus("TURRET CANNON FIRE!");
+                        } else {
+                            addXp(25);
+                            addCoins(5);
+                            setStatus("TURRET BONUS +25XP!");
+                        }
+                    } else {
+                        setStatus("TOP LANES %d/3", e.valueInt);
+                    }
+                }
+                break;
+            case EventType::HoleCaptured:
+                addChargeAll(0.20f);
+                if (e.tag == static_cast<uint8_t>(data::HoleKind::Shop)) {
+                    addXp(75);
+                    addCoins(12);
+                    setStatus("ALCOVE BONUS +75XP +12C!");
+                }
+                break;
+            case EventType::HoleEjected:
+                if (e.tag == static_cast<uint8_t>(data::HoleKind::Multiball)) {
+                    if (e.valueInt == 1) {
+                        addXp(75);
+                        setStatus("BALL LOCKED! (1/2)");
+                    } else if (e.valueInt == 2) {
+                        addXp(75);
+                        addChargeAll(0.30f);
+                        if (slot_) slot_->multiballsTriggered += 1;
+                        if (syn.swarm >= 2 && world.activeBallCount() < cfg::kMaxBalls) {
+                            world.spawnPlayfieldBall(119.0f, 110.0f, -2.2f, 6.4f, BallType::Mini, false);
+                        }
+                        setStatus("MULTIBALL UNLEASHED!");
+                    }
+                }
+                break;
+            case EventType::BallSaved:
+                setStatus("BALL SAVED! LAUNCH!");
+                break;
+            case EventType::BallDrained:
+                if (hasRelicOp(data::EffectOp::DrainShockwave) && phase() == RunPhase::BossBattle && boss.isActive()) {
+                    bossAccum.bossDamageDealt += boss.dealExternalDamage(45 * procMult, e.xPx, e.yPx, 0x2u, bus);
+                }
+                break;
+            case EventType::TiltTriggered:
+                setStatus("TILT! FLIPPERS LOCKED");
+                break;
+            default:
+                break;
+        }
+    }
+}
+
+bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
+    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    if (!isPlayablePhase() || handIdx < 0 || handIdx >= r.handCardCount) return false;
+    if (handCharge01_[handIdx] < 0.999f) return false;
+
+    const data::ItemDef* def = data::findItemById(r.handCardIds[handIdx]);
+    if (!def) return false;
+    handCharge01_[handIdx] = 0.0f;
+
+    const BallSnapshot* primary = findPlayfieldBallEv(world);
+    const auto& kick = world.table().kickoutSpawnPx;
+    const float fx = primary ? primary->xPx : kick.x;
+    const float fy = primary ? primary->yPx : kick.y;
+
+    uint8_t tag = 0;
+    if (def->op == data::EffectOp::SpawnMiniSplit) tag = 1;
+    else if (def->op == data::EffectOp::MagnetField) tag = 2;
+    else if (def->op == data::EffectOp::OverclockBall) tag = 3;
+    else if (def->op == data::EffectOp::RaiseAegisPost) tag = 4;
+    else if (def->op == data::EffectOp::CoinBurstHit) tag = 5;
+    bus.push({EventType::CardCast, fx, fy, 1.0f, handIdx, tag});
+
+    switch (def->op) {
+        case data::EffectOp::VoltSurge:
+            if (world.activeBallCount() == 0) {
+                world.spawnPlayfieldBall(world.table().centerlineX, 220.0f, 0.0f, -9.0f, BallType::Volt);
+            }
+            voltTimer_ = def->valueA;
+            if (phase() == RunPhase::BossBattle && boss.isActive()) {
+                r.runBossDamage += boss.dealExternalDamage(static_cast<int>(def->valueB), fx, fy, 0x1u, bus);
+                if (boss.isDefeated()) setStatus("VOLT SHATTERED BOSS!");
+            } else {
+                setStatus("VOLT SURGE!");
+            }
+            break;
+        case data::EffectOp::SpawnMiniSplit:
+            if (world.activeBallCount() < cfg::kMaxBalls) {
+                const float sx = primary ? std::max(24.0f, std::min(214.0f, fx + ((fx < 119.0f) ? 12.0f : -12.0f))) : kick.x;
+                const float sy = primary ? std::max(44.0f, fy - 4.0f) : kick.y;
+                world.spawnPlayfieldBall(sx, sy, (fx < 119.0f) ? 2.6f : -2.6f, -4.8f, BallType::Mini, false);
+            }
+            setStatus("SPLIT MINI BALL!");
+            break;
+        case data::EffectOp::MagnetField:
+            magnetTimer_ = def->valueA;
+            setStatus("MAGNET FIELD ACTIVE!");
+            break;
+        case data::EffectOp::OverclockBall:
+            overclockActive_ = true;
+            setStatus("OVERCLOCK! 1.4X SPD + 2X XP");
+            break;
+        case data::EffectOp::RaiseAegisPost:
+            world.triggerCenterPost(def->valueA, bus);
+            world.setKickbackArmed(true);
+            setStatus("AEGIS POST + KICKBACK!");
+            break;
+        case data::EffectOp::CoinBurstHit: {
+            const int gain = std::max(15, world.comboCount() * static_cast<int>(def->valueA));
+            addCoins(gain);
+            setStatus("GOLD BURST! +%d COINS", gain);
+            break;
+        }
+        default:
+            break;
+    }
+    (void)rng;
+    return true;
+}
+
+void GameState::devFillAndChargeDeck(EventBus& bus) {
+    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    grantItem(2);
+    grantItem(3);
+    for (int i = 0; i < r.handCardCount; ++i) handCharge01_[i] = 1.0f;
+    setStatus("DEV: DECK FILLED + CHARGED");
+    bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+}
+
+void GameState::handleDiveSacrifice(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
+    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    r.runDivesUsed += 1;
+    world.sacrificeActiveBalls(bus);
+    const int bonusXp = std::max<int>(20, (static_cast<int>(r.xp) * 15 + 50) / 100);
+    r.xp += bonusXp;
+    if (hasRelicOp(data::EffectOp::DrainShockwave) && phase() == RunPhase::BossBattle && boss.isActive()) {
+        r.runBossDamage += boss.dealExternalDamage(45, 119.0f, 200.0f, 0x2u, bus);
+    }
+    tickDurations(data::ItemDuration::OneBall);
+    overclockActive_ = false;
+    twinCompanionSpawned_ = false;
+    r.prepBallsLeft = std::max<int32_t>(0, r.prepBallsLeft - 1);
+    if (r.prepBallsLeft > 0) {
+        r.phase = static_cast<uint8_t>(RunPhase::LevelUpDraft);
+        rollOffers(false, false, rng);
+        setStatus("DIVE! +%d XP -> DRAFT!", bonusXp);
+        persistCheckpoint();
+    } else {
+        enterBossBattle(world, boss, false, bus);
+    }
+}
+
+} // namespace core

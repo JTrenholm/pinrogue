@@ -318,8 +318,30 @@ void SfxEngine::consumeEvents(const core::EventBus& bus, bool sfxEnabled) {
             case core::EventType::SpinnerTick:
                 play(SfxId::SpinnerTick, 1.0f, 0.55f * intensity, pan);
                 break;
-            case core::EventType::BossDamaged:
-                play(SfxId::BossDamaged, 1.0f, 0.90f * intensity, pan);
+            case core::EventType::BossDamaged: {
+                const uint8_t ballKind = e.tag & 0x3u;
+                const bool isCrit = (e.tag & 0x4u) != 0u;
+                const bool isPowerup = (e.tag & 0x8u) != 0u;
+                static constexpr float kBallPitch[4] = { 1.00f, 1.18f, 0.78f, 1.32f };
+                const float rawInten = std::max(0.6f, std::min(2.2f, e.intensity));
+                const float basePitch = kBallPitch[ballKind] * (0.88f + 0.24f * std::min(2.0f, rawInten));
+                play(SfxId::BossDamaged, basePitch, std::min(1.0f, 0.76f * rawInten), pan);
+                if (isCrit || rawInten >= 1.35f) {
+                    play(SfxId::BumperHit, pentatonicRatio(e.valueInt / 12 + 4, isCrit ? 12 : 7), 0.45f, pan);
+                }
+                if (isPowerup || ballKind == 1u) {
+                    play(SfxId::SlingshotHit, 1.35f + 0.15f * std::min(1.5f, rawInten), 0.36f, pan);
+                }
+                if (ballKind == 2u && rawInten >= 1.10f) {
+                    play(SfxId::BossDamaged, 0.58f, 0.52f, pan);
+                }
+                break;
+            }
+            case core::EventType::MinionKilled:
+                play(SfxId::BumperHit, 1.35f, 0.62f * intensity, pan);
+                break;
+            case core::EventType::PortalEntered:
+                play(SfxId::CardCast, (e.tag == 2u) ? 1.25f : 0.90f, 0.88f, pan);
                 break;
             case core::EventType::BarrierShattered:
                 play(SfxId::BarrierShattered, 1.0f, 0.88f * intensity, pan);
@@ -328,6 +350,9 @@ void SfxEngine::consumeEvents(const core::EventBus& bus, bool sfxEnabled) {
                 float pitch = 1.0f;
                 if (e.tag == 1) pitch = 1.15f;
                 else if (e.tag == 2) pitch = 0.86f;
+                else if (e.tag == 3) pitch = 1.24f;
+                else if (e.tag == 4) pitch = 0.94f;
+                else if (e.tag == 5) pitch = 1.32f;
                 play(SfxId::CardCast, pitch, 0.82f * intensity, pan);
                 break;
             }

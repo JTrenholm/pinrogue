@@ -137,6 +137,13 @@ public:
     int spawnBallInShooter(BallType type = BallType::Silver);
     void clearBalls();
     void sacrificeActiveBalls(EventBus& bus);
+    void applyBallImpulse(int ballIdx, float ixNs, float iyNs);
+    void setKickbackArmed(bool armed);
+    void triggerCenterPost(float durationSec, EventBus& bus);
+    void setFlipperSpeedScale(float scale);
+    void setComboDecayScale(float scale);
+    void setBallDensityScale(float scale);
+    void addCombo(int delta, float decaySec);
 
     void step(float dtSec, const PinballInput& input, EventBus& bus, Rng& rng);
 
@@ -316,6 +323,9 @@ private:
     bool tilted_ = false;
     int comboCount_ = 0;
     float comboDecayTimer_ = 0.0f;
+    float flipperSpeedScale_ = 1.0f;
+    float comboDecayScale_ = 1.0f;
+    float ballDensityScale_ = 1.0f;
     int rampClearedCount_ = 0;
     float centerPostTimer_ = 0.0f;
     bool kickbackArmed_ = true;
