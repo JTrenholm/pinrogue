@@ -121,6 +121,11 @@ inline BossId megaBossForBiome(BiomeId biome) {
         case BiomeId::NeonCasino:       return BossId::CroupierMega;
         case BiomeId::VoidObservatory:  return BossId::AstralWeaverMega;
         case BiomeId::CosmicCore:       return BossId::CosmicCoreFinal;
+        case BiomeId::SunkenReactor:    return BossId::BrassLeviathanMega;
+        case BiomeId::ObsidianVault:    return BossId::TinWardenMega;
+        case BiomeId::PlagueWarren:     return BossId::CroupierMega;
+        case BiomeId::FrostSpire:       return BossId::AstralWeaverMega;
+        case BiomeId::EmberFurnace:     return BossId::BrassLeviathanMega;
         default:                        return BossId::TinWardenMega;
     }
 }

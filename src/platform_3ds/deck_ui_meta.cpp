@@ -109,10 +109,10 @@ void DeckUi::updateMetaShop(bool touchDown, int tx, int ty, float dtSec, core::E
         } else {
             const int catIdx = poolIdx[r];
             const auto& item = data::kItemCatalog[catIdx];
-            const bool owned = (catIdx < 32) && ((slot.unlockedItemsMask & (1u << catIdx)) != 0u);
-            if (!owned && catIdx < 32 && slot.legendaryTokens >= item.metaTokenCost) {
+            const bool owned = core::isItemUnlocked(slot, item.id);
+            if (!owned && slot.legendaryTokens >= item.metaTokenCost) {
                 slot.legendaryTokens -= item.metaTokenCost;
-                slot.unlockedItemsMask |= (1u << catIdx);
+                core::unlockItem(slot, item.id);
                 core::saveSaveSlot(activeSlotIdx_, slot);
                 bus.push({core::EventType::CardCast, 119.0f, 150.0f, 1.0f, r, 0});
             }
@@ -146,7 +146,15 @@ void DeckUi::drawBallSelectScreen(const GfxEngine& gfx, const PixelFont& font) c
     font.drawf(160.0f, 126.0f, 1, pal::kAmber, TextAlign::Center, 0.85f,
                "COIN %.1fX  CMBO %.2fX", def.coinYieldMult, def.comboWindowScale);
     font.draw(unlocked ? (selectedBall_ == def.id ? "STATUS: EQUIPPED" : "STATUS: UNLOCKED") : def.unlockHint,
-              160.0f, 146.0f, 1, unlocked ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
+              160.0f, 142.0f, 1, unlocked ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
+    static constexpr const char* kMarkTags[4] = { "A2", "A4", "20", "H20" };
+    static constexpr u32 kMarkCols[4] = { pal::kCyanBright, pal::kAmber, pal::kGoldHi, pal::kCrimsonHi };
+    for (int m = 0; m < 4; ++m) {
+        const bool has = core::hasBallMark(s, ballBrowseIdx_, static_cast<uint8_t>(m));
+        const float mx = 100.0f + static_cast<float>(m) * 31.0f;
+        gfx.drawRectSolid(mx, 155.0f, 27.0f, 13.0f, 0.56f, has ? kMarkCols[m] : pal::kBgDeep);
+        font.draw(kMarkTags[m], mx + 13.5f, 158.0f, 1, has ? pal::kBgDeep : pal::kSteelMid, TextAlign::Center, 0.58f);
+    }
 
     drawMetaBox(gfx, font, 14.0f, 184.0f, 88.0f, 38.0f, "BACK", sprites_panel_9slice_idx, pal::kSteelLight);
     char actLbl[24]{};
@@ -191,7 +199,7 @@ void DeckUi::drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) con
             const float ry = 64.0f + static_cast<float>(r) * 30.0f;
             const int catIdx = poolIdx[r];
             const auto& item = data::kItemCatalog[catIdx];
-            const bool owned = (catIdx < 32) && ((s.unlockedItemsMask & (1u << catIdx)) != 0u);
+            const bool owned = core::isItemUnlocked(s, item.id);
             drawNineSlice(gfx, owned ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                           14.0f, ry, 292.0f, 26.0f, 5, 0.48f);
             font.draw(item.name, 22.0f, ry + 5.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.85f);

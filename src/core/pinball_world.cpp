@@ -26,7 +26,8 @@ PinballWorld::~PinballWorld() { shutdown(); }
 
 bool PinballWorld::init(const data::TableDef& table, const cfg::TuningConfig& tuning) {
     shutdown();
-    table_ = &table;
+    ownedTable_ = table;
+    table_ = &ownedTable_;
     tuning_ = tuning;
     world_ = std::make_unique<b2World>(b2Vec2(0.0f, tuning_.gravityMps2));
     world_->SetAllowSleeping(true);

@@ -29,8 +29,16 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
         switch (e.type) {
             case EventType::BumperHit: {
                 r.runBumpersHit += 1;
-                r.runMaxCombo = std::max<int32_t>(r.runMaxCombo, std::max(1, e.valueInt));
-                const int baseXp = 2 * std::min(std::max(1, e.valueInt), 3) + 2 * teslaCount;
+                const int combo = std::max(1, e.valueInt);
+                r.runMaxCombo = std::max<int32_t>(r.runMaxCombo, combo);
+                if (slot_) {
+                    slot_->totalBumpersHit += 1;
+                    if (combo > slot_->maxComboEver) {
+                        slot_->maxComboEver = combo;
+                        if (combo == 12 || combo == 25 || combo == 40) checkChallengesAndPersist();
+                    }
+                }
+                const int baseXp = 1 * std::min(combo, 3) + teslaCount;
                 addXp(baseXp);
                 addChargeAll(0.05f);
                 if (hasRelicOp(data::EffectOp::BumperCoinMint)) addCoins(3 * procMult);
@@ -47,11 +55,11 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                         addXp(10);
                     }
                 }
-                setStatus("BUMPER COMBO %dX!", std::max(1, e.valueInt));
+                setStatus("BUMPER COMBO %dX!", combo);
                 break;
             }
             case EventType::SlingshotHit:
-                addXp(2);
+                addXp(1);
                 addChargeAll((e.tag == 2) ? 0.04f : 0.025f);
                 if (e.tag == 2) setStatus("KICKBACK SAVE!");
                 break;
@@ -65,7 +73,11 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 break;
             case EventType::RampCleared:
                 r.runRampsCleared += 1;
-                addXp(25);
+                if (slot_) {
+                    slot_->totalRampsCleared += 1;
+                    if (slot_->totalRampsCleared == 10) checkChallengesAndPersist();
+                }
+                addXp(18);
                 addCoins(10);
                 addChargeAll(0.14f);
                 if (skillChainStage_ == 1 && skillChainTimer_ > 0.0f) {
@@ -73,19 +85,22 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                     skillChainTimer_ = 9.0f;
                     setStatus("CHAIN 2/3! HIT DROP TARGET!");
                 } else {
-                    setStatus("RAMP CLEARED! +25 XP");
+                    setStatus("RAMP CLEARED! +18 XP");
                 }
                 break;
             case EventType::BarrierHit:
                 addChargeAll(0.045f);
                 if (e.tag == 1) {
-                    addXp(8);
+                    addXp(5);
                     if (skillChainStage_ == 2 && skillChainTimer_ > 0.0f) {
                         skillChainStage_ = 0;
                         skillChainTimer_ = 0.0f;
                         addXp(65);
                         addCoins(35);
                         cardShards_ += 1;
+                        r.runSecretVaults += 1;
+                        if (slot_) slot_->secretVaultsTriggered += 1;
+                        checkChallengesAndPersist();
                         setStatus("SECRET VAULT! +65XP +35C");
                         bus.push({EventType::CardCast, e.xPx, e.yPx, 1.3f, 0, 5});
                         if (cardShards_ >= 3) grantCardShardReward(bus, rng);
@@ -93,7 +108,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                         setStatus("DROP TARGETS %d/3", e.valueInt);
                     }
                 } else if (e.tag == 2) {
-                    addXp(6);
+                    addXp(4);
                     if (hasRelicOp(data::EffectOp::AutoTurretFire)) {
                         if (phase() == RunPhase::BossBattle && boss.isActive()) {
                             bossAccum.bossDamageDealt += boss.dealExternalDamage(18 * procMult, e.xPx, e.yPx, 0x1u, bus);
@@ -110,21 +125,31 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 break;
             case EventType::HoleCaptured:
                 addChargeAll(0.10f);
-                if (e.tag == static_cast<uint8_t>(data::HoleKind::Shop)) {
-                    addXp(30);
+                if (e.tag == static_cast<uint8_t>(data::HoleKind::Shop) ||
+                    e.tag == static_cast<uint8_t>(data::HoleKind::Battle)) {
+                    addXp(20);
                     addCoins(12);
-                    setStatus("ALCOVE BONUS +30XP +12C!");
+                    setStatus("ALCOVE BONUS +20XP +12C!");
+                } else if (e.tag == static_cast<uint8_t>(data::HoleKind::Secret)) {
+                    addXp(20);
+                    addCoins(15);
+                    r.runSecretVaults += 1;
+                    if (slot_) slot_->secretVaultsTriggered += 1;
+                    checkChallengesAndPersist();
+                    setStatus("VAULT POCKET +20XP +15C!");
                 }
                 break;
             case EventType::HoleEjected:
                 if (e.tag == static_cast<uint8_t>(data::HoleKind::Multiball)) {
                     if (e.valueInt == 1) {
-                        addXp(30);
+                        addXp(20);
                         setStatus("BALL LOCKED! (1/2)");
                     } else if (e.valueInt == 2) {
-                        addXp(30);
+                        addXp(20);
                         addChargeAll(0.15f);
+                        r.runMultiballs += 1;
                         if (slot_) slot_->multiballsTriggered += 1;
+                        checkChallengesAndPersist();
                         if (syn.swarm >= 2 && world.activeBallCount() < cfg::kMaxBalls) {
                             world.spawnPlayfieldBall(119.0f, 110.0f, -2.2f, 6.4f, BallType::Mini, false);
                         }
@@ -212,7 +237,10 @@ bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss,
                 r.runBossDamage += boss.dealExternalDamage(static_cast<int>(def->valueA), fx, fy, 0x1u, bus);
                 boss.shockNearestMinion(static_cast<int>(def->valueB), fx, fy, bus, tmp);
                 boss.shockNearestMinion(static_cast<int>(def->valueB), fx, fy, bus, tmp);
-                r.runMinionsKilled += tmp.minionsKilled; addXp(tmp.xpEarned); addCoins(tmp.coinsEarned);
+                r.runMinionsKilled += tmp.minionsKilled;
+                if (slot_) slot_->totalMinionsKilled += tmp.minionsKilled;
+                addXp(tmp.xpEarned); addCoins(tmp.coinsEarned);
+                if (tmp.minionsKilled > 0) checkChallengesAndPersist();
                 setStatus("NOVA BLAST! %d DMG!", static_cast<int>(def->valueA));
             } else { world.addCombo(2, 4.0f); setStatus("NOVA BLAST! +25XP +2X!"); }
             break;
@@ -223,13 +251,20 @@ bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss,
                 r.runBossDamage += boss.dealExternalDamage(shotDmg * shots, boss.xPx(), boss.yPx(), 0x2u, bus);
                 boss.shockNearestMinion(shotDmg, fx, fy, bus, tmp);
                 r.runMinionsKilled += tmp.minionsKilled;
+                if (slot_) slot_->totalMinionsKilled += tmp.minionsKilled;
+                if (tmp.minionsKilled > 0) checkChallengesAndPersist();
                 setStatus("TURRET SALVO! %dX%d DMG!", shots, shotDmg);
             } else { addXp(30); addCoins(10); world.addCombo(2, 4.0f); setStatus("TURRET SALVO! +30XP +10C"); }
             break;
         case data::EffectOp::CursedPactCast:
             addCoins(static_cast<int>(def->valueB));
             if (phase() == RunPhase::BossBattle && boss.isActive()) {
-                r.runBossDamage += boss.dealExternalDamage(static_cast<int>(def->valueA), fx, fy, 0x4u, bus);
+                const int dealt = boss.dealExternalDamage(static_cast<int>(def->valueA), fx, fy, 0x4u, bus);
+                r.runBossDamage += dealt;
+                if (slot_ && dealt > slot_->bestSingleHit) {
+                    slot_->bestSingleHit = dealt;
+                    checkChallengesAndPersist();
+                }
                 setStatus("CURSED PACT! %d DMG +25C", static_cast<int>(def->valueA));
             } else {
                 addXp(60); r.dread01 = std::min(0.95f, r.dread01 + 0.18f);
@@ -272,67 +307,6 @@ void GameState::grantCardShardReward(EventBus& bus, Rng& rng) {
     grantItem(kRelics[rng.rangeInt(0, 4)]);
     setStatus("3 SHARDS: BONUS RELIC!");
     bus.push({EventType::CardCast, 119.0f, 150.0f, 1.2f, 0, 1});
-}
-
-void GameState::tickDurations(data::ItemDuration target) {
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
-    const uint8_t t = static_cast<uint8_t>(target);
-    int writeCard = 0;
-    for (int i = 0; i < r.handCardCount; ++i) {
-        if (r.handCardDurations[i] == t) continue;
-        r.handCardIds[writeCard] = r.handCardIds[i];
-        r.handCardDurations[writeCard] = r.handCardDurations[i];
-        handCharge01_[writeCard] = handCharge01_[i];
-        ++writeCard;
-    }
-    for (int i = writeCard; i < data::kMaxHandCards; ++i) {
-        r.handCardIds[i] = 0; r.handCardDurations[i] = 0; handCharge01_[i] = 0.0f;
-    }
-    r.handCardCount = writeCard;
-
-    int writeRelic = 0;
-    for (int i = 0; i < r.relicCount; ++i) {
-        if (r.relicDurations[i] == t) continue;
-        r.relicIds[writeRelic] = r.relicIds[i];
-        r.relicDurations[writeRelic] = r.relicDurations[i];
-        ++writeRelic;
-    }
-    for (int i = writeRelic; i < data::kMaxRunRelics; ++i) {
-        r.relicIds[i] = 0; r.relicDurations[i] = 0;
-    }
-    r.relicCount = writeRelic;
-
-    for (int s = 0; s < cfg::kMaxSockets; ++s) {
-        if (r.socketPieces[s] != 0 && r.socketDurations[s] == t) {
-            r.socketPieces[s] = 0;
-            r.socketDurations[s] = 0;
-        }
-    }
-}
-
-void GameState::handleDiveSacrifice(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
-    r.runDivesUsed += 1;
-    const int keepCombo = world.comboCount() / 2;
-    world.sacrificeActiveBalls(bus);
-    if (keepCombo > 0) world.addCombo(keepCombo, 6.0f);
-    const int bonusXp = 25 + 10 * static_cast<int>(r.floorNum);
-    r.xp += bonusXp;
-    if (hasRelicOp(data::EffectOp::DrainShockwave) && phase() == RunPhase::BossBattle && boss.isActive()) {
-        r.runBossDamage += boss.dealExternalDamage(45, 119.0f, 200.0f, 0x2u, bus);
-    }
-    tickDurations(data::ItemDuration::OneBall);
-    overclockActive_ = false;
-    twinCompanionSpawned_ = false;
-    r.prepBallsLeft = std::max<int32_t>(0, r.prepBallsLeft - 1);
-    if (r.prepBallsLeft > 0) {
-        r.phase = static_cast<uint8_t>(RunPhase::LevelUpDraft);
-        rollOffers(false, false, rng);
-        setStatus("DIVE! +%d XP (KEEP %dX)!", bonusXp, std::max(1, keepCombo));
-        snapshotLaunchCheckpoint();
-    } else {
-        enterBossBattle(world, boss, false, bus);
-    }
 }
 
 } // namespace core

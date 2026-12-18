@@ -14,16 +14,10 @@ float clampf(float v, float lo, float hi) {
 
 void BossSystem::reset() {
     def_ = &data::kBossCatalog[0];
-    active_ = false;
-    defeated_ = false;
-    portalOpen_ = false;
-    enraged_ = false;
-    useSecondaryNext_ = false;
-    hp_ = 0;
-    maxHp_ = 1;
-    bossStage_ = 1;
-    warpBlinkTimer_ = 0.0f;
-    warpOnRight_ = false;
+    active_ = false; defeated_ = false; portalOpen_ = false; enraged_ = false;
+    useSecondaryNext_ = false; hardMode_ = false; pendingWave3Meltdown_ = false;
+    hp_ = 0; maxHp_ = 1; bossStage_ = 1; bossWave_ = 1; bossMaxWaves_ = 1;
+    waveTransitionTimer_ = 0.0f; warpBlinkTimer_ = 0.0f; warpOnRight_ = false;
     xPx_ = kPortalXPx;
     yPx_ = kPortalYPx;
     moveTime_ = 0.0f;
@@ -45,18 +39,46 @@ void BossSystem::reset() {
     for (int i = 0; i < cfg::kMaxBalls; ++i) ballHitCooldowns_[i] = 0.0f;
 }
 
-void BossSystem::startEncounter(data::BossId id, int floorNum, bool enragedBarrier, bool oneHitBarriers) {
+const char* BossSystem::waveTitle() const {
+    if (bossWave_ == 1) return "ARMORED SHELL";
+    if (bossWave_ == 2) return "ASTRAL ENGINE";
+    return "TRUE MELTDOWN";
+}
+
+void BossSystem::startEncounter(data::BossId id, int floorNum, bool enragedBarrier,
+                                bool oneHitBarriers, bool hardMode) {
     reset();
     def_ = &data::getBossDef(id);
     active_ = true;
     enraged_ = enragedBarrier;
-    maxHp_ = def_->baseHp + std::max(0, floorNum - 1) * def_->hpPerFloor;
+    hardMode_ = hardMode;
+    const int actIdx = std::max(0, (floorNum - 1) / 4);
+    if (def_->isFinalBoss) {
+        if (hardMode) {
+            bossMaxWaves_ = 3;
+            bossWave_ = 1;
+            maxHp_ = 1350 + std::max(0, floorNum - 20) * 60;
+        } else {
+            bossMaxWaves_ = 1;
+            bossWave_ = 1;
+            maxHp_ = 2400 + std::max(0, floorNum - 20) * 100;
+        }
+    } else {
+        const int baseHp = def_->isMegaBoss
+            ? (650 + actIdx * 360)
+            : (380 + std::max(0, floorNum - 1) * 55);
+        maxHp_ = hardMode ? static_cast<int>(std::lround(static_cast<float>(baseHp) * 1.45f)) : baseHp;
+    }
     hp_ = maxHp_;
     xPx_ = def_->homeXPx;
     yPx_ = def_->homeYPx;
     spawnGraceTimer_ = kSpawnGraceSec;
     attackCooldown_ = def_->attackCooldownSec * 0.65f;
-    if (enragedBarrier) {
+    if (isMultiWave()) {
+        const int barHp = oneHitBarriers ? 2 : 3;
+        spawnBarrier(80.0f, 190.0f, barHp);
+        spawnBarrier(158.0f, 190.0f, barHp);
+    } else if (enragedBarrier) {
         spawnBarrier(119.0f, 192.0f, oneHitBarriers ? 1 : 2);
     }
 }
@@ -78,18 +100,18 @@ void BossSystem::openVictoryPortal() {
 }
 
 int BossSystem::dealExternalDamage(int dmg, float srcX, float srcY, uint8_t tag, EventBus& bus) {
-    if (!active_ || defeated_ || spawnGraceTimer_ > 0.0f || dmg <= 0) return 0;
+    if (!active_ || defeated_ || isSpawning() || dmg <= 0) return 0;
     const int applied = std::min(hp_, dmg);
     hp_ -= applied;
     hitFlashTimer_ = 0.14f;
     const float inten = clampf(0.75f + static_cast<float>(applied) / 85.0f, 0.8f, 2.2f);
     bus.push({EventType::BossDamaged, srcX, srcY, inten, applied, static_cast<uint8_t>(tag | 0x8u)});
-    if (hp_ <= 0) openVictoryPortal();
+    if (hp_ <= 0) handleHpDepleted(bus);
     return applied;
 }
 
 bool BossSystem::shockNearestMinion(int dmg, float srcX, float srcY, EventBus& bus, BossStepResult& out) {
-    if (!active_ || defeated_ || spawnGraceTimer_ > 0.0f) return false;
+    if (!active_ || defeated_ || isSpawning()) return false;
     int bestIdx = -1;
     float bestD2 = 1e9f;
     for (int i = 0; i < cfg::kMaxMinions; ++i) {
@@ -102,112 +124,20 @@ bool BossSystem::shockNearestMinion(int dmg, float srcX, float srcY, EventBus& b
     if (bestIdx >= 0) {
         minions_[bestIdx].active = false;
         out.minionsKilled += 1;
-        out.xpEarned += 18;
+        out.xpEarned += 12;
         out.coinsEarned += 6;
         out.cardShardsEarned += 1;
         bus.push({EventType::MinionKilled, minions_[bestIdx].xPx, minions_[bestIdx].yPx, 1.0f, 1, 1});
         return true;
     }
     if (dmg > 0) {
-        out.bossDamageDealt += dealExternalDamage(dmg, xPx_, yPx_, 0x1u, bus);
+        const int applied = dealExternalDamage(dmg, xPx_, yPx_, 0x1u, bus);
+        out.bossDamageDealt += applied;
+        out.maxSingleHit = std::max(out.maxSingleHit, applied);
         if (defeated_) out.bossDefeatedNow = true;
         return true;
     }
     return false;
-}
-
-void BossSystem::spawnBarrier(float xPx, float yPx, int hp) {
-    for (int i = 0; i < cfg::kMaxBarriers; ++i) {
-        if (barriers_[i].active) continue;
-        barriers_[i] = {true, xPx, yPx, 24.0f, 6.0f, hp, hp, 0.0f, 0.0f, 0.0f};
-        return;
-    }
-}
-
-void BossSystem::spawnMinion(float xPx, float yPx, float vxPx, float vyPx) {
-    int count = 0;
-    for (int i = 0; i < cfg::kMaxMinions; ++i) if (minions_[i].active) ++count;
-    if (count >= 4) return;
-    for (int i = 0; i < cfg::kMaxMinions; ++i) {
-        if (minions_[i].active) continue;
-        minions_[i] = {true, xPx, yPx, vxPx, vyPx, 9.0f, 0.0f, 0.0f};
-        return;
-    }
-}
-
-void BossSystem::executeAttack(data::BossAttackKind kind, const BossDamageModifiers& mods, EventBus& bus, Rng& rng) {
-    const int barrierHp = mods.oneHitBarriers ? 1 : 2;
-    switch (kind) {
-        case data::BossAttackKind::ChargedBarrier: {
-            int activeCount = 0;
-            for (int i = 0; i < cfg::kMaxBarriers; ++i) if (barriers_[i].active) ++activeCount;
-            if (activeCount == 0) {
-                spawnBarrier(80.0f, 190.0f, barrierHp);
-                spawnBarrier(158.0f, 190.0f, barrierHp);
-            } else if (activeCount < cfg::kMaxBarriers) {
-                spawnBarrier(119.0f, 194.0f, barrierHp);
-            }
-            bus.push({EventType::BarrierHit, xPx_, yPx_, 0.9f, activeCount, 10});
-            break;
-        }
-        case data::BossAttackKind::MinionWave: {
-            const float dir = rng.chance(0.5f) ? 1.0f : -1.0f;
-            spawnMinion(72.0f, 180.0f, 44.0f * dir, 24.0f);
-            spawnMinion(166.0f, 180.0f, -44.0f * dir, -24.0f);
-            bus.push({EventType::UiClick, xPx_, yPx_, 0.9f, 2, 10});
-            break;
-        }
-        case data::BossAttackKind::FlipperJamPulse:
-            flipperJamTimer_ = 2.0f;
-            bus.push({EventType::NudgeWarn, xPx_, yPx_, 0.9f, 0, 10});
-            break;
-        case data::BossAttackKind::IronGateSweep:
-            ironGateTimer_ = 3.2f;
-            ironGatePhase_ = 0.0f;
-            ironGateXPx_ = 119.0f;
-            bus.push({EventType::BarrierHit, 119.0f, kIronGateYPx, 1.0f, 0, 10});
-            break;
-    }
-}
-
-void BossSystem::updateMovement(float dtSec, EventBus& bus) {
-    if (stunTimer_ > 0.0f || !def_) return;
-    moveTime_ += dtSec * def_->moveSpeed;
-    float tx = def_->homeXPx;
-    float ty = def_->homeYPx;
-    switch (def_->pattern) {
-        case data::BossMovePattern::PendulumSweep:
-            tx += std::sin(moveTime_) * def_->moveAmpXPx;
-            ty += std::cos(moveTime_ * 2.0f) * (def_->moveAmpYPx * 0.55f);
-            break;
-        case data::BossMovePattern::FigureEight:
-            tx += std::sin(moveTime_) * def_->moveAmpXPx;
-            ty += std::sin(moveTime_ * 2.0f) * def_->moveAmpYPx;
-            break;
-        case data::BossMovePattern::WardenPatrol:
-            tx += std::sin(moveTime_ * 0.85f) * def_->moveAmpXPx;
-            ty += std::sin(moveTime_ * 1.45f) * def_->moveAmpYPx;
-            break;
-        case data::BossMovePattern::WarpBlink: {
-            warpBlinkTimer_ += dtSec;
-            if (warpBlinkTimer_ >= 3.4f) {
-                warpBlinkTimer_ = 0.0f;
-                bus.push({EventType::PortalEntered, xPx_, yPx_, 0.9f, 0, 3});
-                warpOnRight_ = !warpOnRight_;
-                const float nx = warpOnRight_ ? 174.0f : 64.0f;
-                xPx_ = nx;
-                yPx_ = 118.0f;
-                bus.push({EventType::PortalEntered, xPx_, yPx_, 1.1f, 1, 3});
-                return;
-            }
-            const float anchorX = warpOnRight_ ? 174.0f : 64.0f;
-            tx = anchorX + std::sin(moveTime_ * 1.8f) * 14.0f;
-            ty = 118.0f + std::cos(moveTime_ * 2.2f) * 10.0f;
-            break;
-        }
-    }
-    xPx_ = clampf(tx, 48.0f, 190.0f);
-    yPx_ = clampf(ty, 92.0f, 176.0f);
 }
 
 BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDamageModifiers& mods,
@@ -250,6 +180,24 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
     }
 
     spawnGraceTimer_ = std::max(0.0f, spawnGraceTimer_ - dtSec);
+    if (waveTransitionTimer_ > 0.0f) {
+        waveTransitionTimer_ = std::max(0.0f, waveTransitionTimer_ - dtSec);
+        if (waveTransitionTimer_ == 0.0f && pendingWave3Meltdown_) {
+            pendingWave3Meltdown_ = false;
+            bossStage_ = 3;
+            int spawned = 0;
+            while (world.activeBallCount() < 3 && world.activeBallCount() < cfg::kMaxBalls) {
+                world.spawnPlayfieldBall(88.0f + static_cast<float>(spawned) * 30.0f, 200.0f,
+                                         (spawned % 2 == 0) ? -2.4f : 2.4f, -4.5f, BallType::Volt, false);
+                ++spawned;
+            }
+            spawnBarrier(80.0f, 190.0f, mods.oneHitBarriers ? 1 : 2);
+            spawnBarrier(158.0f, 190.0f, mods.oneHitBarriers ? 1 : 2);
+            spawnMinion(64.0f, 178.0f, 52.0f, 26.0f);
+            spawnMinion(174.0f, 178.0f, -52.0f, 26.0f);
+            bus.push({EventType::CardCast, xPx_, yPx_, 1.5f, 3, 6});
+        }
+    }
     stunTimer_ = std::max(0.0f, stunTimer_ - dtSec);
     flipperJamTimer_ = std::max(0.0f, flipperJamTimer_ - dtSec);
     ironGateCooldown_ = std::max(0.0f, ironGateCooldown_ - dtSec);
@@ -261,7 +209,7 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
     for (int i = 0; i < cfg::kMaxBarriers; ++i) {
         barriers_[i].flashTimer = std::max(0.0f, barriers_[i].flashTimer - dtSec);
         barriers_[i].hitCooldown = std::max(0.0f, barriers_[i].hitCooldown - dtSec);
-        if (barriers_[i].active && !defeated_ && spawnGraceTimer_ <= 0.0f && stunTimer_ <= 0.0f) {
+        if (barriers_[i].active && !defeated_ && !isSpawning() && stunTimer_ <= 0.0f) {
             barriers_[i].ageSec += dtSec;
             if (barriers_[i].ageSec >= 5.0f) {
                 barriers_[i].ageSec = 0.0f;
@@ -276,7 +224,7 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
 
     updateMovement(dtSec, bus);
 
-    if (def_->isFinalBoss && !defeated_ && spawnGraceTimer_ <= 0.0f) {
+    if (def_->isFinalBoss && !isMultiWave() && !defeated_ && !isSpawning()) {
         const float ratio = hp01();
         if (bossStage_ == 1 && ratio <= 0.66f) {
             bossStage_ = 2;
@@ -298,29 +246,45 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
         }
     }
 
-    if (stunTimer_ <= 0.0f && spawnGraceTimer_ <= 0.0f) {
+    if (stunTimer_ <= 0.0f && !isSpawning()) {
         if (telegraphTimer_ > 0.0f) {
             telegraphTimer_ = std::max(0.0f, telegraphTimer_ - dtSec);
             if (telegraphTimer_ == 0.0f) {
                 executeAttack(pendingAttack_, mods, bus, rng);
-                const float stageMult = (def_->isFinalBoss && bossStage_ == 3) ? 0.60f
-                                      : ((def_->isFinalBoss && bossStage_ == 2) ? 0.72f : 1.0f);
+                const float stageMult = isMultiWave()
+                    ? ((bossWave_ == 3) ? 0.55f : ((bossWave_ == 2) ? 0.72f : 0.90f))
+                    : ((def_->isFinalBoss && bossStage_ == 3) ? 0.60f
+                      : ((def_->isFinalBoss && bossStage_ == 2) ? 0.72f : 1.0f));
                 attackCooldown_ = def_->attackCooldownSec * stageMult;
             }
         } else {
             attackCooldown_ -= dtSec;
             if (attackCooldown_ <= 0.0f) {
-                pendingAttack_ = useSecondaryNext_ ? def_->secondaryAttack : def_->primaryAttack;
+                if (isMultiWave()) {
+                    if (bossWave_ == 1) {
+                        pendingAttack_ = useSecondaryNext_ ? data::BossAttackKind::IronGateSweep : data::BossAttackKind::ChargedBarrier;
+                    } else if (bossWave_ == 2) {
+                        pendingAttack_ = useSecondaryNext_ ? data::BossAttackKind::FlipperJamPulse : data::BossAttackKind::MinionWave;
+                    } else {
+                        const int pick = rng.rangeInt(0, 2);
+                        pendingAttack_ = (pick == 0) ? data::BossAttackKind::ChargedBarrier
+                                       : ((pick == 1) ? data::BossAttackKind::MinionWave : data::BossAttackKind::FlipperJamPulse);
+                    }
+                } else {
+                    pendingAttack_ = useSecondaryNext_ ? def_->secondaryAttack : def_->primaryAttack;
+                }
                 useSecondaryNext_ = !useSecondaryNext_;
                 telegraphTimer_ = def_->telegraphSec;
             }
         }
     }
 
+    const int preWave = bossWave_;
     resolveBarriers(world, mods, bus, out);
     resolveIronGate(world, bus);
     resolveMinions(dtSec, world, mods, bus, out);
     resolveBossHull(world, mods, bus, out);
+    if (bossWave_ != preWave) out.waveClearedNow = true;
     return out;
 }
 

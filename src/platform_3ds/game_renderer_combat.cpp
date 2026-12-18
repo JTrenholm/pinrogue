@@ -156,25 +156,36 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
     };
     const size_t bossSprite = (bdef.spriteKind < 7) ? kBossSprites[bdef.spriteKind] : sprites_boss_clockwork_idx;
     const float spawnPulse = 0.5f + 0.5f * std::sin(animTimeSec_ * 14.0f);
+    const bool wave3Overdrive = boss->isMultiWave() && boss->wave() >= 3;
     const u32 tint = (hitFlash > 0.01f) ? pal::kWhiteHi
-                   : (boss->isSpawning() ? pal::kCyanBright : 0xFFFFFFFFu);
+                   : (boss->isSpawning() ? pal::kCyanBright
+                   : (wave3Overdrive ? pal::kCrimson : 0xFFFFFFFFu));
     const float tintBlend = (hitFlash > 0.01f) ? (hitFlash * 0.85f)
-                          : (boss->isSpawning() ? (0.30f * spawnPulse) : 0.0f);
+                          : (boss->isSpawning() ? (0.30f * spawnPulse)
+                          : (wave3Overdrive ? (0.28f + 0.16f * spawnPulse) : 0.0f));
     gfx.drawSpriteCentered(bossSprite, bx, by, 0.52f, sc, sc, 0.0f, tint, tintBlend);
 
     drawNineSlice(gfx, sprites_panel_9slice_idx, 76.0f, 6.0f, 248.0f, 22.0f, 6, 0.86f);
-    font.draw(bdef.name, 84.0f, 10.0f, 1, bdef.isMegaBoss ? pal::kGoldHi : cbColor(pal::kCrimsonHi, cb),
-              TextAlign::Left, 0.87f);
-    const char* tag = boss->isSpawning() ? "ENTRY"
-                    : ((boss->stunTimer() > 0.0f) ? "STUN!"
-                    : (boss->isTelegraphing() ? "WARN!"
-                    : (bdef.isFinalBoss ? ((boss->stage() >= 3) ? "MELTDOWN!" : ((boss->stage() == 2) ? "STG 2" : "STG 1"))
-                    : (boss->isEnraged() ? "RAGE!" : (bdef.isMegaBoss ? "MEGA" : "BOSS")))));
-    const u32 tagCol = boss->isSpawning() ? pal::kCyanBright
-                     : ((boss->stunTimer() > 0.0f) ? pal::kGoldHi : pal::kCyanHi);
-    font.draw(tag, 316.0f, 10.0f, 1, tagCol, TextAlign::Right, 0.87f);
+    if (boss->isMultiWave()) {
+        font.draw(boss->waveTitle(), 84.0f, 10.0f, 1, wave3Overdrive ? pal::kCrimsonHi : pal::kGoldHi,
+                  TextAlign::Left, 0.87f);
+        font.drawf(316.0f, 10.0f, 1, boss->isWaveTransition() ? pal::kCyanBright : pal::kGoldHi,
+                   TextAlign::Right, 0.87f, "WAVE %d/%d", boss->wave(), boss->maxWaves());
+    } else {
+        font.draw(bdef.name, 84.0f, 10.0f, 1, bdef.isMegaBoss ? pal::kGoldHi : cbColor(pal::kCrimsonHi, cb),
+                  TextAlign::Left, 0.87f);
+        const char* tag = boss->isSpawning() ? "ENTRY"
+                        : ((boss->stunTimer() > 0.0f) ? "STUN!"
+                        : (boss->isTelegraphing() ? "WARN!"
+                        : (bdef.isFinalBoss ? ((boss->stage() >= 3) ? "MELTDOWN!" : ((boss->stage() == 2) ? "STG 2" : "STG 1"))
+                        : (boss->isEnraged() ? "RAGE!" : (bdef.isMegaBoss ? "MEGA" : "BOSS")))));
+        const u32 tagCol = boss->isSpawning() ? pal::kCyanBright
+                         : ((boss->stunTimer() > 0.0f) ? pal::kGoldHi : pal::kCyanHi);
+        font.draw(tag, 316.0f, 10.0f, 1, tagCol, TextAlign::Right, 0.87f);
+    }
     drawChargeBar(gfx, 84.0f, 19.0f, 232.0f, 6.0f, boss->hp01(),
-                  cbColor(bdef.isMegaBoss ? pal::kAmber : pal::kCrimson, cb), pal::kBgDeep, 0.87f);
+                  cbColor(wave3Overdrive ? pal::kCrimsonHi : (bdef.isMegaBoss ? pal::kAmber : pal::kCrimson), cb),
+                  pal::kBgDeep, 0.87f);
 }
 
 void GameRenderer::drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
@@ -247,6 +258,17 @@ void GameRenderer::drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
                   (hud.diveHold01 > 0.80f) ? pal::kGoldHi : cbColor(pal::kCrimsonHi, cb), TextAlign::Center, 0.95f);
         drawChargeBar(gfx, 94.0f, 221.0f, 212.0f, 8.0f, hud.diveHold01,
                       (hud.diveHold01 > 0.80f) ? pal::kGoldHi : cbColor(pal::kCrimsonHi, cb), pal::kBgDeep, 0.95f);
+    }
+
+    if (hud.hasToast && !hud.attractMode) {
+        const float slideIn = core::easeOutCubic(core::clamp01((3.2f - hud.toastTimer) / 0.25f));
+        const float slideOut = core::clamp01(hud.toastTimer / 0.25f);
+        const float vis = std::min(slideIn, slideOut);
+        const float baseY = hud.inBossBattle ? 32.0f : 8.0f;
+        const float ty = baseY - (1.0f - vis) * 34.0f;
+        drawNineSlice(gfx, sprites_panel_gold_9slice_idx, 70.0f, ty, 260.0f, 28.0f, 6, 0.96f);
+        font.draw(hud.toastTitle, 200.0f, ty + 5.0f, 1, pal::kGoldHi, TextAlign::Center, 0.97f);
+        font.draw(hud.toastDetail, 200.0f, ty + 15.0f, 1, pal::kCyanHi, TextAlign::Center, 0.97f);
     }
 }
 

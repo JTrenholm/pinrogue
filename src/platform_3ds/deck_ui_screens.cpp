@@ -127,23 +127,27 @@ void DeckUi::drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
 
     const uint8_t opts[2] = { r.nextOptionA, r.nextOptionB };
     const uint8_t biomes[2] = { r.nextBiomeA, r.nextBiomeB };
+    const uint8_t variants[2] = { r.nextVariantA, r.nextVariantB };
     const int nextFloor = static_cast<int>(r.floorNum) + 1;
-    const data::BiomeId trackBiome = data::biomeForFloor(nextFloor);
+    const int nextFloorInAct = ((nextFloor - 1) % 4) + 1;
     for (int i = 0; i < 2; ++i) {
         const TouchButton& b = rouletteBtns_[i];
         const float cx = b.x + b.w * 0.5f;
         const auto bId = static_cast<data::BiomeId>(biomes[i]);
         const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(opts[i]));
-        const bool isDetour = (bId != trackBiome);
-        drawNineSlice(gfx, isDetour ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
+        const bool isNewAct = (nextFloorInAct == 1);
+        const char* varTag = isNewAct
+            ? ((bId == data::BiomeId::CosmicCore) ? "ACT 5 CORE" : "NEW ACT!")
+            : data::floorVariantTag(bId, nextFloorInAct, variants[i]);
+        drawNineSlice(gfx, isNewAct ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                       b.x, b.y, b.w, b.h, 8, 0.45f);
         gfx.drawSpriteCentered(sprites_roulette_pointer_idx, cx, b.y + 18.0f, 0.55f);
         font.draw(data::biomeShortName(bId), cx, b.y + 34.0f, 1,
-                  isDetour ? pal::kGoldHi : pal::kCyanBright, TextAlign::Center, 0.85f);
-        font.draw(isDetour ? "DETOUR!" : "TRACK", cx, b.y + 45.0f, 1,
-                  isDetour ? pal::kAmber : pal::kSteelLight, TextAlign::Center, 0.85f);
-        font.draw(mut.name, cx, b.y + 60.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
-        font.draw(mut.summary, cx, b.y + 74.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+                  isNewAct ? pal::kGoldHi : pal::kCyanBright, TextAlign::Center, 0.85f);
+        font.draw(varTag, cx, b.y + 46.0f, 1,
+                  isNewAct ? pal::kAmber : pal::kGoldHi, TextAlign::Center, 0.85f);
+        font.draw(mut.name, cx, b.y + 62.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
+        font.draw(mut.summary, cx, b.y + 76.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
         font.draw(leg >= 5 ? "PICK (5L)" : "NEED 5L", cx, b.y + 98.0f, 1,
                   (leg >= 5) ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
     }
@@ -188,7 +192,9 @@ void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
     }
     const int itemsCollected = static_cast<int>(r.handCardCount + r.relicCount) + mounted;
 
-    font.draw("RUN SUMMARY", 160.0f, 12.0f, 1, pal::kCrimsonHi, TextAlign::Center, 0.85f);
+    const bool isWin = (r.bossHullHearts > 0 && r.floorNum >= 20);
+    font.draw(isWin ? "CAMPAIGN VICTORY!" : "RUN SUMMARY", 160.0f, 12.0f, 1,
+              isWin ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
     font.drawf(160.0f, 26.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
                "FLOOR %d REACHED  (BOSSES: %d)", static_cast<int>(r.floorNum), runBosses);
 

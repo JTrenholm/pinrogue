@@ -94,7 +94,10 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                         bs.body->SetAwake(true);
                         bs.body->SetLinearVelocity(b2Vec2(hole.ejectVxMps, hole.ejectVyMps));
                         if (activeBallCount() < cfg::kMaxBalls) {
-                            spawnPlayfieldBall(hole.posPx.x, hole.posPx.y + 25.0f, -3.4f, 9.6f, BallType::Volt, false);
+                            const float elen = std::max(0.1f, std::hypot(hole.ejectVxMps, hole.ejectVyMps));
+                            const float sx = std::max(26.0f, std::min(212.0f, hole.posPx.x + (hole.ejectVxMps / elen) * 20.0f));
+                            const float sy = std::max(44.0f, std::min(280.0f, hole.posPx.y + (hole.ejectVyMps / elen) * 20.0f));
+                            spawnPlayfieldBall(sx, sy, -3.4f, 9.6f, BallType::Volt, false);
                         }
                         if (activeBallCount() < cfg::kMaxBalls) {
                             spawnPlayfieldBall(table_->kickoutSpawnPx.x, table_->kickoutSpawnPx.y,

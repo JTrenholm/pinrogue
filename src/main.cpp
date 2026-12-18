@@ -1,6 +1,7 @@
 #include <3ds.h>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <memory>
 
 #include "core/boss_system.h"
@@ -214,13 +215,19 @@ int main() {
             if (devMenu.consumeJumpBoss() && deckUi->isInRun()) {
                 gameState.debugJumpToBoss(*world, bossSystem, bus);
                 deckUi->notifyPhaseChanged();
-            } else if (!devMenu.isOpen()) {
-                deckUi->notifyPhaseChanged();
+            } else {
+                bool hardF20 = false;
+                if (devMenu.consumeJumpF20(hardF20) && deckUi->isInRun()) {
+                    gameState.debugJumpToFinalBoss(hardF20, *world, bossSystem, effectiveBase, bus);
+                    deckUi->notifyPhaseChanged();
+                } else if (!devMenu.isOpen()) {
+                    deckUi->notifyPhaseChanged();
+                }
             }
         } else {
             const plat::DeckActions act = deckUi->update(touchDown, touch.px, touch.py, dt,
                                                          gameState, *world, bossSystem, tuning,
-                                                         settings, bus, rng);
+                                                         settings, bus, rng, kDown, kHeld);
             if (act.exitApp) break;
             if (act.openDev) {
                 devMenu.setOpen(true);
@@ -258,6 +265,7 @@ int main() {
             world->step(dt, input, bus, rng);
             gameState.stepPlay(dt, *world, bossSystem, effectiveBase, bus, rng);
         }
+        gameState.updateToasts(dt);
 
         const bool attract = deckUi->isAttractMode();
         lightShow.setBaseMode(attract ? core::LightMode::Victory : core::LightMode::Idle);
@@ -289,6 +297,13 @@ int main() {
         hud.attractMode = attract;
         hud.colorblind = settings.colorblind;
         deckUi->fillAttractBanner(hud.attractBanner, sizeof(hud.attractBanner));
+        if (!attract && gameState.toasts().hasActive()) {
+            const auto& ct = gameState.toasts().current();
+            hud.hasToast = true;
+            hud.toastTimer = gameState.toasts().activeTimer();
+            std::snprintf(hud.toastTitle, sizeof(hud.toastTitle), "%s", ct.title);
+            std::snprintf(hud.toastDetail, sizeof(hud.toastDetail), "%s", ct.detail);
+        }
 
         const float fadeAlpha = 1.0f - core::easeOutCubic(elapsedSec / 0.35f);
 

@@ -27,6 +27,7 @@ public:
     void setCurrentBiome(data::BiomeId b);
     bool consumeJumpBoss();
     bool consumeJumpBiome(data::BiomeId& outBiome);
+    bool consumeJumpF20(bool& outHard);
 
     bool update(bool touchDown, int tx, int ty, float dtSec,
                 cfg::TuningConfig& tuning, core::EventBus& bus);
@@ -43,6 +44,8 @@ private:
     bool waitTouchRelease_ = false;
     bool jumpBossRequested_ = false;
     bool jumpBiomeRequested_ = false;
+    bool jumpF20Requested_ = false;
+    bool jumpF20Hard_ = false;
     data::BiomeId selectedBiome_ = data::BiomeId::ArcadeCrypt;
     int page_ = 0;
     int activePreset_ = 0;
@@ -62,6 +65,8 @@ private:
     TouchButton sfxBtn_{};
     TouchButton biomeBtn_{};
     TouchButton bossBtn_{};
+    TouchButton f20Btn_{};
+    TouchButton h20Btn_{};
 
     TouchButton saveBtn_{};
     TouchButton resetBtn_{};

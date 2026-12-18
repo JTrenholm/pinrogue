@@ -34,13 +34,6 @@ size_t ballSpriteForType(core::BallType t) {
     const int idx = static_cast<int>(t); return (idx >= 0 && idx < 4) ? kTable[idx] : sprites_ball_silver_idx;
 }
 
-size_t floorSpriteForBiome(data::BiomeId b) {
-    static constexpr size_t kTable[data::kBiomeCount] = {
-        sprites_bg_crypt_idx, sprites_bg_foundry_idx, sprites_bg_casino_idx, sprites_bg_void_idx, sprites_bg_cosmic_idx
-    };
-    const int idx = static_cast<int>(b); return (idx >= 0 && idx < data::kBiomeCount) ? kTable[idx] : sprites_bg_crypt_idx;
-}
-
 u32 withAlpha(u32 rgb, float a01) { return (rgb & 0x00FFFFFFu) | (static_cast<u32>(std::lround(core::clamp01(a01) * 255.0f)) << 24); }
 
 core::LedState evalPurposefulLed(const core::PinballWorld& world, const core::LightShow& lightShow,
@@ -160,19 +153,26 @@ void drawTableInserts(const GfxEngine& gfx, const PixelFont& font, const core::P
         }
     }
 
+    int multiHoleIdx = 1;
+    for (int i = 0; i < table.holeCount; ++i) {
+        if (table.holes[i].kind == data::HoleKind::Multiball) { multiHoleIdx = i; break; }
+    }
     const float pipPulse = 0.5f + 0.5f * std::sin(animTimeSec * 8.0f);
-    const bool lockOpen = world.alcoveUnlocked(1);
+    const bool lockOpen = world.alcoveUnlocked(multiHoleIdx);
     const int locked = world.lockedBalls();
-    const float pipXs[2] = { boardX + 183.0f * s, boardX + 205.0f * s };
+    const data::Vec2 mh = (multiHoleIdx < table.holeCount) ? table.holes[multiHoleIdx].posPx : data::Vec2{194.0f, 77.0f};
+    const float pipBaseX = std::max(26.0f, std::min(212.0f, mh.x));
+    const float pipY = boardY + std::min(320.0f, mh.y + 30.0f) * s;
+    const float pipXs[2] = { boardX + (pipBaseX - 11.0f) * s, boardX + (pipBaseX + 11.0f) * s };
     for (int p = 0; p < 2; ++p) {
         const bool lit = (p == 0 && locked >= 1) || (world.activeBallCount() > 1 && pipPulse > 0.4f);
         const bool ready = lockOpen && !lit;
-        C2D_DrawCircleSolid(pipXs[p], boardY + 110.0f * s, 0.24f, 4.0f * s, pal::kOutline);
-        C2D_DrawCircleSolid(pipXs[p], boardY + 110.0f * s, 0.25f, 2.8f * s,
+        C2D_DrawCircleSolid(pipXs[p], pipY, 0.24f, 4.0f * s, pal::kOutline);
+        C2D_DrawCircleSolid(pipXs[p], pipY, 0.25f, 2.8f * s,
                             lit ? cbColor(pal::kVioletBright, hud.colorblind) : (ready ? pal::kVioletDark : pal::kBgDeep));
-        if (lit) C2D_DrawCircleSolid(pipXs[p] - 0.6f * s, boardY + 109.4f * s, 0.26f, std::max(0.8f, 1.1f * s), pal::kWhiteHi);
+        if (lit) C2D_DrawCircleSolid(pipXs[p] - 0.6f * s, pipY - 0.6f * s, 0.26f, std::max(0.8f, 1.1f * s), pal::kWhiteHi);
         else if (ready) {
-            gfx.drawCircleOutline(pipXs[p], boardY + 110.0f * s, 3.4f * s, std::max(1.0f, s), 0.26f,
+            gfx.drawCircleOutline(pipXs[p], pipY, 3.4f * s, std::max(1.0f, s), 0.26f,
                                   withAlpha(cbColor(pal::kVioletHi, hud.colorblind), 0.45f + 0.55f * pipPulse), 12);
         }
     }
@@ -318,7 +318,7 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
         : (static_cast<float>(cfg::kViewportXStartPx + cfg::kBoardOffsetInViewportPx) + shakeX);
     const float boardY = fullView ? (shakeY * s) : (-cameraY_ + shakeY);
 
-    gfx.drawSprite(floorSpriteForBiome(world.table().biomeId), boardX, boardY, 0.10f, s, s);
+    drawBiomeFloor(gfx, world.table().biomeId, boardX, boardY, s);
     drawTableInserts(gfx, font, world, lightShow, hud, animTimeSec_, boardX, boardY, s);
     drawMountedPieces(gfx, world, state, boardX, boardY, s);
     drawTableHardware(gfx, world, hud.colorblind, boardX, boardY, s);

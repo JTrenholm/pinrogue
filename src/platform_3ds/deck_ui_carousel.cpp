@@ -31,7 +31,7 @@ CardPose evalCardPose(int idx, int focusedIdx, float scrollVal, float lift01,
     const float rockRad = std::sin(animTimeSec * 2.1f + static_cast<float>(idx) * 1.35f) * 0.035f;
     const float recoilBoost = (idx == focusedIdx) ? (0.12f * recoil) : 0.0f;
     const float sc = core::lerp(0.86f, 1.08f, lift01) + recoilBoost;
-    return { 160.0f + dist * kCardStepX + sxOff, 108.0f + floatY - 16.0f * lift01 + syOff, sc, rockRad };
+    return { 160.0f + dist * kCardStepX + sxOff, 112.0f + floatY - 16.0f * lift01 + syOff, sc, rockRad };
 }
 
 const char* durationShort(data::ItemDuration d) {
@@ -65,8 +65,8 @@ void DeckUi::updateCarousel(bool touchDown, int tx, int ty, float dtSec,
     focusedCard_ = std::max(0, std::min(maxIdx, focusedCard_));
     carouselScroll_.target = std::max(0.0f, std::min(static_cast<float>(maxIdx), carouselScroll_.target));
 
-    prevBtn_.x = 6.0f; prevBtn_.y = 86.0f; prevBtn_.w = 24.0f; prevBtn_.h = 34.0f; prevBtn_.label = "<";
-    nextBtn_.x = 290.0f; nextBtn_.y = 86.0f; nextBtn_.w = 24.0f; nextBtn_.h = 34.0f; nextBtn_.label = ">";
+    prevBtn_.x = 6.0f; prevBtn_.y = 90.0f; prevBtn_.w = 24.0f; prevBtn_.h = 34.0f; prevBtn_.label = "<";
+    nextBtn_.x = 290.0f; nextBtn_.y = 90.0f; nextBtn_.w = 24.0f; nextBtn_.h = 34.0f; nextBtn_.label = ">";
     if (prevBtn_.update(touchDown, tx, ty, dtSec)) {
         carouselScroll_.target = static_cast<float>(std::max(0, focusedCard_ - 1));
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
@@ -227,6 +227,11 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
             drawChargeBar(gfx, pose.cx - 34.0f * pose.sc, pose.cy + 40.0f * pose.sc,
                           68.0f * pose.sc, 7.0f, ch, ready ? col : pal::kSteelMid, pal::kBgDeep, depth + 0.03f);
         }
+    }
+
+    if (count == 0) {
+        drawNineSlice(gfx, sprites_panel_9slice_idx, 36.0f, 84.0f, 248.0f, 44.0f, 6, 0.45f);
+        font.draw("NO CARDS YET - DRAFT OR SHARDS", 160.0f, 102.0f, 1, pal::kSteelLight, TextAlign::Center, 0.60f);
     }
 
     if (focusedCard_ >= 0 && focusedCard_ < count) {

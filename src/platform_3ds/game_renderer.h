@@ -38,6 +38,10 @@ struct TopHudInfo {
     bool attractMode = false;
     core::ColorblindMode colorblind = core::ColorblindMode::Default;
     char attractBanner[36]{};
+    bool hasToast = false;
+    float toastTimer = 0.0f;
+    char toastTitle[28]{};
+    char toastDetail[48]{};
 };
 
 inline u32 cbColor(u32 baseCol, core::ColorblindMode mode) {
@@ -79,6 +83,7 @@ public:
                    const core::GameState* state = nullptr) const;
 
 private:
+    void drawBiomeFloor(const GfxEngine& gfx, data::BiomeId b, float boardX, float boardY, float scale) const;
     void drawTableHardware(const GfxEngine& gfx, const core::PinballWorld& world,
                            core::ColorblindMode cb, float boardX, float boardY, float scale) const;
     void drawOverheadWireformAndBalls(const GfxEngine& gfx, const core::PinballWorld& world,

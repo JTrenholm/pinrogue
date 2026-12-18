@@ -250,6 +250,7 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
         case AppScreen::MainHub:    drawMainHubScreen(gfx, font); break;
         case AppScreen::BallSelect: drawBallSelectScreen(gfx, font); break;
         case AppScreen::MetaShop:   drawMetaShopScreen(gfx, font); break;
+        case AppScreen::Logbook:    drawLogbookScreen(gfx, font); break;
         case AppScreen::Tutorial:   drawTutorialScreen(gfx, font); break;
         case AppScreen::Settings:   drawSettingsScreen(gfx, font, settings); break;
         case AppScreen::Pause:      drawPauseScreen(gfx, font); break;
@@ -264,7 +265,7 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
             if (ph == core::RunPhase::PrepBalls || ph == core::RunPhase::BossBattle) {
                 drawPlayDeck(gfx, font, state, settings);
             } else if (ph == core::RunPhase::StarterPick) {
-                drawOffersScreen(gfx, font, state, "CHOOSE STARTER BONUS", "INCLUDES VOLT BOLT + PICK 1", false, true);
+                drawOffersScreen(gfx, font, state, "CHOOSE STARTER BONUS", "PICK 1 STARTER ITEM", false, true);
             } else if (ph == core::RunPhase::LevelUpDraft) {
                 if (inspectingDeck_) {
                     drawPlayDeck(gfx, font, state, settings, true);
@@ -286,7 +287,9 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
                     std::snprintf(sub, sizeof(sub), "C:%d  LEG:%d  DMG+%d",
                                   static_cast<int>(r.coins), leg, static_cast<int>(r.baseDamageBonus));
                     drawOffersScreen(gfx, font, state, "CRYPT SHOP", sub, true, false, true);
-                    drawRunBox(gfx, font, 14.0f, 182.0f, 140.0f, 38.0f, "+6 DMG (25C)", sprites_panel_9slice_idx, pal::kAmber);
+                    char dmgLbl[24]{};
+                    std::snprintf(dmgLbl, sizeof(dmgLbl), "+6 DMG (%dC)", state.shopDmgCost());
+                    drawRunBox(gfx, font, 14.0f, 182.0f, 140.0f, 38.0f, dmgLbl, sprites_panel_9slice_idx, pal::kAmber);
                     drawRunBox(gfx, font, 166.0f, 182.0f, 140.0f, 38.0f, "NEXT: ROULETTE",
                                sprites_panel_gold_9slice_idx, pal::kGoldHi);
                 }

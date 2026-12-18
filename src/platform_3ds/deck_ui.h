@@ -25,6 +25,7 @@ enum class AppScreen : uint8_t {
     MainHub,
     BallSelect,
     MetaShop,
+    Logbook,
     Settings,
     Tutorial,
     InRun,
@@ -58,7 +59,8 @@ public:
     DeckActions update(bool touchDown, int tx, int ty, float dtSec,
                        core::GameState& state, core::PinballWorld& world,
                        core::BossSystem& boss, cfg::TuningConfig& tuning,
-                       core::UserSettings& settings, core::EventBus& bus, core::Rng& rng);
+                       core::UserSettings& settings, core::EventBus& bus, core::Rng& rng,
+                       u32 kDown = 0, u32 kHeld = 0);
 
     void draw(const GfxEngine& gfx, const PixelFont& font, const core::GameState& state,
               const core::UserSettings& settings, float fadeAlpha) const;
@@ -76,6 +78,7 @@ private:
                        core::BossSystem& boss, core::EventBus& bus, core::Rng& rng, DeckActions& act);
     void updateBallSelect(bool touchDown, int tx, int ty, float dtSec, core::EventBus& bus);
     void updateMetaShop(bool touchDown, int tx, int ty, float dtSec, core::EventBus& bus);
+    void updateLogbook(bool touchDown, int tx, int ty, float dtSec, u32 kDown, u32 kHeld, core::EventBus& bus);
     void updateTutorial(bool touchDown, int tx, int ty, float dtSec,
                         core::GameState& state, core::PinballWorld& world,
                         core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
@@ -100,6 +103,7 @@ private:
     void drawMainHubScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawBallSelectScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) const;
+    void drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawTutorialScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
                             const core::UserSettings& settings) const;
@@ -135,6 +139,11 @@ private:
     int pressedKeyIdx_ = -1;
     int ballBrowseIdx_ = 0;
     int metaTab_ = 0;
+    uint8_t selectedModeFlags_ = 0;
+    int logbookTab_ = 0;
+    float logbookScrollY_ = 0.0f;
+    bool draggingLogbook_ = false;
+    int logbookLastY_ = 0;
     float deleteHoldSec_ = 0.0f;
 
     core::SpringFloat carouselScroll_{0.0f, 0.0f, 0.0f, 220.0f, 20.0f};
@@ -152,7 +161,7 @@ private:
     float dragStartScroll_ = 0.0f;
     float dragVelIdx_ = 0.0f;
 
-    TouchButton menuBtns_[6]{};
+    TouchButton menuBtns_[8]{};
     TouchButton setBtns_[8]{};
     TouchButton prevBtn_{};
     TouchButton nextBtn_{};

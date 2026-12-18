@@ -455,6 +455,10 @@ def main():
         import art_biomes_wave2
         if hasattr(art_biomes_wave2, "generate_biomes2"):
             art_biomes_wave2.generate_biomes2()
+    if os.path.exists(os.path.join(TOOLS_DIR, "art_content_master.py")):
+        import art_content_master
+        if hasattr(art_content_master, "generate_content_atlas"):
+            art_content_master.generate_content_atlas(make_previews=False)
 
 
 
@@ -482,6 +486,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 

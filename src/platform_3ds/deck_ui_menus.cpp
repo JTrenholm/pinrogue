@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "core/challenge_system.h"
 #include "data/constants.h"
 #include "sprites.h"
 
@@ -33,6 +34,7 @@ void DeckUi::updateTitleAndName(bool touchDown, int tx, int ty, float dtSec,
                 if (slots_[i].occupied) {
                     activeSlotIdx_ = i;
                     state.bindSlot(&slots_[i], i);
+                    selectedModeFlags_ = 0;
                     selectedBall_ = slots_[i].run.active
                         ? static_cast<data::StarterBallId>(slots_[i].run.starterBallId)
                         : data::StarterBallId::Steel;
@@ -102,6 +104,7 @@ void DeckUi::updateTitleAndName(bool touchDown, int tx, int ty, float dtSec,
         core::saveSaveSlot(pendingSlotIdx_, slots_[pendingSlotIdx_]);
         activeSlotIdx_ = pendingSlotIdx_;
         state.bindSlot(&slots_[activeSlotIdx_], activeSlotIdx_);
+        selectedModeFlags_ = 0;
         selectedBall_ = data::StarterBallId::Steel;
         enterScreen(AppScreen::MainHub);
         bus.push({core::EventType::CardCast, 0.0f, 0.0f, 1.0f, 0, 0});
@@ -121,7 +124,7 @@ void DeckUi::updateMainHub(bool touchDown, int tx, int ty, float dtSec,
     const core::SaveSlot& slot = slots_[activeSlotIdx_];
     const bool hasActive = (slot.run.active != 0);
 
-    menuBtns_[0].x = 14.0f; menuBtns_[0].y = 42.0f; menuBtns_[0].w = hasActive ? 142.0f : 292.0f; menuBtns_[0].h = 38.0f;
+    menuBtns_[0].x = 14.0f; menuBtns_[0].y = 36.0f; menuBtns_[0].w = hasActive ? 142.0f : 292.0f; menuBtns_[0].h = 34.0f;
     menuBtns_[0].label = hasActive ? "CONTINUE RUN" : "NEW RUN";
     menuBtns_[0].panelSpriteIdx = sprites_panel_gold_9slice_idx; menuBtns_[0].labelColor = pal::kGoldHi;
     if (menuBtns_[0].update(touchDown, tx, ty, dtSec)) {
@@ -139,7 +142,7 @@ void DeckUi::updateMainHub(bool touchDown, int tx, int ty, float dtSec,
     }
 
     if (hasActive) {
-        menuBtns_[1].x = 164.0f; menuBtns_[1].y = 42.0f; menuBtns_[1].w = 142.0f; menuBtns_[1].h = 38.0f;
+        menuBtns_[1].x = 164.0f; menuBtns_[1].y = 36.0f; menuBtns_[1].w = 142.0f; menuBtns_[1].h = 34.0f;
         menuBtns_[1].label = "NEW RUN";
         menuBtns_[1].panelSpriteIdx = sprites_panel_9slice_idx; menuBtns_[1].labelColor = pal::kWhiteHi;
         if (menuBtns_[1].update(touchDown, tx, ty, dtSec)) {
@@ -150,11 +153,22 @@ void DeckUi::updateMainHub(bool touchDown, int tx, int ty, float dtSec,
         }
     }
 
-    menuBtns_[2].x = 14.0f;  menuBtns_[2].y = 88.0f;  menuBtns_[2].w = 142.0f; menuBtns_[2].h = 40.0f; menuBtns_[2].label = "BALL SELECT";
-    menuBtns_[3].x = 164.0f; menuBtns_[3].y = 88.0f;  menuBtns_[3].w = 142.0f; menuBtns_[3].h = 40.0f; menuBtns_[3].label = "META SHOP";
-    menuBtns_[4].x = 14.0f;  menuBtns_[4].y = 136.0f; menuBtns_[4].w = 142.0f; menuBtns_[4].h = 40.0f; menuBtns_[4].label = "SETTINGS";
-    menuBtns_[5].x = 164.0f; menuBtns_[5].y = 136.0f; menuBtns_[5].w = 142.0f; menuBtns_[5].h = 40.0f; menuBtns_[5].label = "PROFILES";
-    for (int i = 2; i < 6; ++i) { menuBtns_[i].panelSpriteIdx = sprites_panel_9slice_idx; menuBtns_[i].labelColor = pal::kCyanHi; }
+    menuBtns_[6].x = 14.0f; menuBtns_[6].y = 75.0f; menuBtns_[6].w = 292.0f; menuBtns_[6].h = 28.0f;
+    if (menuBtns_[6].update(touchDown, tx, ty, dtSec)) {
+        if (selectedModeFlags_ == 0 && slot.hardModeUnlocked) selectedModeFlags_ = 1;
+        else if (selectedModeFlags_ == 1 && slot.infiniteModeUnlocked) selectedModeFlags_ = 2;
+        else if (selectedModeFlags_ == 0 && slot.infiniteModeUnlocked) selectedModeFlags_ = 2;
+        else selectedModeFlags_ = 0;
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, selectedModeFlags_, 0});
+        return;
+    }
+
+    menuBtns_[2].x = 14.0f;  menuBtns_[2].y = 109.0f; menuBtns_[2].w = 142.0f; menuBtns_[2].h = 34.0f;
+    menuBtns_[3].x = 164.0f; menuBtns_[3].y = 109.0f; menuBtns_[3].w = 142.0f; menuBtns_[3].h = 34.0f;
+    menuBtns_[7].x = 14.0f;  menuBtns_[7].y = 149.0f; menuBtns_[7].w = 142.0f; menuBtns_[7].h = 34.0f;
+    menuBtns_[4].x = 164.0f; menuBtns_[4].y = 149.0f; menuBtns_[4].w = 142.0f; menuBtns_[4].h = 34.0f;
+    menuBtns_[5].x = 14.0f;  menuBtns_[5].y = 189.0f; menuBtns_[5].w = 142.0f; menuBtns_[5].h = 32.0f;
+    secondaryBtn_.x = 164.0f; secondaryBtn_.y = 189.0f; secondaryBtn_.w = 142.0f; secondaryBtn_.h = 32.0f;
 
     if (menuBtns_[2].update(touchDown, tx, ty, dtSec)) {
         ballBrowseIdx_ = static_cast<int>(selectedBall_);
@@ -164,6 +178,12 @@ void DeckUi::updateMainHub(bool touchDown, int tx, int ty, float dtSec,
         metaTab_ = 0;
         enterScreen(AppScreen::MetaShop);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+    } else if (menuBtns_[7].update(touchDown, tx, ty, dtSec)) {
+        logbookTab_ = 0;
+        logbookScrollY_ = 0.0f;
+        draggingLogbook_ = false;
+        enterScreen(AppScreen::Logbook);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     } else if (menuBtns_[4].update(touchDown, tx, ty, dtSec)) {
         settingsReturn_ = AppScreen::MainHub;
         enterScreen(AppScreen::Settings);
@@ -171,11 +191,7 @@ void DeckUi::updateMainHub(bool touchDown, int tx, int ty, float dtSec,
     } else if (menuBtns_[5].update(touchDown, tx, ty, dtSec)) {
         enterScreen(AppScreen::Title);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
-    }
-
-    secondaryBtn_.x = 232.0f; secondaryBtn_.y = 186.0f; secondaryBtn_.w = 74.0f; secondaryBtn_.h = 34.0f;
-    secondaryBtn_.label = "EXIT";
-    if (secondaryBtn_.update(touchDown, tx, ty, dtSec)) {
+    } else if (secondaryBtn_.update(touchDown, tx, ty, dtSec)) {
         act.exitApp = true;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     }
@@ -248,23 +264,36 @@ void DeckUi::drawMainHubScreen(const GfxEngine& gfx, const PixelFont& font) cons
     if (activeSlotIdx_ < 0) return;
     const core::SaveSlot& s = slots_[activeSlotIdx_];
     const auto& bdef = data::getStarterBallDef(selectedBall_);
-    font.drawf(160.0f, 12.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
-               "%s   LEG:%d", s.playerName, static_cast<int>(s.legendaryTokens));
-    font.drawf(160.0f, 25.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f,
+    font.drawf(160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
+               "%s   LEG:%d   SHD:%d", s.playerName, static_cast<int>(s.legendaryTokens), static_cast<int>(s.cosmicShards));
+    font.drawf(160.0f, 22.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f,
                "BALL:%s   BEST:F%d", bdef.name, static_cast<int>(s.bestFloor));
     if (s.run.active) {
-        drawTouchBox(gfx, font, 14.0f, 42.0f, 142.0f, 38.0f, "CONTINUE RUN", sprites_panel_gold_9slice_idx, pal::kGoldHi);
-        drawTouchBox(gfx, font, 164.0f, 42.0f, 142.0f, 38.0f, "NEW RUN", sprites_panel_9slice_idx, pal::kWhiteHi);
+        drawTouchBox(gfx, font, 14.0f, 36.0f, 142.0f, 34.0f, "CONTINUE RUN", sprites_panel_gold_9slice_idx, pal::kGoldHi);
+        drawTouchBox(gfx, font, 164.0f, 36.0f, 142.0f, 34.0f, "NEW RUN", sprites_panel_9slice_idx, pal::kWhiteHi);
     } else {
-        drawTouchBox(gfx, font, 14.0f, 42.0f, 292.0f, 38.0f, "NEW RUN", sprites_panel_gold_9slice_idx, pal::kGoldHi);
+        drawTouchBox(gfx, font, 14.0f, 36.0f, 292.0f, 34.0f, "NEW RUN", sprites_panel_gold_9slice_idx, pal::kGoldHi);
     }
-    drawTouchBox(gfx, font, 14.0f, 88.0f, 142.0f, 40.0f, "BALL SELECT", sprites_panel_9slice_idx, pal::kCyanHi);
-    drawTouchBox(gfx, font, 164.0f, 88.0f, 142.0f, 40.0f, "META SHOP", sprites_panel_9slice_idx, pal::kAmber);
-    drawTouchBox(gfx, font, 14.0f, 136.0f, 142.0f, 40.0f, "SETTINGS", sprites_panel_9slice_idx, pal::kWhiteHi);
-    drawTouchBox(gfx, font, 164.0f, 136.0f, 142.0f, 40.0f, "PROFILES", sprites_panel_9slice_idx, pal::kSteelLight);
-    font.drawf(18.0f, 198.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f,
-               "RUNS:%d  BOSSES:%d", static_cast<int>(s.totalRuns), static_cast<int>(s.bossesDefeated));
-    drawTouchBox(gfx, font, 232.0f, 186.0f, 74.0f, 34.0f, "EXIT", sprites_panel_9slice_idx, pal::kCrimsonHi);
+
+    const bool anyExtra = (s.hardModeUnlocked != 0 || s.infiniteModeUnlocked != 0);
+    const char* modeLbl = (selectedModeFlags_ == 1) ? "MODE: HARD (+45% HP)"
+                        : ((selectedModeFlags_ == 2) ? "MODE: INFINITE (ENDLESS)"
+                        : (anyExtra ? "MODE: NORMAL (TAP SWAP)" : "MODE: NORMAL (F20 UNLOCKS)"));
+    const u32 modeCol = (selectedModeFlags_ == 1) ? pal::kCrimsonHi
+                      : ((selectedModeFlags_ == 2) ? pal::kVioletHi
+                      : (anyExtra ? pal::kCyanBright : pal::kSteelLight));
+    drawTouchBox(gfx, font, 14.0f, 75.0f, 292.0f, 28.0f, modeLbl,
+                 selectedModeFlags_ ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx, modeCol);
+
+    drawTouchBox(gfx, font, 14.0f, 109.0f, 142.0f, 34.0f, "BALL SELECT", sprites_panel_9slice_idx, pal::kCyanHi);
+    drawTouchBox(gfx, font, 164.0f, 109.0f, 142.0f, 34.0f, "META SHOP", sprites_panel_9slice_idx, pal::kAmber);
+    char logLbl[20]{};
+    std::snprintf(logLbl, sizeof(logLbl), "LOGBOOK %d/%d",
+                  core::countChallengesCompleted(s), data::kChallengeCount);
+    drawTouchBox(gfx, font, 14.0f, 149.0f, 142.0f, 34.0f, logLbl, sprites_panel_gold_9slice_idx, pal::kGoldHi);
+    drawTouchBox(gfx, font, 164.0f, 149.0f, 142.0f, 34.0f, "SETTINGS", sprites_panel_9slice_idx, pal::kWhiteHi);
+    drawTouchBox(gfx, font, 14.0f, 189.0f, 142.0f, 32.0f, "PROFILES", sprites_panel_9slice_idx, pal::kSteelLight);
+    drawTouchBox(gfx, font, 164.0f, 189.0f, 142.0f, 32.0f, "EXIT", sprites_panel_9slice_idx, pal::kCrimsonHi);
 }
 
 void DeckUi::drawTutorialScreen(const GfxEngine& gfx, const PixelFont& font) const {

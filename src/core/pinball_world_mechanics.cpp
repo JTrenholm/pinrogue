@@ -4,6 +4,29 @@
 #include <cmath>
 
 namespace core {
+namespace {
+
+void deflectAwayFromCenterDrain(float ballXPx, float ballYPx, float& dirX, float& dirY) {
+    const float len = std::hypot(dirX, dirY);
+    if (len < 0.0001f) return;
+    float nx = dirX / len, ny = dirY / len;
+    if (ny > 0.50f && ballYPx < 336.0f) {
+        const float projX = ballXPx + nx * ((336.0f - ballYPx) / ny);
+        if (projX >= 100.0f && projX <= 138.0f) {
+            const float side = (ballXPx < 119.0f) ? -1.0f
+                             : ((ballXPx > 119.0f) ? 1.0f : ((nx >= 0.0f) ? 1.0f : -1.0f));
+            nx = side * std::max(0.52f, std::fabs(nx));
+            ny = std::min(ny, 0.68f);
+            const float nlen = std::hypot(nx, ny);
+            nx /= nlen;
+            ny /= nlen;
+        }
+    }
+    dirX = nx * len;
+    dirY = ny * len;
+}
+
+} // namespace
 
 void PinballWorld::ContactListener::PreSolve(b2Contact* contact, const b2Manifold*) {
     b2Fixture* fA = contact->GetFixtureA();
@@ -26,9 +49,16 @@ void PinballWorld::ContactListener::PreSolve(b2Contact* contact, const b2Manifol
         const int holeIdx = unpackFixtureIndex(otherFix->GetUserData().pointer);
         if (holeIdx >= 0 && holeIdx < owner_->table_->holeCount) {
             const auto& h = owner_->table_->holes[holeIdx];
-            const float ballYPx = cfg::mToPx(ballFix->GetBody()->GetPosition().y);
-            const float gateMidY = 0.5f * (h.gateA.y + h.gateB.y);
-            if (ballYPx < gateMidY && ballFix->GetBody()->GetLinearVelocity().y >= -0.5f) {
+            const float gx = 0.5f * (h.gateA.x + h.gateB.x);
+            const float gy = 0.5f * (h.gateA.y + h.gateB.y);
+            const float inx = h.posPx.x - gx;
+            const float iny = h.posPx.y - gy;
+            const b2Vec2 pos = ballFix->GetBody()->GetPosition();
+            const float bx = cfg::mToPx(pos.x) - gx;
+            const float by = cfg::mToPx(pos.y) - gy;
+            const b2Vec2 vel = ballFix->GetBody()->GetLinearVelocity();
+            const float inLen = std::max(1.0f, std::hypot(inx, iny));
+            if (bx * inx + by * iny > 0.0f && (vel.x * inx + vel.y * iny) <= 0.5f * inLen) {
                 contact->SetEnabled(false);
             }
         }
@@ -140,60 +170,6 @@ void PinballWorld::boostBallVelocity(int ballIdx, float dirX, float dirY, float 
     clampBallVelocity(ballIdx, cap);
 }
 
-void PinballWorld::updatePlunger(const PinballInput& input) {
-    BallSlot* shooterBall = nullptr;
-    for (int i = 0; i < cfg::kMaxBalls; ++i) {
-        BallSlot& bs = balls_[i];
-        if (!bs.active || !bs.body || bs.captured || bs.inPlayfield || bs.rescuing || bs.onRail) continue;
-        const b2Vec2 pos = bs.body->GetPosition();
-        if (cfg::mToPx(pos.x) > 234.0f && cfg::mToPx(pos.y) > table_->plungerZoneMinYPx) {
-            shooterBall = &bs;
-            break;
-        }
-    }
-
-    if (input.plungerHeld && shooterBall != nullptr) {
-        plungerCharge01_ = std::min(1.0f, plungerCharge01_ + cfg::kFixedDtSec / 0.70f);
-    } else if (!input.plungerHeld && prevPlungerHeld_ && plungerCharge01_ > 0.02f && shooterBall != nullptr) {
-        const float tunScale = std::max(0.75f, std::min(1.35f,
-            0.70f + 0.30f * (tuning_.plungerMaxImpulseNs / 9.5f)));
-        const float rawSpeed = (14.5f + 7.0f * plungerCharge01_) * tunScale;
-        const float vy = -std::min(tuning_.ballMaxSpeedMps, rawSpeed);
-        shooterBall->body->SetAwake(true);
-        shooterBall->body->SetAngularVelocity(0.0f);
-        shooterBall->body->SetLinearVelocity(b2Vec2(0.0f, vy));
-        plungerCharge01_ = 0.0f;
-    } else {
-        plungerCharge01_ = 0.0f;
-    }
-    prevPlungerHeld_ = input.plungerHeld;
-}
-
-void PinballWorld::updateNudge(float dtSec, const PinballInput& input, EventBus& bus) {
-    nudgeHeat_ = std::max(0.0f, nudgeHeat_ - dtSec * 0.85f);
-    nudgeCooldown_ = std::max(0.0f, nudgeCooldown_ - dtSec);
-
-    const float mag = std::hypot(input.nudgeX, input.nudgeY);
-    if (tilted_ || mag < 0.25f || nudgeCooldown_ > 0.0f) return;
-
-    const float nx = input.nudgeX / mag, ny = input.nudgeY / mag;
-    for (int i = 0; i < cfg::kMaxBalls; ++i) {
-        if (!balls_[i].active || !balls_[i].body || balls_[i].captured ||
-            balls_[i].onRail || balls_[i].rescuing) continue;
-        balls_[i].body->SetAwake(true);
-        balls_[i].body->ApplyLinearImpulseToCenter(b2Vec2(nx * tuning_.nudgeImpulseNs, ny * tuning_.nudgeImpulseNs), true);
-    }
-
-    nudgeCooldown_ = 0.18f; nudgeHeat_ += 1.0f;
-    if (nudgeHeat_ >= 2.6f) {
-        tilted_ = true; lightShow_.triggerFlash(LedColor::Crimson, 0.45f);
-        bus.push({EventType::TiltTriggered, table_->centerlineX, 200.0f, 1.0f, 0, 0});
-    } else {
-        lightShow_.triggerFlash(LedColor::Amber, 0.15f);
-        bus.push({EventType::NudgeWarn, table_->centerlineX, 220.0f, 0.8f, 0, 0});
-    }
-}
-
 void PinballWorld::fireKickback(BallSlot& bs, EventBus& bus) {
     bs.body->SetAwake(true); bs.body->SetAngularVelocity(0.0f); bs.body->SetLinearVelocity(b2Vec2(0.9f, -19.5f));
     kickbackArmed_ = false; kickbackCooldown_ = 0.50f; kickbackFlashTimer_ = 0.35f;
@@ -227,6 +203,7 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
                 ix += (dx >= 0.0f) ? 0.10f : -0.10f;
                 iy += 0.12f;
             }
+            deflectAwayFromCenterDrain(cfg::mToPx(bPos.x), cfg::mToPx(bPos.y), ix, iy);
             bs.body->ApplyLinearImpulseToCenter(b2Vec2(ix * imp, iy * imp), true);
             bumperCooldowns_[hit.targetIndex] = 0.075f;
             bumperSnaps_[hit.targetIndex].flashTimer = 0.18f;
@@ -245,9 +222,12 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             if (vel.y > 0.0f) vel.y *= 0.25f;
             vel.x *= 0.5f;
             bs.body->SetLinearVelocity(vel);
+            float sx = s.kickerNormal.x, sy = s.kickerNormal.y;
+            const b2Vec2 sPos = bs.body->GetPosition();
+            deflectAwayFromCenterDrain(cfg::mToPx(sPos.x), cfg::mToPx(sPos.y), sx, sy);
             bs.body->ApplyLinearImpulseToCenter(
-                b2Vec2(s.kickerNormal.x * tuning_.slingshotImpulseNs,
-                       s.kickerNormal.y * tuning_.slingshotImpulseNs), true);
+                b2Vec2(sx * tuning_.slingshotImpulseNs,
+                       sy * tuning_.slingshotImpulseNs), true);
             slingCooldowns_[hit.targetIndex] = 0.08f;
             slingshotSnaps_[hit.targetIndex].flashTimer = 0.16f;
             bus.push({EventType::SlingshotHit, 0.5f * (s.kickerA.x + s.kickerB.x),
@@ -277,10 +257,12 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             const float dx = cfg::mToPx(pos.x) - gr.centerPx.x, dy = cfg::mToPx(pos.y) - gr.centerPx.y;
             const float len = std::max(0.001f, std::hypot(dx, dy));
             const float nx = dx / len, ny = dy / len, spinDir = (gr.angularVelRadPerSec >= 0.0f) ? 1.0f : -1.0f;
+            const float tangImp = std::min(gr.tangentImpulseNs, 2.2f);
+            float gx = nx * gr.radialImpulseNs - ny * spinDir * tangImp;
+            float gy = ny * gr.radialImpulseNs + nx * spinDir * tangImp;
+            deflectAwayFromCenterDrain(cfg::mToPx(pos.x), cfg::mToPx(pos.y), gx, gy);
             bs.body->SetAwake(true);
-            bs.body->ApplyLinearImpulseToCenter(
-                b2Vec2(nx * gr.radialImpulseNs - ny * spinDir * gr.tangentImpulseNs,
-                       ny * gr.radialImpulseNs + nx * spinDir * gr.tangentImpulseNs), true);
+            bs.body->ApplyLinearImpulseToCenter(b2Vec2(gx, gy), true);
             clampBallVelocity(hit.ballIndex, tuning_.ballMaxSpeedMps);
             gearCooldowns_[hit.targetIndex] = 0.12f; gearSnaps_[hit.targetIndex].flashTimer = 0.18f;
             lightShow_.triggerFlash(LedColor::Amber, 0.14f);

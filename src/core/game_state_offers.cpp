@@ -9,8 +9,9 @@ bool GameState::isItemPoolUnlocked(int catalogIdx) const {
     if (catalogIdx < 0 || catalogIdx >= data::kItemCatalogCount) return false;
     const auto& item = data::kItemCatalog[catalogIdx];
     if (item.metaTokenCost <= 0) return true;
-    if (!slot_ || catalogIdx >= 32) return false;
-    return (slot_->unlockedItemsMask & (1u << catalogIdx)) != 0u;
+    if (!slot_) return false;
+    if (core::isItemUnlocked(*slot_, item.id)) return true;
+    return (catalogIdx < 32) && ((slot_->unlockedItemsMask & (1u << catalogIdx)) != 0u);
 }
 
 void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
@@ -21,7 +22,7 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
     for (int i = 0; i < data::kItemCatalogCount; ++i) {
         const auto& def = data::kItemCatalog[i];
         if (!isItemPoolUnlocked(i)) continue;
-        if (isStarter && (def.id == 1 || def.kind == data::ItemKind::CursedRelic)) continue;
+        if (isStarter && (def.kind == data::ItemKind::CursedRelic || def.rarity == data::ItemRarity::Cursed)) continue;
         if (def.kind == data::ItemKind::ActiveCard) {
             bool owned = false;
             for (int c = 0; c < r.handCardCount; ++c) {
@@ -40,7 +41,21 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
         std::swap(pool[i], pool[j]);
     }
 
-    if (isShop) {
+    if (isStarter) {
+        bool hasCard = false;
+        const int chk = std::min(3, poolCount);
+        for (int k = 0; k < chk; ++k) {
+            if (data::kItemCatalog[pool[k]].kind == data::ItemKind::ActiveCard) { hasCard = true; break; }
+        }
+        if (!hasCard) {
+            for (int k = chk; k < poolCount; ++k) {
+                if (data::kItemCatalog[pool[k]].kind == data::ItemKind::ActiveCard) {
+                    std::swap(pool[0], pool[k]);
+                    break;
+                }
+            }
+        }
+    } else if (isShop) {
         bool hasEmptySocket = false;
         for (int s = 0; s < cfg::kMaxSockets; ++s) {
             if (r.socketPieces[s] == 0) { hasEmptySocket = true; break; }
@@ -56,33 +71,16 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
     }
 
     const int n = std::min(3, poolCount);
-    const float floorScale = 1.0f + 0.35f * static_cast<float>(std::max<int>(0, static_cast<int>(r.floorNum) - 1));
+    const int fOff = std::max<int>(0, static_cast<int>(r.floorNum) - 1);
+    const float draftScale = 1.0f + 0.45f * static_cast<float>(fOff);
+    const float shopScale = 1.0f + 0.30f * static_cast<float>(fOff);
     for (int i = 0; i < n; ++i) {
         const auto& def = data::kItemCatalog[pool[i]];
         offers_[i].itemId = def.id;
         offers_[i].cost = isStarter ? 0
-            : (isShop ? def.coinCost : static_cast<int>(std::lround(static_cast<float>(def.xpCost) * floorScale)));
+            : (isShop ? static_cast<int>(std::lround(static_cast<float>(def.coinCost) * shopScale))
+                      : static_cast<int>(std::lround(static_cast<float>(def.xpCost) * draftScale)));
         offers_[i].sold = false;
-    }
-}
-
-void GameState::rollRouletteOptions(Rng& rng) {
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
-    const int count = data::kFloorMutatorCount;
-    const int a = rng.rangeInt(0, count - 1);
-    int b = rng.rangeInt(0, count - 2);
-    if (b >= a) ++b;
-    r.nextOptionA = static_cast<uint8_t>(a);
-    r.nextOptionB = static_cast<uint8_t>(b);
-
-    const int nextFloor = static_cast<int>(r.floorNum) + 1;
-    const data::BiomeId trackBiome = data::biomeForFloor(nextFloor);
-    r.nextBiomeA = static_cast<uint8_t>(trackBiome);
-    if (nextFloor == 20) {
-        r.nextBiomeB = static_cast<uint8_t>(data::BiomeId::CosmicCore);
-    } else {
-        const int off = rng.rangeInt(1, data::kBiomeCount - 1);
-        r.nextBiomeB = static_cast<uint8_t>((static_cast<int>(trackBiome) + off) % data::kBiomeCount);
     }
 }
 
@@ -100,10 +98,7 @@ bool GameState::grantItem(uint16_t itemId) {
         r.handCardIds[idx] = itemId;
         r.handCardDurations[idx] = static_cast<uint8_t>(def->duration);
         handCharge01_[idx] = 0.0f;
-        return true;
-    }
-
-    if (def->kind == data::ItemKind::TablePiece) {
+    } else if (def->kind == data::ItemKind::TablePiece) {
         int slotIdx = 0;
         bool placed = false;
         for (int s = 0; s < cfg::kMaxSockets; ++s) {
@@ -113,13 +108,15 @@ bool GameState::grantItem(uint16_t itemId) {
         r.socketPieces[slotIdx] = static_cast<uint8_t>(def->pieceKind);
         r.socketDurations[slotIdx] = static_cast<uint8_t>(def->duration);
         socketFlash_[slotIdx] = 0.45f;
-        return true;
+    } else {
+        if (r.relicCount >= data::kMaxRunRelics) return false;
+        const int idx = r.relicCount++;
+        r.relicIds[idx] = itemId;
+        r.relicDurations[idx] = static_cast<uint8_t>(def->duration);
     }
-
-    if (r.relicCount >= data::kMaxRunRelics) return false;
-    const int idx = r.relicCount++;
-    r.relicIds[idx] = itemId;
-    r.relicDurations[idx] = static_cast<uint8_t>(def->duration);
+    const SynergyCounts syn = synergies();
+    if (syn.kinetic >= 4 || syn.swarm >= 4 || syn.volt >= 4 || syn.greed >= 4) r.runSynergyTier4Hit = 1;
+    checkChallengesAndPersist();
     return true;
 }
 
@@ -139,7 +136,8 @@ bool GameState::pickStarterOption(int offerIdx, PinballWorld& world, EventBus& b
     r.dread01 = 0.0f;
     r.prepBallsLeft = 3;
     prepareFloorLaunch(world, static_cast<data::BiomeId>(r.currentBiomeId),
-                       static_cast<data::FloorMutatorId>(r.currentMutatorId));
+                       static_cast<data::FloorMutatorId>(r.currentMutatorId),
+                       r.floorNum, r.activeFloorVariant);
     setStatus("FLOOR 1: HOLD A TO LAUNCH");
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     (void)rng;
@@ -245,7 +243,8 @@ bool GameState::placePendingSocketPiece(int socketIdx, PinballWorld& world, Even
         r.dread01 = 0.0f;
         r.prepBallsLeft = 3;
         prepareFloorLaunch(world, static_cast<data::BiomeId>(r.currentBiomeId),
-                           static_cast<data::FloorMutatorId>(r.currentMutatorId));
+                           static_cast<data::FloorMutatorId>(r.currentMutatorId),
+                           r.floorNum, r.activeFloorVariant);
         setStatus("BOLTED %s S%d! LAUNCH!", def->cardTag, socketIdx + 1);
         snapshotLaunchCheckpoint();
     } else if (done.launchAfterPlace) {
@@ -276,63 +275,15 @@ void GameState::cancelPendingSocketPiece(EventBus& bus) {
 bool GameState::buyShopBonusUpgrade(EventBus& bus) {
     if (phase() != RunPhase::BetweenShop) return false;
     ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
-    if (r.coins < 25) return false;
-    r.coins -= 25;
+    const int cost = shopDmgCost();
+    if (r.coins < cost) return false;
+    r.coins -= cost;
+    r.shopDmgBuys += 1;
     r.baseDamageBonus += 6;
     setStatus("+6 BASE DMG! (NOW +%d)", r.baseDamageBonus);
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     snapshotLaunchCheckpoint();
     return true;
-}
-
-void GameState::enterBoardRoulette(EventBus& bus, Rng& rng) {
-    if (phase() != RunPhase::BetweenShop) return;
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
-    rollRouletteOptions(rng);
-    r.phase = static_cast<uint8_t>(RunPhase::BoardRoulette);
-    setStatus("PICK BOARD (5L) OR SPIN!");
-    bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
-    snapshotLaunchCheckpoint();
-}
-
-bool GameState::pickRouletteOption(int optIdx, PinballWorld& world, EventBus& bus, Rng& rng) {
-    if (phase() != RunPhase::BoardRoulette || !slot_ || slot_->legendaryTokens < 5) return false;
-    slot_->legendaryTokens -= 5;
-    ActiveRunSave& r = slot_->run;
-    r.currentMutatorId = (optIdx == 0) ? r.nextOptionA : r.nextOptionB;
-    r.currentBiomeId = (optIdx == 0) ? r.nextBiomeA : r.nextBiomeB;
-    r.floorNum += 1;
-    r.prepBallsLeft = 3;
-    r.bossHullHearts = 3;
-    r.dread01 = 0.0f;
-    r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
-    const auto biome = static_cast<data::BiomeId>(r.currentBiomeId);
-    prepareFloorLaunch(world, biome, static_cast<data::FloorMutatorId>(r.currentMutatorId));
-    const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
-    setStatus("F%d %s:%s", r.floorNum, data::biomeShortName(biome), mut.name);
-    bus.push({EventType::CardCast, 119.0f, 180.0f, 1.1f, 0, 0});
-    (void)rng;
-    snapshotLaunchCheckpoint();
-    return true;
-}
-
-void GameState::spinFreeRoulette(PinballWorld& world, EventBus& bus, Rng& rng) {
-    if (phase() != RunPhase::BoardRoulette) return;
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
-    const bool pickA = rng.chance(0.5f);
-    r.currentMutatorId = pickA ? r.nextOptionA : r.nextOptionB;
-    r.currentBiomeId = pickA ? r.nextBiomeA : r.nextBiomeB;
-    r.floorNum += 1;
-    r.prepBallsLeft = 3;
-    r.bossHullHearts = 3;
-    r.dread01 = 0.0f;
-    r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
-    const auto biome = static_cast<data::BiomeId>(r.currentBiomeId);
-    prepareFloorLaunch(world, biome, static_cast<data::FloorMutatorId>(r.currentMutatorId));
-    const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
-    setStatus("SPUN F%d %s:%s", r.floorNum, data::biomeShortName(biome), mut.name);
-    bus.push({EventType::CardCast, 119.0f, 180.0f, 1.1f, 0, 1});
-    snapshotLaunchCheckpoint();
 }
 
 } // namespace core

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "core/boss_system.h"
+#include "core/challenge_system.h"
 #include "core/event_bus.h"
 #include "core/pinball_world.h"
 #include "core/rng.h"
@@ -34,7 +35,7 @@ struct SynergyCounts {
 class GameState {
 public:
     void bindSlot(SaveSlot* slot, int slotIndex);
-    void beginNewRun(Rng& rng, data::StarterBallId ballId = data::StarterBallId::Steel);
+    void beginNewRun(Rng& rng, data::StarterBallId ballId = data::StarterBallId::Steel, uint8_t modeFlags = 0);
     void resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng);
     bool saveLaunchCheckpointToSlot();
     void abandonRun();
@@ -57,6 +58,8 @@ public:
     void cancelPendingSocketPiece(EventBus& bus);
 
     void debugJumpToBoss(PinballWorld& world, BossSystem& boss, EventBus& bus);
+    void debugJumpToFinalBoss(bool hardMode, PinballWorld& world, BossSystem& boss,
+                              const cfg::TuningConfig& baseTuning, EventBus& bus);
     void debugJumpToBiome(data::BiomeId biome, PinballWorld& world, BossSystem& boss,
                           const cfg::TuningConfig& baseTuning, EventBus& bus);
     bool castHandCard(int handIdx, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
@@ -83,6 +86,12 @@ public:
     int cardShards() const { return cardShards_; }
     const char* statusLine() const { return statusLine_; }
 
+    bool isHardMode() const { return (run().modeFlags & 0x1u) != 0u; }
+    bool isInfiniteMode() const { return (run().modeFlags & 0x2u) != 0u; }
+    int shopDmgCost() const { return 25 + 15 * static_cast<int>(run().shopDmgBuys); }
+    const ChallengeToastQueue& toasts() const { return toasts_; }
+    void updateToasts(float dtSec) { toasts_.update(dtSec); }
+
     cfg::TuningConfig effectiveTuning(const cfg::TuningConfig& base, const PinballWorld& world) const;
     BallType primaryBallType() const;
 
@@ -92,6 +101,7 @@ private:
     void setStatus(const char* fmt, ...);
     void rollOffers(bool isShop, bool isStarter, Rng& rng);
     void rollRouletteOptions(Rng& rng);
+    bool applyRouletteChoice(int optIdx, bool isFreeSpin, PinballWorld& world, EventBus& bus);
     bool isItemPoolUnlocked(int catalogIdx) const;
     bool hasRelicOp(data::EffectOp op, float* outSumA = nullptr, float* outSumB = nullptr) const;
     int countSocketPiece(data::TablePieceKind kind) const;
@@ -110,7 +120,10 @@ private:
     void enterBossBattle(PinballWorld& world, BossSystem& boss, bool enragedBarrier, EventBus& bus);
     void completeBossVictory(BossSystem& boss, EventBus& bus, Rng& rng);
     void handleRunDefeat();
-    void prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId, data::FloorMutatorId mutatorId);
+    void prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId, data::FloorMutatorId mutatorId,
+                            int floorNum, uint8_t variantSeed);
+    RunChallengeSnapshot buildChallengeSnapshot() const;
+    void checkChallengesAndPersist();
     BossDamageModifiers buildBossDamageModifiers(const PinballWorld& world) const;
 
     struct PendingSocketPlacement {
@@ -148,6 +161,8 @@ private:
     int cardShards_ = 0;
     int voltHitCounter_ = 0;
     int voltCoreHitCounter_ = 0;
+    float bossFightSec_ = 0.0f;
+    ChallengeToastQueue toasts_{};
 };
 
 } // namespace core

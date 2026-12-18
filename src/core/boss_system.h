@@ -56,8 +56,10 @@ struct BossStepResult {
     int barriersBroken = 0;
     int minionsKilled = 0;
     int cardShardsEarned = 0;
+    int maxSingleHit = 0;
     bool portalEntered = false;
     bool bossDefeatedNow = false;
+    bool waveClearedNow = false;
 };
 
 /**
@@ -66,7 +68,8 @@ struct BossStepResult {
 class BossSystem {
 public:
     void reset();
-    void startEncounter(data::BossId id, int floorNum, bool enragedBarrier, bool oneHitBarriers);
+    void startEncounter(data::BossId id, int floorNum, bool enragedBarrier,
+                        bool oneHitBarriers, bool hardMode = false);
 
     BossStepResult update(float dtSec, PinballWorld& world, const BossDamageModifiers& mods,
                           EventBus& bus, Rng& rng);
@@ -78,13 +81,18 @@ public:
     bool isDefeated() const { return defeated_; }
     bool isPortalOpen() const { return portalOpen_; }
     bool isEnraged() const { return enraged_; }
-    bool isSpawning() const { return spawnGraceTimer_ > 0.0f; }
+    bool isSpawning() const { return spawnGraceTimer_ > 0.0f || waveTransitionTimer_ > 0.0f; }
     float spawnGraceTimer() const { return spawnGraceTimer_; }
 
     const data::BossDef& def() const { return *def_; }
     int hp() const { return hp_; }
     int maxHp() const { return maxHp_; }
     int stage() const { return bossStage_; }
+    int wave() const { return bossWave_; }
+    int maxWaves() const { return bossMaxWaves_; }
+    bool isMultiWave() const { return bossMaxWaves_ > 1; }
+    bool isWaveTransition() const { return waveTransitionTimer_ > 0.0f; }
+    const char* waveTitle() const;
     float hp01() const { return (maxHp_ > 0) ? (static_cast<float>(hp_) / static_cast<float>(maxHp_)) : 0.0f; }
 
     float xPx() const { return xPx_; }
@@ -118,6 +126,7 @@ private:
     static constexpr float kSpawnGraceSec = 1.50f;
 
     void openVictoryPortal();
+    bool handleHpDepleted(EventBus& bus);
     void executeAttack(data::BossAttackKind kind, const BossDamageModifiers& mods, EventBus& bus, Rng& rng);
     void spawnBarrier(float xPx, float yPx, int hp);
     void spawnMinion(float xPx, float yPx, float vxPx, float vyPx);
@@ -133,10 +142,15 @@ private:
     bool portalOpen_ = false;
     bool enraged_ = false;
     bool useSecondaryNext_ = false;
+    bool hardMode_ = false;
+    bool pendingWave3Meltdown_ = false;
 
     int hp_ = 0;
     int maxHp_ = 1;
     int bossStage_ = 1;
+    int bossWave_ = 1;
+    int bossMaxWaves_ = 1;
+    float waveTransitionTimer_ = 0.0f;
     float warpBlinkTimer_ = 0.0f;
     bool warpOnRight_ = false;
     float xPx_ = 119.0f;

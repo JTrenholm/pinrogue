@@ -263,6 +263,7 @@ private:
     void destroyBallSlot(int idx);
 
     const data::TableDef* table_ = nullptr;
+    data::TableDef ownedTable_{};
     cfg::TuningConfig tuning_{};
     ContactListener contactListener_{this};
     std::unique_ptr<b2World> world_;

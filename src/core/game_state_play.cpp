@@ -17,6 +17,34 @@ const BallSnapshot* findPlayfieldBall(const PinballWorld& world) {
 
 } // namespace
 
+RunChallengeSnapshot GameState::buildChallengeSnapshot() const {
+    const ActiveRunSave& r = run();
+    RunChallengeSnapshot snap{};
+    snap.runMultiballs = r.runMultiballs;
+    snap.runSacrifices = r.runDivesUsed;
+    int cursed = 0;
+    for (int i = 0; i < r.relicCount; ++i) {
+        if (const auto* d = data::findItemById(r.relicIds[i])) {
+            if (d->kind == data::ItemKind::CursedRelic || d->rarity == data::ItemRarity::Cursed) ++cursed;
+        }
+    }
+    for (int i = 0; i < r.handCardCount; ++i) {
+        if (const auto* d = data::findItemById(r.handCardIds[i])) {
+            if (d->rarity == data::ItemRarity::Cursed) ++cursed;
+        }
+    }
+    snap.runCursedRelics = cursed;
+    snap.runSynergyTier4 = r.runSynergyTier4Hit;
+    return snap;
+}
+
+void GameState::checkChallengesAndPersist() {
+    if (!slot_) return;
+    if (evaluateChallenges(*slot_, buildChallengeSnapshot(), toasts_)) {
+        persistCheckpoint();
+    }
+}
+
 void GameState::addChargeAll(float delta) {
     const int count = run().handCardCount;
     for (int i = 0; i < count && i < data::kMaxHandCards; ++i) {
@@ -42,7 +70,13 @@ void GameState::addCoins(int rawCoins) {
     float mult = mut.coinMult * starter.coinYieldMult;
     if (slot_) mult *= (1.0f + 0.08f * static_cast<float>(slot_->metaLevels[1]));
     r.coins += std::max(1, static_cast<int>(std::lround(static_cast<float>(rawCoins) * mult)));
-    if (slot_) slot_->maxCoinsHeld = std::max<int32_t>(slot_->maxCoinsHeld, r.coins);
+    if (slot_ && r.coins > slot_->maxCoinsHeld) {
+        const int32_t prev = slot_->maxCoinsHeld;
+        slot_->maxCoinsHeld = r.coins;
+        if ((prev < 250 && r.coins >= 250) || (prev < 450 && r.coins >= 450)) {
+            checkChallengesAndPersist();
+        }
+    }
 }
 
 cfg::TuningConfig GameState::effectiveTuning(const cfg::TuningConfig& base, const PinballWorld& world) const {
@@ -201,7 +235,9 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 
     if (phase() == RunPhase::PrepBalls && world.inPlayfieldBallCount() > 0 && !world.isBallSaveRescuing()) {
         const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
-        r.dread01 = std::min(1.0f, r.dread01 + (dtSec / 75.0f) * mut.dreadRateMult);
+        const int actIdx = std::max<int>(0, (static_cast<int>(r.floorNum) - 1) / 4);
+        const float actMult = (1.0f + 0.10f * static_cast<float>(actIdx)) * (isHardMode() ? 1.25f : 1.0f);
+        r.dread01 = std::min(1.0f, r.dread01 + (dtSec / 75.0f) * mut.dreadRateMult * actMult);
         if (r.dread01 >= 1.0f) {
             world.setKickbackArmed(false);
             enterBossBattle(world, boss, true, bus);
@@ -216,6 +252,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
     processPlayEvents(world, boss, bossAccum, bus, rng);
 
     if (phase() == RunPhase::BossBattle) {
+        if (!boss.isPortalOpen()) bossFightSec_ += dtSec;
         const BossStepResult res = boss.update(dtSec, world, buildBossDamageModifiers(world), bus, rng);
         bossAccum.bossDamageDealt += res.bossDamageDealt;
         bossAccum.coinsEarned += res.coinsEarned;
@@ -223,11 +260,20 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
         bossAccum.barriersBroken += res.barriersBroken;
         bossAccum.minionsKilled += res.minionsKilled;
         bossAccum.cardShardsEarned += res.cardShardsEarned;
-        if (res.bossDefeatedNow || boss.isDefeated()) setStatus("PORTAL OPEN! ENTER OR WAIT");
+        bossAccum.maxSingleHit = std::max(bossAccum.maxSingleHit, res.maxSingleHit);
+        if (res.waveClearedNow) {
+            setStatus("WAVE %d/%d: %s!", boss.wave(), boss.maxWaves(), boss.waveTitle());
+        } else if (res.bossDefeatedNow || boss.isDefeated()) {
+            setStatus("PORTAL OPEN! ENTER OR WAIT");
+        }
         if (res.portalEntered) {
             r.runBossDamage += bossAccum.bossDamageDealt;
             r.runMinionsKilled += bossAccum.minionsKilled;
-            if (slot_) slot_->barriersBroken += bossAccum.barriersBroken;
+            if (slot_) {
+                slot_->barriersBroken += bossAccum.barriersBroken;
+                slot_->totalMinionsKilled += bossAccum.minionsKilled;
+                slot_->bestSingleHit = std::max<int32_t>(slot_->bestSingleHit, bossAccum.maxSingleHit);
+            }
             if (bossAccum.coinsEarned > 0) addCoins(bossAccum.coinsEarned);
             completeBossVictory(boss, bus, rng);
             return;
@@ -238,7 +284,14 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
         bossAccum.barriersBroken > 0 || bossAccum.minionsKilled > 0 || bossAccum.cardShardsEarned > 0) {
         r.runBossDamage += bossAccum.bossDamageDealt;
         r.runMinionsKilled += bossAccum.minionsKilled;
-        if (slot_) slot_->barriersBroken += bossAccum.barriersBroken;
+        if (slot_) {
+            slot_->barriersBroken += bossAccum.barriersBroken;
+            slot_->totalMinionsKilled += bossAccum.minionsKilled;
+            slot_->bestSingleHit = std::max<int32_t>(slot_->bestSingleHit, bossAccum.maxSingleHit);
+            if (bossAccum.barriersBroken > 0 || bossAccum.minionsKilled > 0 || bossAccum.maxSingleHit >= 85) {
+                checkChallengesAndPersist();
+            }
+        }
         if (bossAccum.xpEarned > 0) addXp(bossAccum.xpEarned);
         if (bossAccum.coinsEarned > 0) addCoins(bossAccum.coinsEarned);
         if (bossAccum.cardShardsEarned > 0) {
@@ -263,6 +316,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
             }
         } else if (phase() == RunPhase::BossBattle && !boss.isPortalOpen()) {
             r.bossHullHearts = std::max<int32_t>(0, r.bossHullHearts - 1);
+            r.runBossFlawless = 0;
             bus.push({EventType::BallDrained, 119.0f, 300.0f, 1.4f,
                       static_cast<int>(r.bossHullHearts), 1});
             if (r.bossHullHearts > 0) {

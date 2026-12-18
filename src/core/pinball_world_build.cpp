@@ -235,16 +235,18 @@ void PinballWorld::buildTableGeometry() {
         groundBody_->CreateFixture(&hf);
         circleFixtures_.push_back({h.posPx.x, h.posPx.y, h.radiusPx, static_cast<uint8_t>(WireKind::Hole)});
 
-        b2EdgeShape gateEdge;
-        gateEdge.SetTwoSided(toMeters(h.gateA), toMeters(h.gateB));
-        b2FixtureDef gf;
-        gf.shape = &gateEdge;
-        gf.restitution = 0.50f;
-        gf.friction = 0.04f;
-        gf.userData.pointer = packFixtureData(FixtureKind::AlcoveGate, i);
-        alcoveGateFixtures_[i] = groundBody_->CreateFixture(&gf);
-        wallSegments_.push_back({h.gateA.x, h.gateA.y, h.gateB.x, h.gateB.y,
-                                 static_cast<uint8_t>(WireKind::AlcoveGate)});
+        if (std::hypot(h.gateB.x - h.gateA.x, h.gateB.y - h.gateA.y) > 1.0f) {
+            b2EdgeShape gateEdge;
+            gateEdge.SetTwoSided(toMeters(h.gateA), toMeters(h.gateB));
+            b2FixtureDef gf;
+            gf.shape = &gateEdge;
+            gf.restitution = 0.50f;
+            gf.friction = 0.04f;
+            gf.userData.pointer = packFixtureData(FixtureKind::AlcoveGate, i);
+            alcoveGateFixtures_[i] = groundBody_->CreateFixture(&gf);
+            wallSegments_.push_back({h.gateA.x, h.gateA.y, h.gateB.x, h.gateB.y,
+                                     static_cast<uint8_t>(WireKind::AlcoveGate)});
+        }
     }
 
     // Pop-up center save post (starts lowered)

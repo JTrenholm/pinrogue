@@ -7,7 +7,7 @@ namespace data {
 
 constexpr int kMaxWallPolylines = 12;
 constexpr int kMaxPolylinePts = 12;
-constexpr int kMaxBumpers = 4;
+constexpr int kMaxBumpers = 5;
 constexpr int kMaxSlingshots = 2;
 constexpr int kMaxHoles = 6;
 constexpr int kMaxRollovers = 3;
@@ -17,7 +17,7 @@ constexpr int kMaxTableSockets = 6;
 constexpr int kMaxLeds = 16;
 constexpr int kMaxRampPts = 12;
 constexpr int kMaxRamps = 2;
-constexpr int kMaxGears = 2;
+constexpr int kMaxGears = 3;
 constexpr int kMaxFlippers = 3;
 constexpr int kDomeSegments = 24;
 
@@ -27,6 +27,11 @@ enum class BiomeId : uint8_t {
     NeonCasino,
     VoidObservatory,
     CosmicCore,
+    SunkenReactor,
+    ObsidianVault,
+    PlagueWarren,
+    FrostSpire,
+    EmberFurnace,
     Count
 };
 
@@ -281,8 +286,31 @@ struct TableDef {
 
 const char* biomeName(BiomeId id);
 const char* biomeShortName(BiomeId id);
+bool isStandardActBiome(BiomeId id);
 BiomeId biomeForFloor(int floorNum);
 const TableDef& getTableForBiome(BiomeId id);
 const TableDef& getArcadeCryptTable();
+const char* floorVariantTag(BiomeId id, int floorInAct, uint8_t variantSeed);
+TableDef buildFloorTable(BiomeId id, int floorInAct, uint8_t variantSeed, const char** outTag = nullptr);
+
+namespace detail {
+TableDef makeBaseCabinetCore(BiomeId id, const char* name);
+void addTopLeftPocket(TableDef& t, HoleKind kind, bool startsLocked = true);
+void addTopRightPocket(TableDef& t, HoleKind kind, bool startsLocked = true);
+void addSidePocket(TableDef& t, bool isRight, float centerY, HoleKind kind, bool startsLocked = true);
+void setCryptRightRamp(WireformRampDef& r);
+void setLeftOrbitRamp(WireformRampDef& r, float entryX, float entryY, float minVy);
+void setStandardLeds(TableDef& t, Vec2 rampLed, Vec2 spinnerLed);
+TableDef buildArcadeCryptTable();
+TableDef buildClockworkFoundryTable();
+TableDef buildNeonCasinoTable();
+TableDef buildVoidObservatoryTable();
+TableDef buildCosmicCoreTable();
+TableDef buildSunkenReactorTable();
+TableDef buildObsidianVaultTable();
+TableDef buildPlagueWarrenTable();
+TableDef buildFrostSpireTable();
+TableDef buildEmberFurnaceTable();
+} // namespace detail
 
 } // namespace data

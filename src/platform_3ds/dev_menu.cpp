@@ -115,11 +115,13 @@ void DevMenu::init() {
         plusBtns_[r].init(270.0f, rowY, 34.0f, 19.0f, "+", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     }
 
-    wireBtn_.init(10.0f, 179.0f, 52.0f, 22.0f, "WIRE", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    godBtn_.init(65.0f, 179.0f, 48.0f, 22.0f, "GOD", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    sfxBtn_.init(116.0f, 179.0f, 48.0f, 22.0f, "SFX*", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    biomeBtn_.init(167.0f, 179.0f, 84.0f, 22.0f, "CRYPT", sprites_panel_gold_9slice_idx, 1, pal::kCyanHi);
-    bossBtn_.init(254.0f, 179.0f, 56.0f, 22.0f, "BOSS", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
+    wireBtn_.init(8.0f, 179.0f, 40.0f, 22.0f, "WIRE", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    godBtn_.init(50.0f, 179.0f, 36.0f, 22.0f, "GOD", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    sfxBtn_.init(88.0f, 179.0f, 38.0f, 22.0f, "SFX*", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    biomeBtn_.init(128.0f, 179.0f, 66.0f, 22.0f, "CRYPT", sprites_panel_gold_9slice_idx, 1, pal::kCyanHi);
+    bossBtn_.init(196.0f, 179.0f, 40.0f, 22.0f, "BOSS", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
+    f20Btn_.init(238.0f, 179.0f, 36.0f, 22.0f, "F20", sprites_panel_9slice_idx, 1, pal::kGoldHi);
+    h20Btn_.init(276.0f, 179.0f, 36.0f, 22.0f, "H20", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
 
     saveBtn_.init(10.0f, 204.0f, 96.0f, 26.0f, "SAVE", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     saveBtn_.pressedTint = pal::kAmber;
@@ -133,16 +135,20 @@ bool DevMenu::consumeJumpBiome(data::BiomeId& outBiome) {
     if (!jumpBiomeRequested_) return false;
     jumpBiomeRequested_ = false; outBiome = selectedBiome_; return true;
 }
+bool DevMenu::consumeJumpF20(bool& outHard) {
+    if (!jumpF20Requested_) return false;
+    jumpF20Requested_ = false; outHard = jumpF20Hard_; return true;
+}
 void DevMenu::setOpen(bool open) { open_ = open; waitTouchRelease_ = open; clearButtonStates(); }
 
 void DevMenu::clearButtonStates() {
-    resetButtonInteraction(prevBtn_);
-    resetButtonInteraction(nextBtn_);
     for (int p = 0; p < kPresetCount; ++p) resetButtonInteraction(presetBtns_[p]);
     for (int r = 0; r < kRowsPerPage; ++r) { resetButtonInteraction(minusBtns_[r]); resetButtonInteraction(plusBtns_[r]); }
-    resetButtonInteraction(wireBtn_); resetButtonInteraction(godBtn_);
-    resetButtonInteraction(sfxBtn_);  resetButtonInteraction(biomeBtn_); resetButtonInteraction(bossBtn_);
-    resetButtonInteraction(saveBtn_); resetButtonInteraction(resetBtn_); resetButtonInteraction(backBtn_);
+    TouchButton* singles[] = {
+        &prevBtn_, &nextBtn_, &wireBtn_, &godBtn_, &sfxBtn_,
+        &biomeBtn_, &bossBtn_, &f20Btn_, &h20Btn_, &saveBtn_, &resetBtn_, &backBtn_
+    };
+    for (auto* b : singles) resetButtonInteraction(*b);
 }
 
 void DevMenu::syncPresetButtons() {
@@ -249,10 +255,13 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
         pushUiClick(bus);
     }
     if (bossBtn_.update(touchDown, tx, ty, dtSec)) {
-        jumpBossRequested_ = true;
-        setOpen(false);
-        pushUiClick(bus);
-        return false;
+        jumpBossRequested_ = true; setOpen(false); pushUiClick(bus); return false;
+    }
+    if (f20Btn_.update(touchDown, tx, ty, dtSec)) {
+        jumpF20Requested_ = true; jumpF20Hard_ = false; setOpen(false); pushUiClick(bus); return false;
+    }
+    if (h20Btn_.update(touchDown, tx, ty, dtSec)) {
+        jumpF20Requested_ = true; jumpF20Hard_ = true; setOpen(false); pushUiClick(bus); return false;
     }
 
     if (saveBtn_.update(touchDown, tx, ty, dtSec)) {
@@ -316,15 +325,10 @@ void DevMenu::draw(const GfxEngine& gfx, const PixelFont& font,
     gfx.drawRectSolid(10.0f, 160.0f, 300.0f, 15.0f, 0.35f, pal::kBgDeep);
     font.draw(hintText_ ? hintText_ : kDefaultHint, 160.0f, 164.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
 
-    wireBtn_.draw(gfx, font, 0.60f);
-    godBtn_.draw(gfx, font, 0.60f);
-    sfxBtn_.draw(gfx, font, 0.60f);
-    biomeBtn_.draw(gfx, font, 0.60f);
-    bossBtn_.draw(gfx, font, 0.60f);
-
-    saveBtn_.draw(gfx, font, 0.60f);
-    resetBtn_.draw(gfx, font, 0.60f);
-    backBtn_.draw(gfx, font, 0.60f);
+    wireBtn_.draw(gfx, font, 0.60f); godBtn_.draw(gfx, font, 0.60f); sfxBtn_.draw(gfx, font, 0.60f);
+    biomeBtn_.draw(gfx, font, 0.60f); bossBtn_.draw(gfx, font, 0.60f);
+    f20Btn_.draw(gfx, font, 0.60f); h20Btn_.draw(gfx, font, 0.60f);
+    saveBtn_.draw(gfx, font, 0.60f); resetBtn_.draw(gfx, font, 0.60f); backBtn_.draw(gfx, font, 0.60f);
 }
 
 } // namespace plat

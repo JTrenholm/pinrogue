@@ -60,7 +60,7 @@ void DeckUi::init(bool showWireframes, const core::UserSettings& settings) {
     backBtn_.init(220.0f, 174.0f, 88.0f, 38.0f, "BACK", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     deleteBtn_.init(12.0f, 174.0f, 200.0f, 28.0f, "HOLD TO DELETE (2S)", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
 
-    for (int i = 0; i < 6; ++i) menuBtns_[i].init(14.0f, 40.0f, 142.0f, 38.0f, "", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    for (int i = 0; i < 8; ++i) menuBtns_[i].init(14.0f, 40.0f, 142.0f, 38.0f, "", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
     for (int i = 0; i < 8; ++i) {
         const float cx = (i % 2 == 0) ? 12.0f : 164.0f;
         const float cy = 26.0f + static_cast<float>(i / 2) * 36.0f;
@@ -130,12 +130,9 @@ void DeckUi::fillAttractBanner(char* outBuf, size_t outSize) const {
 void DeckUi::startNewRunFlow(core::GameState& state, core::PinballWorld& world,
                               core::BossSystem& boss, core::Rng& rng) {
     boss.reset();
-    if (world.table().biomeId != data::BiomeId::ArcadeCrypt) {
-        world.init(data::getArcadeCryptTable(), world.tuning());
-    } else {
-        world.reset();
-    }
-    state.beginNewRun(rng, selectedBall_);
+    state.beginNewRun(rng, selectedBall_, selectedModeFlags_);
+    const auto startBiome = static_cast<data::BiomeId>(state.run().currentBiomeId);
+    world.init(data::buildFloorTable(startBiome, 1, 0, nullptr), world.tuning());
     focusedCard_ = lastSnappedCard_ = 0;
     carouselScroll_.value = carouselScroll_.target = carouselScroll_.velocity = 0.0f;
     inspectingDeck_ = false;
@@ -145,7 +142,8 @@ void DeckUi::startNewRunFlow(core::GameState& state, core::PinballWorld& world,
 DeckActions DeckUi::update(bool touchDown, int tx, int ty, float dtSec,
                            core::GameState& state, core::PinballWorld& world,
                            core::BossSystem& boss, cfg::TuningConfig& tuning,
-                           core::UserSettings& settings, core::EventBus& bus, core::Rng& rng) {
+                           core::UserSettings& settings, core::EventBus& bus, core::Rng& rng,
+                           u32 kDown, u32 kHeld) {
     DeckActions act{};
     if (waitTouchRelease_) {
         if (!touchDown) waitTouchRelease_ = false;
@@ -157,6 +155,7 @@ DeckActions DeckUi::update(bool touchDown, int tx, int ty, float dtSec,
         case AppScreen::MainHub:    updateMainHub(touchDown, tx, ty, dtSec, state, world, boss, bus, rng, act); break;
         case AppScreen::BallSelect: updateBallSelect(touchDown, tx, ty, dtSec, bus); break;
         case AppScreen::MetaShop:   updateMetaShop(touchDown, tx, ty, dtSec, bus); break;
+        case AppScreen::Logbook:    updateLogbook(touchDown, tx, ty, dtSec, kDown, kHeld, bus); break;
         case AppScreen::Tutorial:   updateTutorial(touchDown, tx, ty, dtSec, state, world, boss, bus, rng); break;
         case AppScreen::Settings:   updateSettings(touchDown, tx, ty, dtSec, state, world, boss, tuning, settings, bus, act); break;
         case AppScreen::Pause:      updatePause(touchDown, tx, ty, dtSec, state, world, boss, bus, act); break;

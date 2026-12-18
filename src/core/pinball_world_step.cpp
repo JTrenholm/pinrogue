@@ -91,6 +91,60 @@ void PinballWorld::unlockAlcove(int idx, EventBus& bus) {
     bus.push({EventType::BarrierShattered, h.posPx.x, h.posPx.y, 1.0f, idx, static_cast<uint8_t>(idx)});
 }
 
+void PinballWorld::updatePlunger(const PinballInput& input) {
+    BallSlot* shooterBall = nullptr;
+    for (int i = 0; i < cfg::kMaxBalls; ++i) {
+        BallSlot& bs = balls_[i];
+        if (!bs.active || !bs.body || bs.captured || bs.inPlayfield || bs.rescuing || bs.onRail) continue;
+        const b2Vec2 pos = bs.body->GetPosition();
+        if (cfg::mToPx(pos.x) > 234.0f && cfg::mToPx(pos.y) > table_->plungerZoneMinYPx) {
+            shooterBall = &bs;
+            break;
+        }
+    }
+
+    if (input.plungerHeld && shooterBall != nullptr) {
+        plungerCharge01_ = std::min(1.0f, plungerCharge01_ + cfg::kFixedDtSec / 0.70f);
+    } else if (!input.plungerHeld && prevPlungerHeld_ && plungerCharge01_ > 0.02f && shooterBall != nullptr) {
+        const float tunScale = std::max(0.75f, std::min(1.35f,
+            0.70f + 0.30f * (tuning_.plungerMaxImpulseNs / 9.5f)));
+        const float rawSpeed = (14.5f + 7.0f * plungerCharge01_) * tunScale;
+        const float vy = -std::min(tuning_.ballMaxSpeedMps, rawSpeed);
+        shooterBall->body->SetAwake(true);
+        shooterBall->body->SetAngularVelocity(0.0f);
+        shooterBall->body->SetLinearVelocity(b2Vec2(0.0f, vy));
+        plungerCharge01_ = 0.0f;
+    } else {
+        plungerCharge01_ = 0.0f;
+    }
+    prevPlungerHeld_ = input.plungerHeld;
+}
+
+void PinballWorld::updateNudge(float dtSec, const PinballInput& input, EventBus& bus) {
+    nudgeHeat_ = std::max(0.0f, nudgeHeat_ - dtSec * 0.85f);
+    nudgeCooldown_ = std::max(0.0f, nudgeCooldown_ - dtSec);
+
+    const float mag = std::hypot(input.nudgeX, input.nudgeY);
+    if (tilted_ || mag < 0.25f || nudgeCooldown_ > 0.0f) return;
+
+    const float nx = input.nudgeX / mag, ny = input.nudgeY / mag;
+    for (int i = 0; i < cfg::kMaxBalls; ++i) {
+        if (!balls_[i].active || !balls_[i].body || balls_[i].captured ||
+            balls_[i].onRail || balls_[i].rescuing) continue;
+        balls_[i].body->SetAwake(true);
+        balls_[i].body->ApplyLinearImpulseToCenter(b2Vec2(nx * tuning_.nudgeImpulseNs, ny * tuning_.nudgeImpulseNs), true);
+    }
+
+    nudgeCooldown_ = 0.18f; nudgeHeat_ += 1.0f;
+    if (nudgeHeat_ >= 2.6f) {
+        tilted_ = true; lightShow_.triggerFlash(LedColor::Crimson, 0.45f);
+        bus.push({EventType::TiltTriggered, table_->centerlineX, 200.0f, 1.0f, 0, 0});
+    } else {
+        lightShow_.triggerFlash(LedColor::Amber, 0.15f);
+        bus.push({EventType::NudgeWarn, table_->centerlineX, 220.0f, 0.8f, 0, 0});
+    }
+}
+
 void PinballWorld::step(float dtSec, const PinballInput& input, EventBus& bus, Rng& rng) {
     if (!world_ || !table_) return;
 

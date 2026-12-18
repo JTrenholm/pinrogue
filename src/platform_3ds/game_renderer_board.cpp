@@ -5,6 +5,7 @@
 
 #include "core/tween.h"
 #include "data/constants.h"
+#include "biomes2.h"
 #include "sprites.h"
 
 namespace plat {
@@ -46,6 +47,25 @@ void drawPost(float cx, float cy, float r, float depth, bool isBrass, float s) {
 }
 
 } // namespace
+
+void GameRenderer::drawBiomeFloor(const GfxEngine& gfx, data::BiomeId b,
+                                  float boardX, float boardY, float s) const {
+    static constexpr size_t kSprites1[5] = {
+        sprites_bg_crypt_idx, sprites_bg_foundry_idx, sprites_bg_casino_idx,
+        sprites_bg_void_idx, sprites_bg_cosmic_idx
+    };
+    static constexpr size_t kSprites2[5] = {
+        biomes2_bg_reactor_idx, biomes2_bg_vault_idx, biomes2_bg_warren_idx,
+        biomes2_bg_frost_idx, biomes2_bg_furnace_idx
+    };
+    const int idx = static_cast<int>(b);
+    if (idx >= 5 && idx < data::kBiomeCount) {
+        gfx.drawBiome2Sprite(kSprites2[idx - 5], boardX, boardY, 0.10f, s, s);
+    } else {
+        const size_t spr = (idx >= 0 && idx < 5) ? kSprites1[idx] : sprites_bg_crypt_idx;
+        gfx.drawSprite(spr, boardX, boardY, 0.10f, s, s);
+    }
+}
 
 void GameRenderer::drawTableHardware(const GfxEngine& gfx, const core::PinballWorld& world,
                                      core::ColorblindMode cb, float boardX, float boardY, float s) const {
@@ -139,6 +159,7 @@ void GameRenderer::drawTableHardware(const GfxEngine& gfx, const core::PinballWo
     for (int i = 0; i < table.holeCount; ++i) {
         if (world.alcoveUnlocked(i)) continue;
         const auto& h = table.holes[i];
+        if (std::hypot(h.gateB.x - h.gateA.x, h.gateB.y - h.gateA.y) <= 1.0f) continue;
         const float ax = boardX + h.gateA.x * s, ay = boardY + h.gateA.y * s;
         const float bx = boardX + h.gateB.x * s, by = boardY + h.gateB.y * s;
         gfx.drawLine(ax, ay, bx, by, std::max(1.5f, 6.0f * s), 0.39f, pal::kOutline);

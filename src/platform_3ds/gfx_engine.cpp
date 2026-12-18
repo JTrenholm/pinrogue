@@ -66,6 +66,7 @@ bool GfxEngine::init() {
     }
 
     spriteSheet_ = C2D_SpriteSheetLoad("romfs:/gfx/sprites.t3x");
+    biome2Sheet_ = C2D_SpriteSheetLoad("romfs:/gfx/biomes2.t3x");
     fontSheet_ = C2D_SpriteSheetLoad("romfs:/gfx/font.t3x");
     if (spriteSheet_ == nullptr || fontSheet_ == nullptr) {
         shutdown();
@@ -76,6 +77,10 @@ bool GfxEngine::init() {
     fontGlyphCount_ = C2D_SpriteSheetCount(fontSheet_);
     setAtlasNearestFilter(spriteSheet_, spriteCount_);
     setAtlasNearestFilter(fontSheet_, fontGlyphCount_);
+    if (biome2Sheet_ != nullptr) {
+        biome2Count_ = C2D_SpriteSheetCount(biome2Sheet_);
+        setAtlasNearestFilter(biome2Sheet_, biome2Count_);
+    }
 
     initialized_ = true;
     return true;
@@ -86,11 +91,16 @@ void GfxEngine::shutdown() {
         C2D_SpriteSheetFree(fontSheet_);
         fontSheet_ = nullptr;
     }
+    if (biome2Sheet_ != nullptr) {
+        C2D_SpriteSheetFree(biome2Sheet_);
+        biome2Sheet_ = nullptr;
+    }
     if (spriteSheet_ != nullptr) {
         C2D_SpriteSheetFree(spriteSheet_);
         spriteSheet_ = nullptr;
     }
     spriteCount_ = 0;
+    biome2Count_ = 0;
     fontGlyphCount_ = 0;
     topTarget_ = nullptr;
     bottomTarget_ = nullptr;
@@ -205,6 +215,25 @@ void GfxEngine::drawSpriteCentered(size_t idx, float cx, float cy, float depth,
 
     C2D_ImageTint tint{};
     C2D_DrawImage(img, &params, buildTint(tint, tintColor, tintBlend));
+}
+
+void GfxEngine::drawBiome2Sprite(size_t idx, float x, float y, float depth,
+                                 float scaleX, float scaleY) const {
+    if (biome2Sheet_ == nullptr || idx >= biome2Count_) {
+        return;
+    }
+    C2D_Image img = C2D_SpriteSheetGetImage(biome2Sheet_, idx);
+    if (img.tex == nullptr || img.subtex == nullptr) {
+        return;
+    }
+    const float drawW = scaleX * static_cast<float>(img.subtex->width);
+    const float drawH = scaleY * static_cast<float>(img.subtex->height);
+    C2D_DrawParams params{};
+    params.pos = { x, y, drawW, drawH };
+    params.center = { 0.0f, 0.0f };
+    params.depth = depth;
+    params.angle = 0.0f;
+    C2D_DrawImage(img, &params, nullptr);
 }
 
 void GfxEngine::drawFontGlyph(size_t glyphIdx, float x, float y, float depth,

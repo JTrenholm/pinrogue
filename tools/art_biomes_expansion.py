@@ -201,6 +201,9 @@ def gen_boss_cosmic_core():
 
 
 def gen_piece_or_hazard(kind):
+    if kind in ("piece_sawblade", "piece_grav_well", "piece_coin_mint"):
+        import art_content_pieces
+        return getattr(art_content_pieces, f"gen_{kind}")()
     sz = 26 if kind.startswith("hazard") else 22
     img = new_canvas(sz, sz)
     d = ImageDraw.Draw(img)
@@ -357,3 +360,4 @@ def generate(manifest):
     )
     for r in relics:
         _save(manifest, f"item_{r}", gen_relic_icon(r))
+
