@@ -21,7 +21,7 @@ static_assert(std::is_trivially_copyable<SaveSlot>::value, "SaveSlot must stay t
 namespace {
 
 constexpr uint32_t kSaveMagic = 0x50525356u; // "PRSV"
-constexpr uint16_t kSaveVersion = 2;
+constexpr uint16_t kSaveVersion = 3;
 
 struct SaveFileHeader {
     uint32_t magic = kSaveMagic;
@@ -131,6 +131,7 @@ bool saveSettings(const char* path, const UserSettings& in) {
 SaveSlot defaultSaveSlot() {
     SaveSlot s{};
     s.unlockedBallsMask = 0x1u;
+    s.unlockedCosmeticsMask = 0x1u;
     return s;
 }
 
@@ -162,17 +163,78 @@ void clearActiveRun(SaveSlot& slot) {
 }
 
 bool isBallUnlocked(const SaveSlot& slot, data::StarterBallId id) {
-    const int idx = static_cast<int>(id);
-    if (idx <= 0) return true;
-    if (idx >= data::kStarterBallCount || idx >= 32) return false;
-    return (slot.unlockedBallsMask & (1u << idx)) != 0u;
+    return isBallIndexUnlocked(slot, static_cast<int>(id));
 }
 
 void unlockBall(SaveSlot& slot, data::StarterBallId id) {
-    const int idx = static_cast<int>(id);
-    if (idx >= 0 && idx < data::kStarterBallCount && idx < 32) {
+    unlockBallIndex(slot, static_cast<int>(id));
+}
+
+bool isBallIndexUnlocked(const SaveSlot& slot, int idx) {
+    if (idx <= 0) return true;
+    if (idx >= 32) return false;
+    return (slot.unlockedBallsMask & (1u << idx)) != 0u;
+}
+
+void unlockBallIndex(SaveSlot& slot, int idx) {
+    if (idx >= 0 && idx < 32) {
         slot.unlockedBallsMask |= (1u << idx);
     }
+}
+
+bool isItemUnlocked(const SaveSlot& slot, uint16_t itemId) {
+    if (itemId < 32u && (slot.unlockedItemsMask & (1u << itemId)) != 0u) return true;
+    if (itemId >= 128u) return false;
+    const uint64_t word = slot.unlockedItemsExt[itemId >> 6];
+    return (word & (1ull << (itemId & 63u))) != 0ull;
+}
+
+void unlockItem(SaveSlot& slot, uint16_t itemId) {
+    if (itemId >= 128u) return;
+    if (itemId < 32u) slot.unlockedItemsMask |= (1u << itemId);
+    slot.unlockedItemsExt[itemId >> 6] |= (1ull << (itemId & 63u));
+}
+
+bool isChallengeDone(const SaveSlot& slot, int id) {
+    if (id < 0 || id >= 64) return false;
+    return (slot.challengesMask & (1ull << id)) != 0ull;
+}
+
+void setChallengeDone(SaveSlot& slot, int id) {
+    if (id >= 0 && id < 64) {
+        slot.challengesMask |= (1ull << id);
+    }
+}
+
+bool hasBallMark(const SaveSlot& slot, int ballIdx, uint8_t markBit) {
+    if (ballIdx < 0 || ballIdx >= kMaxBallMarkSlots || markBit >= 4u) return false;
+    return (slot.ballMarks[ballIdx] & (1u << markBit)) != 0u;
+}
+
+void setBallMark(SaveSlot& slot, int ballIdx, uint8_t markBit) {
+    if (ballIdx >= 0 && ballIdx < kMaxBallMarkSlots && markBit < 4u) {
+        slot.ballMarks[ballIdx] |= static_cast<uint8_t>(1u << markBit);
+    }
+}
+
+int countSetBits32(uint32_t mask) {
+    int c = 0;
+    while (mask) { mask &= (mask - 1u); ++c; }
+    return c;
+}
+
+int countSetBits64(uint64_t mask) {
+    int c = 0;
+    while (mask) { mask &= (mask - 1ull); ++c; }
+    return c;
+}
+
+int countTotalBallMarks(const SaveSlot& slot) {
+    int total = 0;
+    for (int i = 0; i < kMaxBallMarkSlots; ++i) {
+        total += countSetBits32(slot.ballMarks[i] & 0x0Fu);
+    }
+    return total;
 }
 
 void formatSlotPath(int slotIndex, char* outBuf, size_t outSize) {
@@ -203,6 +265,8 @@ bool loadSaveSlot(int slotIndex, SaveSlot& out) {
         return false;
     }
     loaded.unlockedBallsMask |= 0x1u;
+    loaded.unlockedCosmeticsMask |= 0x1u;
+    loaded.unlockedItemsExt[0] |= static_cast<uint64_t>(loaded.unlockedItemsMask);
     loaded.playerName[kPlayerNameMax - 1] = '\0';
     out = loaded;
     return true;
