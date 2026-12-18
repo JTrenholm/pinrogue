@@ -451,6 +451,10 @@ def main():
         import art_biomes_expansion
         if hasattr(art_biomes_expansion, "generate"):
             art_biomes_expansion.generate(manifest)
+    if os.path.exists(os.path.join(TOOLS_DIR, "art_biomes_wave2.py")):
+        import art_biomes_wave2
+        if hasattr(art_biomes_wave2, "generate_biomes2"):
+            art_biomes_wave2.generate_biomes2()
 
 
 
@@ -478,6 +482,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 

@@ -1,0 +1,6 @@
+--atlas -f rgba8888 -z auto
+../assets/raw/bg_reactor.png
+../assets/raw/bg_vault.png
+../assets/raw/bg_warren.png
+../assets/raw/bg_frost.png
+../assets/raw/bg_furnace.png
