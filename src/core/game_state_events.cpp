@@ -30,7 +30,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
             case EventType::BumperHit: {
                 r.runBumpersHit += 1;
                 r.runMaxCombo = std::max<int32_t>(r.runMaxCombo, std::max(1, e.valueInt));
-                const int baseXp = 6 * std::min(std::max(1, e.valueInt), 5) * (1 + teslaCount);
+                const int baseXp = 3 * std::min(std::max(1, e.valueInt), 4) + 3 * teslaCount;
                 addXp(baseXp);
                 addChargeAll(0.10f);
                 if (hasRelicOp(data::EffectOp::BumperCoinMint)) addCoins(3 * procMult);
@@ -44,19 +44,19 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                     if (phase() == RunPhase::BossBattle) {
                         boss.shockNearestMinion(22, e.xPx, e.yPx, bus, bossAccum);
                     } else {
-                        addXp(18);
+                        addXp(10);
                     }
                 }
                 setStatus("BUMPER COMBO %dX!", std::max(1, e.valueInt));
                 break;
             }
             case EventType::SlingshotHit:
-                addXp(5);
+                addXp(3);
                 addChargeAll((e.tag == 2) ? 0.08f : 0.05f);
                 if (e.tag == 2) setStatus("KICKBACK SAVE!");
                 break;
             case EventType::SpinnerTick:
-                addXp(3);
+                addXp(2);
                 addChargeAll(0.03f);
                 if (skillChainStage_ == 0) {
                     skillChainStage_ = 1;
@@ -65,7 +65,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 break;
             case EventType::RampCleared:
                 r.runRampsCleared += 1;
-                addXp(60);
+                addXp(35);
                 addCoins(10);
                 addChargeAll(0.28f);
                 if (skillChainStage_ == 1 && skillChainTimer_ > 0.0f) {
@@ -73,35 +73,35 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                     skillChainTimer_ = 9.0f;
                     setStatus("CHAIN 2/3! HIT DROP TARGET!");
                 } else {
-                    setStatus("RAMP CLEARED! +60 XP");
+                    setStatus("RAMP CLEARED! +35 XP");
                 }
                 break;
             case EventType::BarrierHit:
                 addChargeAll(0.09f);
                 if (e.tag == 1) {
-                    addXp(15);
+                    addXp(10);
                     if (skillChainStage_ == 2 && skillChainTimer_ > 0.0f) {
                         skillChainStage_ = 0;
                         skillChainTimer_ = 0.0f;
-                        addXp(120);
-                        addCoins(45);
+                        addXp(65);
+                        addCoins(35);
                         cardShards_ += 1;
-                        setStatus("SECRET VAULT! +120XP +45C");
+                        setStatus("SECRET VAULT! +65XP +35C");
                         bus.push({EventType::CardCast, e.xPx, e.yPx, 1.3f, 0, 5});
                         if (cardShards_ >= 3) grantCardShardReward(bus, rng);
                     } else {
                         setStatus("DROP TARGETS %d/3", e.valueInt);
                     }
                 } else if (e.tag == 2) {
-                    addXp(12);
+                    addXp(8);
                     if (hasRelicOp(data::EffectOp::AutoTurretFire)) {
                         if (phase() == RunPhase::BossBattle && boss.isActive()) {
                             bossAccum.bossDamageDealt += boss.dealExternalDamage(18 * procMult, e.xPx, e.yPx, 0x1u, bus);
                             setStatus("TURRET CANNON FIRE!");
                         } else {
-                            addXp(25);
+                            addXp(12);
                             addCoins(5);
-                            setStatus("TURRET BONUS +25XP!");
+                            setStatus("TURRET BONUS +12XP!");
                         }
                     } else {
                         setStatus("TOP LANES %d/3", e.valueInt);
@@ -111,18 +111,18 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
             case EventType::HoleCaptured:
                 addChargeAll(0.20f);
                 if (e.tag == static_cast<uint8_t>(data::HoleKind::Shop)) {
-                    addXp(75);
+                    addXp(45);
                     addCoins(12);
-                    setStatus("ALCOVE BONUS +75XP +12C!");
+                    setStatus("ALCOVE BONUS +45XP +12C!");
                 }
                 break;
             case EventType::HoleEjected:
                 if (e.tag == static_cast<uint8_t>(data::HoleKind::Multiball)) {
                     if (e.valueInt == 1) {
-                        addXp(75);
+                        addXp(45);
                         setStatus("BALL LOCKED! (1/2)");
                     } else if (e.valueInt == 2) {
-                        addXp(75);
+                        addXp(45);
                         addChargeAll(0.30f);
                         if (slot_) slot_->multiballsTriggered += 1;
                         if (syn.swarm >= 2 && world.activeBallCount() < cfg::kMaxBalls) {
@@ -230,8 +230,10 @@ void GameState::devFillAndChargeDeck(EventBus& bus) {
 void GameState::handleDiveSacrifice(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
     ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
     r.runDivesUsed += 1;
+    const int keepCombo = world.comboCount() / 2;
     world.sacrificeActiveBalls(bus);
-    const int bonusXp = std::max<int>(20, (static_cast<int>(r.xp) * 15 + 50) / 100);
+    if (keepCombo > 0) world.addCombo(keepCombo, 6.0f);
+    const int bonusXp = 25 + 10 * static_cast<int>(r.floorNum);
     r.xp += bonusXp;
     if (hasRelicOp(data::EffectOp::DrainShockwave) && phase() == RunPhase::BossBattle && boss.isActive()) {
         r.runBossDamage += boss.dealExternalDamage(45, 119.0f, 200.0f, 0x2u, bus);
@@ -243,7 +245,7 @@ void GameState::handleDiveSacrifice(PinballWorld& world, BossSystem& boss, Event
     if (r.prepBallsLeft > 0) {
         r.phase = static_cast<uint8_t>(RunPhase::LevelUpDraft);
         rollOffers(false, false, rng);
-        setStatus("DIVE! +%d XP -> DRAFT!", bonusXp);
+        setStatus("DIVE! +%d XP (KEEP %dX)!", bonusXp, std::max(1, keepCombo));
         persistCheckpoint();
     } else {
         enterBossBattle(world, boss, false, bus);

@@ -31,6 +31,7 @@ struct TopHudInfo {
     int coins = 0;
     float dread01 = 0.0f;
     bool inBossBattle = false;
+    bool isRunSummary = false;
     int bossHullHearts = 3;
     int prepBallsLeft = 3;
 };
@@ -47,7 +48,8 @@ public:
     CameraMode cameraMode() const { return mode_; }
     float cameraY() const { return cameraY_; }
 
-    void updateCamera(const core::PinballWorld& world, const cfg::TuningConfig& tuning, float dtSec);
+    void updateCamera(const core::PinballWorld& world, const cfg::TuningConfig& tuning,
+                      float dtSec, bool focusSockets = false);
 
     void renderTop(const GfxEngine& gfx, const PixelFont& font, const VfxEngine& vfx,
                    const core::PinballWorld& world, const core::LightShow& lightShow,

@@ -130,19 +130,34 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
                               alphaColor(pal::kGoldHi, 0.45f + 0.55f * pulse), 20);
     }
 
+    if (boss->isSpawning()) {
+        const float pulse = 0.5f + 0.5f * std::sin(animTimeSec_ * 14.0f);
+        gfx.drawCircleOutline(bx, by, boss->radiusPx() + 6.0f, 2.0f, 0.515f,
+                              alphaColor(pal::kCyanBright, 0.65f + 0.35f * pulse), 24);
+        gfx.drawCircleOutline(bx, by, boss->radiusPx() + 10.0f + 2.0f * pulse, 1.5f, 0.515f,
+                              alphaColor(pal::kGoldHi, 0.45f + 0.45f * pulse), 24);
+    }
+
     const size_t bossSprite = (bdef.spriteKind == 1) ? sprites_boss_sentinel_idx : sprites_boss_clockwork_idx;
-    const u32 tint = (hitFlash > 0.01f) ? pal::kWhiteHi : (bdef.isMegaBoss ? pal::kAmber : 0xFFFFFFFFu);
-    const float tintBlend = (hitFlash > 0.01f) ? (hitFlash * 0.85f) : (bdef.isMegaBoss ? 0.25f : 0.0f);
+    const float spawnPulse = 0.5f + 0.5f * std::sin(animTimeSec_ * 14.0f);
+    const u32 tint = (hitFlash > 0.01f) ? pal::kWhiteHi
+                   : (boss->isSpawning() ? pal::kCyanBright
+                   : (bdef.isMegaBoss ? pal::kAmber : 0xFFFFFFFFu));
+    const float tintBlend = (hitFlash > 0.01f) ? (hitFlash * 0.85f)
+                          : (boss->isSpawning() ? (0.30f * spawnPulse)
+                          : (bdef.isMegaBoss ? 0.25f : 0.0f));
     gfx.drawSpriteCentered(bossSprite, bx, by, 0.52f, sc, sc, 0.0f, tint, tintBlend);
 
     // Top-of-Playfield Boss HP Bar (inside 280x240 viewport X: 60..340)
     drawNineSlice(gfx, sprites_panel_9slice_idx, 76.0f, 6.0f, 248.0f, 22.0f, 6, 0.86f);
     font.draw(bdef.name, 84.0f, 10.0f, 1, bdef.isMegaBoss ? pal::kGoldHi : pal::kCrimsonHi,
               TextAlign::Left, 0.87f);
-    const char* tag = (boss->stunTimer() > 0.0f) ? "STUN!"
+    const char* tag = boss->isSpawning() ? "ENTRY"
+                    : ((boss->stunTimer() > 0.0f) ? "STUN!"
                     : (boss->isTelegraphing() ? "WARN!"
-                    : (boss->isEnraged() ? "RAGE!" : (bdef.isMegaBoss ? "MEGA" : "BOSS")));
-    const u32 tagCol = (boss->stunTimer() > 0.0f) ? pal::kGoldHi : pal::kCyanHi;
+                    : (boss->isEnraged() ? "RAGE!" : (bdef.isMegaBoss ? "MEGA" : "BOSS"))));
+    const u32 tagCol = boss->isSpawning() ? pal::kCyanBright
+                     : ((boss->stunTimer() > 0.0f) ? pal::kGoldHi : pal::kCyanHi);
     font.draw(tag, 316.0f, 10.0f, 1, tagCol, TextAlign::Right, 0.87f);
     drawChargeBar(gfx, 84.0f, 19.0f, 232.0f, 6.0f, boss->hp01(),
                   bdef.isMegaBoss ? pal::kAmber : pal::kCrimson, pal::kBgDeep, 0.87f);

@@ -52,6 +52,22 @@ const char* archShort(data::Archetype arch) {
     }
 }
 
+const char* socketSlotName(int idx) {
+    static constexpr const char* kNames[cfg::kMaxSockets] = {
+        "1:UP-L", "2:UP-R", "3:MID-L", "4:MID-C", "5:MID-R", "6:LOW-C"
+    };
+    return (idx >= 0 && idx < cfg::kMaxSockets) ? kNames[idx] : "SOCKET";
+}
+
+const char* pieceLabel(data::TablePieceKind kind) {
+    switch (kind) {
+        case data::TablePieceKind::TeslaCoil:    return "TESLA";
+        case data::TablePieceKind::RailBooster:  return "BOOSTER";
+        case data::TablePieceKind::ChainSpinner: return "SPINNER";
+        default:                                 return "EMPTY";
+    }
+}
+
 } // namespace
 
 void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
@@ -121,33 +137,75 @@ void DeckUi::drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
     spin.draw(gfx, font, 0.60f);
 }
 
+void DeckUi::drawSocketBlueprintScreen(const GfxEngine& gfx, const PixelFont& font,
+                                         const core::GameState& state) const {
+    font.draw("TAP A SOCKET TO BOLT", 160.0f, 11.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+    font.draw(state.pendingSocketPieceName(), 160.0f, 24.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
+
+    // Subtle blueprint connecting lines matching the 6 board sockets
+    gfx.drawLine(74.0f, 61.0f, 60.0f, 111.0f, 2.0f, 0.35f, pal::kSteelDark);
+    gfx.drawLine(246.0f, 61.0f, 260.0f, 111.0f, 2.0f, 0.35f, pal::kSteelDark);
+    gfx.drawLine(60.0f, 111.0f, 260.0f, 111.0f, 2.0f, 0.35f, pal::kSteelDark);
+    gfx.drawLine(160.0f, 111.0f, 160.0f, 161.0f, 2.0f, 0.35f, pal::kSteelDark);
+
+    for (int i = 0; i < cfg::kMaxSockets; ++i) {
+        const TouchButton& b = socketBtns_[i];
+        const auto pk = state.socketPiece(i);
+        const bool empty = (pk == data::TablePieceKind::None);
+        const float cx = b.x + b.w * 0.5f;
+        drawNineSlice(gfx, empty ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
+                      b.x, b.y, b.w, b.h, 6, 0.48f);
+        font.draw(socketSlotName(i), cx, b.y + 8.0f, 1, empty ? pal::kGoldHi : pal::kSteelLight,
+                  TextAlign::Center, 0.85f);
+        font.draw(pieceLabel(pk), cx, b.y + 24.0f, 1, empty ? pal::kCyanBright : pal::kAmber,
+                  TextAlign::Center, 0.85f);
+    }
+    cancelSocketBtn_.draw(gfx, font, 0.60f);
+}
+
 void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
                                const core::GameState& state) const {
     const auto& r = state.run();
     const int leg = state.slot() ? static_cast<int>(state.slot()->legendaryTokens) : 0;
-    const int cos = state.slot() ? static_cast<int>(state.slot()->cosmicShards) : 0;
-    font.draw("RUN SUMMARY", 160.0f, 14.0f, 1, pal::kCrimsonHi, TextAlign::Center, 0.85f);
-    font.drawf(160.0f, 30.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
-               "FLOOR %d REACHED", static_cast<int>(r.floorNum));
+    const int totalBosses = state.slot() ? static_cast<int>(state.slot()->bossesDefeated) : 0;
+    const int runBosses = std::max(0, static_cast<int>(r.floorNum) - 1);
+    int mounted = 0;
+    for (int i = 0; i < cfg::kMaxSockets; ++i) {
+        if (r.socketPieces[i] != 0) ++mounted;
+    }
+    const int itemsCollected = static_cast<int>(r.handCardCount + r.relicCount) + mounted;
 
-    drawNineSlice(gfx, sprites_panel_9slice_idx, 16.0f, 48.0f, 288.0f, 122.0f, 8, 0.45f);
-    font.drawf(28.0f, 62.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.85f, "BOSS DMG: %d", static_cast<int>(r.runBossDamage));
-    font.drawf(28.0f, 80.0f, 1, pal::kCyanHi, TextAlign::Left, 0.85f, "BUMPERS : %d", static_cast<int>(r.runBumpersHit));
-    font.drawf(28.0f, 98.0f, 1, pal::kAmber, TextAlign::Left, 0.85f, "MAX CMBO: %dX", static_cast<int>(r.runMaxCombo));
-    font.drawf(170.0f, 62.0f, 1, pal::kVioletHi, TextAlign::Left, 0.85f, "MINIONS : %d", static_cast<int>(r.runMinionsKilled));
-    font.drawf(170.0f, 80.0f, 1, pal::kCyanHi, TextAlign::Left, 0.85f, "RAMPS   : %d", static_cast<int>(r.runRampsCleared));
-    font.drawf(170.0f, 98.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f, "DIVES   : %d", static_cast<int>(r.runDivesUsed));
-    font.drawf(160.0f, 134.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
-               "LEGEND: %d (+%d)   COSMIC: %d", leg, static_cast<int>(r.runLegendEarned), cos);
+    font.draw("RUN SUMMARY", 160.0f, 12.0f, 1, pal::kCrimsonHi, TextAlign::Center, 0.85f);
+    font.drawf(160.0f, 26.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
+               "FLOOR %d REACHED  (BOSSES: %d)", static_cast<int>(r.floorNum), runBosses);
+
+    drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 42.0f, 292.0f, 130.0f, 8, 0.45f);
+    font.drawf(24.0f, 54.0f,  1, pal::kWhiteHi,  TextAlign::Left, 0.85f, "BOSS DMG: %d", static_cast<int>(r.runBossDamage));
+    font.drawf(24.0f, 72.0f,  1, pal::kCyanHi,   TextAlign::Left, 0.85f, "BUMPERS : %d", static_cast<int>(r.runBumpersHit));
+    font.drawf(24.0f, 90.0f,  1, pal::kAmber,    TextAlign::Left, 0.85f, "MAX CMBO: %dX", static_cast<int>(r.runMaxCombo));
+    font.drawf(24.0f, 108.0f, 1, pal::kGoldHi,   TextAlign::Left, 0.85f, "ITEMS   : %d", itemsCollected);
+    font.drawf(168.0f, 54.0f, 1, pal::kVioletHi, TextAlign::Left, 0.85f, "MINIONS : %d", static_cast<int>(r.runMinionsKilled));
+    font.drawf(168.0f, 72.0f, 1, pal::kCyanHi,   TextAlign::Left, 0.85f, "RAMPS   : %d", static_cast<int>(r.runRampsCleared));
+    font.drawf(168.0f, 90.0f, 1, pal::kGoldHi,   TextAlign::Left, 0.85f, "DIVES   : %d", static_cast<int>(r.runDivesUsed));
+    font.drawf(168.0f, 108.0f,1, pal::kSteelLight, TextAlign::Left, 0.85f, "LIFETIME: %dB", totalBosses);
+    font.drawf(160.0f, 140.0f, 1, pal::kGoldHi,  TextAlign::Center, 0.85f,
+               "LEGEND: %d (+%d THIS RUN)", leg, static_cast<int>(r.runLegendEarned));
 
     TouchButton restart = primaryBottomBtn_;
-    restart.x = 34.0f; restart.w = 252.0f; restart.label = "START NEW RUN";
+    restart.x = 34.0f; restart.w = 252.0f; restart.label = "NEW RUN / RETRY";
     restart.draw(gfx, font, 0.60f);
 }
 
 void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font,
                   const core::GameState& state, float fadeAlpha) const {
     drawNineSlice(gfx, sprites_panel_9slice_idx, 4.0f, 4.0f, 312.0f, 232.0f, 8, 0.20f);
+    if (state.isPlacingSocketPiece()) {
+        drawSocketBlueprintScreen(gfx, font, state);
+        drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kBottomScreenWidthPx),
+                        static_cast<float>(cfg::kBottomScreenHeightPx));
+        return;
+    }
+
     const core::RunPhase ph = state.phase();
     const auto& r = state.run();
     char sub[48]{};
@@ -160,9 +218,14 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font,
     } else if (ph == core::RunPhase::LevelUpDraft) {
         std::snprintf(sub, sizeof(sub), "XP: %d   COINS: %d   BALLS: %d",
                       static_cast<int>(r.xp), static_cast<int>(r.coins), static_cast<int>(r.prepBallsLeft));
-        drawOffersScreen(gfx, font, state, "LEVEL UP DRAFT", sub, false, false);
+        drawOffersScreen(gfx, font, state, "LEVEL UP DRAFT (PICK 1)", sub, false, false);
+        TouchButton reroll = secondaryBottomBtn_;
+        reroll.x = 14.0f; reroll.w = 132.0f; reroll.label = "REROLL (15C)";
+        reroll.panelSpriteIdx = (r.coins >= 15) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx;
+        reroll.labelColor = (r.coins >= 15) ? pal::kGoldHi : pal::kSteelMid;
+        reroll.draw(gfx, font, 0.60f);
         TouchButton skip = primaryBottomBtn_;
-        skip.x = 34.0f; skip.w = 252.0f; skip.label = "SKIP / LAUNCH BALL";
+        skip.x = 154.0f; skip.w = 152.0f; skip.label = "SKIP / LAUNCH";
         skip.draw(gfx, font, 0.60f);
     } else if (ph == core::RunPhase::BetweenShop) {
         const int leg = state.slot() ? static_cast<int>(state.slot()->legendaryTokens) : 0;

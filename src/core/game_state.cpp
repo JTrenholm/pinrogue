@@ -61,6 +61,12 @@ data::TablePieceKind GameState::socketPiece(int i) const {
     return static_cast<data::TablePieceKind>(run().socketPieces[i]);
 }
 
+const char* GameState::pendingSocketPieceName() const {
+    if (!pendingSocket_.active) return "";
+    const data::ItemDef* def = data::findItemById(pendingSocket_.itemId);
+    return def ? def->name : "";
+}
+
 BallType GameState::primaryBallType() const {
     const auto id = static_cast<data::StarterBallId>(run().starterBallId);
     const uint8_t vis = data::getStarterBallDef(id).visualBallType;
@@ -87,6 +93,7 @@ void GameState::beginNewRun(Rng& rng, data::StarterBallId ballId) {
     r.handCardDurations[0] = static_cast<uint8_t>(data::ItemDuration::FullRun);
 
     summaryCache_ = {};
+    pendingSocket_ = {};
     for (int i = 0; i < data::kMaxHandCards; ++i) handCharge01_[i] = 0.0f;
     for (int i = 0; i < cfg::kMaxSockets; ++i) { socketCooldowns_[i] = 0.0f; socketFlash_[i] = 0.0f; }
     voltTimer_ = magnetTimer_ = debtTaxTimer_ = gildedHoldTimer_ = skillChainTimer_ = 0.0f;
@@ -103,6 +110,7 @@ void GameState::resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng) 
         return;
     }
     const RunPhase p = static_cast<RunPhase>(slot_->run.phase);
+    pendingSocket_ = {};
     for (int i = 0; i < data::kMaxHandCards; ++i) handCharge01_[i] = 0.0f;
     for (int i = 0; i < cfg::kMaxSockets; ++i) { socketCooldowns_[i] = 0.0f; socketFlash_[i] = 0.0f; }
     voltTimer_ = magnetTimer_ = debtTaxTimer_ = gildedHoldTimer_ = skillChainTimer_ = 0.0f;
@@ -190,6 +198,12 @@ SynergyCounts GameState::synergies() const {
 
 void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enragedBarrier, EventBus& bus) {
     ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    pendingSocket_ = {};
+    world.clearBalls();
+    world.spawnBallInShooter(primaryBallType());
+    twinCompanionSpawned_ = false;
+    world.setKickbackArmed(!enragedBarrier);
+
     const data::BossId bid = bossIdForFloor(r.floorNum);
     r.activeBossId = static_cast<uint8_t>(bid);
     r.bossHullHearts = 3;
@@ -198,10 +212,6 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
     const bool oneHit = (syn.kinetic >= 4) ||
         (r.starterBallId == static_cast<uint8_t>(data::StarterBallId::Ironclad));
     boss.startEncounter(bid, r.floorNum, enragedBarrier, oneHit);
-    if (world.activeBallCount() == 0) {
-        world.spawnBallInShooter(primaryBallType());
-        twinCompanionSpawned_ = false;
-    }
     setStatus(enragedBarrier ? "DREAD MAX! ENRAGED %s!" : "BOSS: %s!", boss.def().name);
     bus.push({EventType::CardCast, 119.0f, 130.0f, 1.3f, 0, 2});
     persistCheckpoint();
@@ -245,8 +255,12 @@ void GameState::completeBossVictory(BossSystem& boss, EventBus& bus, Rng& rng) {
 }
 
 void GameState::handleRunDefeat() {
+    pendingSocket_ = {};
     if (slot_) {
         ActiveRunSave& r = slot_->run;
+        const int consol = std::max<int>(0, static_cast<int>(r.runBossDamage) / 100);
+        slot_->legendaryTokens += consol;
+        r.runLegendEarned += consol;
         slot_->totalRuns += 1;
         slot_->bestFloor = std::max<int32_t>(slot_->bestFloor, r.floorNum);
         slot_->maxComboEver = std::max<int32_t>(slot_->maxComboEver, r.runMaxCombo);
@@ -259,7 +273,7 @@ void GameState::handleRunDefeat() {
         fallbackRun_.phase = static_cast<uint8_t>(RunPhase::RunSummary);
         summaryCache_ = fallbackRun_;
     }
-    setStatus("HULL BREACHED! RUN OVER");
+    setStatus("HULL BREACHED! 0/3 - RUN OVER");
 }
 
 BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& world) const {
@@ -281,15 +295,16 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
     hasRelicOp(data::EffectOp::BarrierStunBonus, &stunBonus, &stunCoins);
 
     BossDamageModifiers mods{};
-    mods.baseBallDamage = 18.0f + static_cast<float>(r.baseDamageBonus) +
-                          (slot_ ? static_cast<float>(slot_->metaLevels[3] * 3) : 0.0f);
+    mods.baseBallDamage = 14.0f + static_cast<float>(r.baseDamageBonus) +
+                          (slot_ ? static_cast<float>(slot_->metaLevels[3] * 2) : 0.0f);
     mods.tableMult = 1.0f + 0.05f * static_cast<float>(std::max<int>(0, static_cast<int>(r.floorNum) - 1));
-    mods.comboMult = 1.0f + 0.14f * static_cast<float>(std::min<int>(12, std::max<int>(0, world.comboCount() - 1)));
+    mods.comboMult = 1.0f + 0.18f * static_cast<float>(std::min<int>(10, std::max<int>(0, world.comboCount())));
     mods.starterBallMult = starter.bossDmgMult;
     mods.relicAndSynergyMult = relicMult;
     mods.oneHitBarriers = (syn.kinetic >= 4) || (starter.id == data::StarterBallId::Ironclad);
     mods.piercesMinions = starter.piercesMinions;
     mods.glassCritEnabled = hasRelicOp(data::EffectOp::GlassFlippersCrit);
+    mods.leadCoreHeavy = hasRelicOp(data::EffectOp::LeadCoreHeavy);
     mods.barrierStunBonusSec = stunBonus;
     mods.barrierBonusCoins = 10 + static_cast<int>(stunCoins);
     mods.powerupTagMask = overclockActive_ ? 0x8u : 0x0u;

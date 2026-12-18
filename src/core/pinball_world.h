@@ -138,6 +138,8 @@ public:
     void clearBalls();
     void sacrificeActiveBalls(EventBus& bus);
     void applyBallImpulse(int ballIdx, float ixNs, float iyNs);
+    void clampBallVelocity(int ballIdx, float maxSpeedMps);
+    void boostBallVelocity(int ballIdx, float dirX, float dirY, float impulseNs, float maxSpeedFrac = 0.95f);
     void setKickbackArmed(bool armed);
     void triggerCenterPost(float durationSec, EventBus& bus);
     void setFlipperSpeedScale(float scale);

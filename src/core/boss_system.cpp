@@ -24,6 +24,7 @@ void BossSystem::reset() {
     xPx_ = kPortalXPx;
     yPx_ = kPortalYPx;
     moveTime_ = 0.0f;
+    spawnGraceTimer_ = 0.0f;
     stunTimer_ = 0.0f;
     hitFlashTimer_ = 0.0f;
     attackCooldown_ = 4.0f;
@@ -50,6 +51,7 @@ void BossSystem::startEncounter(data::BossId id, int floorNum, bool enragedBarri
     hp_ = maxHp_;
     xPx_ = def_->homeXPx;
     yPx_ = def_->homeYPx;
+    spawnGraceTimer_ = kSpawnGraceSec;
     attackCooldown_ = def_->attackCooldownSec * 0.65f;
     if (enragedBarrier) {
         spawnBarrier(119.0f, 192.0f, oneHitBarriers ? 1 : 2);
@@ -73,7 +75,7 @@ void BossSystem::openVictoryPortal() {
 }
 
 int BossSystem::dealExternalDamage(int dmg, float srcX, float srcY, uint8_t tag, EventBus& bus) {
-    if (!active_ || defeated_ || dmg <= 0) return 0;
+    if (!active_ || defeated_ || spawnGraceTimer_ > 0.0f || dmg <= 0) return 0;
     const int applied = std::min(hp_, dmg);
     hp_ -= applied;
     hitFlashTimer_ = 0.14f;
@@ -84,7 +86,7 @@ int BossSystem::dealExternalDamage(int dmg, float srcX, float srcY, uint8_t tag,
 }
 
 bool BossSystem::shockNearestMinion(int dmg, float srcX, float srcY, EventBus& bus, BossStepResult& out) {
-    if (!active_ || defeated_) return false;
+    if (!active_ || defeated_ || spawnGraceTimer_ > 0.0f) return false;
     int bestIdx = -1;
     float bestD2 = 1e9f;
     for (int i = 0; i < cfg::kMaxMinions; ++i) {
@@ -227,6 +229,7 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
         return out;
     }
 
+    spawnGraceTimer_ = std::max(0.0f, spawnGraceTimer_ - dtSec);
     stunTimer_ = std::max(0.0f, stunTimer_ - dtSec);
     flipperJamTimer_ = std::max(0.0f, flipperJamTimer_ - dtSec);
     ironGateCooldown_ = std::max(0.0f, ironGateCooldown_ - dtSec);
@@ -242,7 +245,7 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
 
     updateMovement(dtSec);
 
-    if (stunTimer_ <= 0.0f) {
+    if (stunTimer_ <= 0.0f && spawnGraceTimer_ <= 0.0f) {
         if (telegraphTimer_ > 0.0f) {
             telegraphTimer_ = std::max(0.0f, telegraphTimer_ - dtSec);
             if (telegraphTimer_ == 0.0f) {

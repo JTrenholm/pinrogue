@@ -115,6 +115,28 @@ void PinballWorld::updateFlippers(const PinballInput& input, EventBus& bus) {
     }
 }
 
+void PinballWorld::clampBallVelocity(int ballIdx, float maxSpeedMps) {
+    if (ballIdx < 0 || ballIdx >= cfg::kMaxBalls || maxSpeedMps <= 0.1f) return;
+    BallSlot& bs = balls_[ballIdx];
+    if (!bs.active || !bs.body || bs.captured || bs.onRail || bs.rescuing) return;
+    b2Vec2 vel = bs.body->GetLinearVelocity();
+    const float spd = vel.Length();
+    if (spd > maxSpeedMps && spd > 0.0001f) {
+        vel *= (maxSpeedMps / spd);
+        bs.body->SetLinearVelocity(vel);
+    }
+}
+
+void PinballWorld::boostBallVelocity(int ballIdx, float dirX, float dirY, float impulseNs, float maxSpeedFrac) {
+    if (ballIdx < 0 || ballIdx >= cfg::kMaxBalls) return;
+    BallSlot& bs = balls_[ballIdx];
+    if (!bs.active || !bs.body || bs.captured || bs.onRail || bs.rescuing) return;
+    bs.body->SetAwake(true);
+    bs.body->ApplyLinearImpulseToCenter(b2Vec2(dirX * impulseNs, dirY * impulseNs), true);
+    const float cap = tuning_.ballMaxSpeedMps * std::max(0.25f, std::min(1.0f, maxSpeedFrac));
+    clampBallVelocity(ballIdx, cap);
+}
+
 void PinballWorld::updatePlunger(const PinballInput& input) {
     BallSlot* shooterBall = nullptr;
     for (int i = 0; i < cfg::kMaxBalls; ++i) {
@@ -132,7 +154,8 @@ void PinballWorld::updatePlunger(const PinballInput& input) {
     } else if (!input.plungerHeld && prevPlungerHeld_ && plungerCharge01_ > 0.02f && shooterBall != nullptr) {
         const float tunScale = std::max(0.75f, std::min(1.35f,
             0.70f + 0.30f * (tuning_.plungerMaxImpulseNs / 9.5f)));
-        const float vy = -(16.5f + (29.5f - 16.5f) * plungerCharge01_) * tunScale;
+        const float rawSpeed = (14.5f + 7.0f * plungerCharge01_) * tunScale;
+        const float vy = -std::min(tuning_.ballMaxSpeedMps, rawSpeed);
         shooterBall->body->SetAwake(true);
         shooterBall->body->SetAngularVelocity(0.0f);
         shooterBall->body->SetLinearVelocity(b2Vec2(0.0f, vy));
@@ -484,6 +507,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                     nudgeHeat_ = comboDecayTimer_ = ballSaveTimer_ = 0.0f;
                     ballSaveArmed_ = false;
                     comboCount_ = 0;
+                    lockedBalls_ = 0;
                 }
             }
         }

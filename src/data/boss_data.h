@@ -52,21 +52,21 @@ inline constexpr int kBossCatalogCount = static_cast<int>(BossId::Count);
 inline constexpr BossDef kBossCatalog[kBossCatalogCount] = {
     {
         BossId::ClockworkMechBeast, "MECH-BEAST", "CLOCKWORK STALKER",
-        false, 320, 95, 19.0f, 119.0f, 132.0f, 58.0f, 18.0f, 1.30f,
+        false, 540, 160, 19.0f, 119.0f, 132.0f, 58.0f, 18.0f, 1.30f,
         BossMovePattern::PendulumSweep,
         BossAttackKind::ChargedBarrier, BossAttackKind::MinionWave,
         6.2f, 1.15f, 12, 0, 0
     },
     {
         BossId::VoltSentinel, "VOLT SENTINEL", "ARC WARDEN",
-        false, 280, 85, 18.0f, 119.0f, 124.0f, 64.0f, 26.0f, 1.65f,
+        false, 480, 150, 18.0f, 119.0f, 124.0f, 64.0f, 26.0f, 1.65f,
         BossMovePattern::FigureEight,
         BossAttackKind::FlipperJamPulse, BossAttackKind::ChargedBarrier,
         5.8f, 1.20f, 14, 0, 1
     },
     {
         BossId::TinWardenMega, "TIN WARDEN", "CRYPT MEGA BOSS",
-        true, 620, 120, 22.0f, 119.0f, 128.0f, 62.0f, 20.0f, 1.45f,
+        true, 950, 220, 22.0f, 119.0f, 128.0f, 62.0f, 20.0f, 1.45f,
         BossMovePattern::WardenPatrol,
         BossAttackKind::IronGateSweep, BossAttackKind::MinionWave,
         5.2f, 1.10f, 28, 3, 2

@@ -49,6 +49,8 @@ private:
                             const core::GameState& state) const;
     void drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
                            const core::GameState& state) const;
+    void drawSocketBlueprintScreen(const GfxEngine& gfx, const PixelFont& font,
+                                   const core::GameState& state) const;
 
     TouchButton cardBtns_[kVisibleCards]{};
     TouchButton prevPageBtn_{};
@@ -61,9 +63,12 @@ private:
     TouchButton primaryBottomBtn_{};
     TouchButton secondaryBottomBtn_{};
     TouchButton rouletteBtns_[2]{};
+    TouchButton socketBtns_[cfg::kMaxSockets]{};
+    TouchButton cancelSocketBtn_{};
 
     int page_ = 0;
     core::RunPhase lastPhase_ = core::RunPhase::None;
+    bool lastPlacingSocket_ = false;
     bool waitTouchRelease_ = false;
 };
 

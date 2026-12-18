@@ -362,6 +362,11 @@ void SfxEngine::consumeEvents(const core::EventBus& bus, bool sfxEnabled) {
             case core::EventType::NudgeWarn:
                 play(SfxId::NudgeWarn, 1.0f, 0.78f * intensity, pan);
                 break;
+            case core::EventType::BallDrained:
+                if (e.tag == 1) {
+                    play(SfxId::TiltTriggered, 0.85f, 0.85f, 0.0f);
+                }
+                break;
             case core::EventType::TiltTriggered:
                 play(SfxId::TiltTriggered, 1.0f, 0.88f * intensity, 0.0f);
                 break;

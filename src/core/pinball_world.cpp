@@ -213,6 +213,7 @@ int PinballWorld::spawnBallInShooter(BallType type) {
 
 void PinballWorld::clearBalls() {
     for (int i = 0; i < cfg::kMaxBalls; ++i) destroyBallSlot(i);
+    lockedBalls_ = 0;
 }
 
 void PinballWorld::sacrificeActiveBalls(EventBus& bus) {
@@ -243,6 +244,7 @@ void PinballWorld::applyBallImpulse(int ballIdx, float ixNs, float iyNs) {
     if (!bs.active || !bs.body || bs.captured || bs.onRail || bs.rescuing) return;
     bs.body->SetAwake(true);
     bs.body->ApplyLinearImpulseToCenter(b2Vec2(ixNs, iyNs), true);
+    clampBallVelocity(ballIdx, tuning_.ballMaxSpeedMps);
 }
 
 void PinballWorld::setKickbackArmed(bool armed) {

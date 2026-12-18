@@ -43,8 +43,24 @@ void DeckUi::init(bool showWireframes) {
     rouletteBtns_[0].init(14.0f, 50.0f, 140.0f, 118.0f, "", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     rouletteBtns_[1].init(166.0f, 50.0f, 140.0f, 118.0f, "", sprites_panel_9slice_idx, 1, pal::kAmber);
 
+    static constexpr float kSockRects[cfg::kMaxSockets][4] = {
+        { 22.0f,  40.0f, 104.0f, 42.0f },
+        { 194.0f, 40.0f, 104.0f, 42.0f },
+        { 14.0f,  90.0f,  92.0f, 42.0f },
+        { 114.0f, 90.0f,  92.0f, 42.0f },
+        { 214.0f, 90.0f,  92.0f, 42.0f },
+        { 104.0f, 140.0f, 112.0f, 42.0f }
+    };
+    for (int i = 0; i < cfg::kMaxSockets; ++i) {
+        socketBtns_[i].init(kSockRects[i][0], kSockRects[i][1], kSockRects[i][2], kSockRects[i][3],
+                            "", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
+    }
+    cancelSocketBtn_.init(60.0f, 190.0f, 200.0f, 34.0f, "CANCEL (REFUND)",
+                          sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
+
     page_ = 0;
     lastPhase_ = core::RunPhase::None;
+    lastPlacingSocket_ = false;
     waitTouchRelease_ = false;
     syncWireLabel(showWireframes);
 }
@@ -65,12 +81,27 @@ DeckActions DeckUi::update(bool touchDown, int tx, int ty, float dtSec,
                            core::EventBus& bus, core::Rng& rng) {
     DeckActions act{};
     const core::RunPhase ph = state.phase();
-    if (ph != lastPhase_) {
+    const bool placing = state.isPlacingSocketPiece();
+    if (ph != lastPhase_ || placing != lastPlacingSocket_) {
         lastPhase_ = ph;
+        lastPlacingSocket_ = placing;
         waitTouchRelease_ = true;
     }
     if (waitTouchRelease_) {
         if (!touchDown) waitTouchRelease_ = false;
+        return act;
+    }
+
+    if (placing) {
+        for (int i = 0; i < cfg::kMaxSockets; ++i) {
+            if (socketBtns_[i].update(touchDown, tx, ty, dtSec)) {
+                state.placePendingSocketPiece(i, world, bus, rng);
+                return act;
+            }
+        }
+        if (cancelSocketBtn_.update(touchDown, tx, ty, dtSec)) {
+            state.cancelPendingSocketPiece(bus);
+        }
         return act;
     }
 
@@ -127,12 +158,20 @@ DeckActions DeckUi::update(bool touchDown, int tx, int ty, float dtSec,
     if (ph == core::RunPhase::LevelUpDraft) {
         for (int i = 0; i < 3; ++i) {
             if (offerBtns_[i].update(touchDown, tx, ty, dtSec)) {
-                state.buyDraftOption(i, bus);
+                state.buyDraftOption(i, world, bus, rng);
+                return act;
             }
         }
-        primaryBottomBtn_.x = 34.0f;
-        primaryBottomBtn_.w = 252.0f;
-        primaryBottomBtn_.label = "SKIP / LAUNCH BALL";
+        secondaryBottomBtn_.x = 14.0f;
+        secondaryBottomBtn_.w = 132.0f;
+        secondaryBottomBtn_.label = "REROLL (15C)";
+        secondaryBottomBtn_.labelColor = (state.run().coins >= 15) ? pal::kGoldHi : pal::kSteelMid;
+        if (secondaryBottomBtn_.update(touchDown, tx, ty, dtSec)) {
+            state.rerollDraftOffers(bus, rng);
+        }
+        primaryBottomBtn_.x = 154.0f;
+        primaryBottomBtn_.w = 152.0f;
+        primaryBottomBtn_.label = "SKIP / LAUNCH";
         if (primaryBottomBtn_.update(touchDown, tx, ty, dtSec)) {
             state.finishDraftAndLaunch(world, bus, rng);
         }
@@ -143,8 +182,13 @@ DeckActions DeckUi::update(bool touchDown, int tx, int ty, float dtSec,
         for (int i = 0; i < 3; ++i) {
             if (offerBtns_[i].update(touchDown, tx, ty, dtSec)) {
                 state.buyShopOption(i, bus);
+                return act;
             }
         }
+        secondaryBottomBtn_.x = 14.0f;
+        secondaryBottomBtn_.w = 140.0f;
+        secondaryBottomBtn_.label = "+6 DMG (25C)";
+        secondaryBottomBtn_.labelColor = pal::kAmber;
         if (secondaryBottomBtn_.update(touchDown, tx, ty, dtSec)) {
             state.buyShopBonusUpgrade(bus);
         }
@@ -176,7 +220,7 @@ DeckActions DeckUi::update(bool touchDown, int tx, int ty, float dtSec,
     if (ph == core::RunPhase::RunSummary) {
         primaryBottomBtn_.x = 34.0f;
         primaryBottomBtn_.w = 252.0f;
-        primaryBottomBtn_.label = "START NEW RUN";
+        primaryBottomBtn_.label = "NEW RUN / RETRY";
         if (primaryBottomBtn_.update(touchDown, tx, ty, dtSec)) {
             act.startNewRun = true;
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});

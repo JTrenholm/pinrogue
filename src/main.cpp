@@ -176,12 +176,7 @@ int main() {
         }
 
         if (gameState.isPlayablePhase() && !devMenu.isOpen()) {
-            if ((kDown & (KEY_A | KEY_DDOWN)) && world->activeBallCount() == 0) {
-                world->spawnBallInShooter(gameState.primaryBallType());
-                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
-            } else {
-                input.plungerHeld = (kHeld & (KEY_A | KEY_DDOWN)) != 0;
-            }
+            input.plungerHeld = (kHeld & (KEY_A | KEY_DDOWN)) != 0;
         }
         if (kDown & KEY_DLEFT) input.nudgeX = -1.0f;
         else if (kDown & KEY_DRIGHT) input.nudgeX = 1.0f;
@@ -256,18 +251,19 @@ int main() {
         if (gameState.run().xp < xpCounter.displayed()) xpCounter.setImmediate(gameState.run().xp);
         xpCounter.target = gameState.run().xp;
         xpCounter.step(dt);
-        renderer.updateCamera(*world, tuning, dt);
+        renderer.updateCamera(*world, tuning, dt, gameState.isPlacingSocketPiece());
 
         const plat::TopHudInfo hud{
             gameState.run().floorNum,
             xpCounter.displayed(),
             sfxReady,
             gameState.isMagnetActive(),
-            false,
+            gameState.isPlacingSocketPiece(),
             diveHold01,
             gameState.run().coins,
             gameState.dread01(),
             gameState.phase() == core::RunPhase::BossBattle,
+            gameState.phase() == core::RunPhase::RunSummary,
             gameState.run().bossHullHearts,
             gameState.run().prepBallsLeft
         };

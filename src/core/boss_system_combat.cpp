@@ -6,7 +6,7 @@
 namespace core {
 namespace {
 
-constexpr float kBossHitCooldownSec = 0.20f;
+constexpr float kBossHitCooldownSec = 0.30f;
 
 float clampf(float v, float lo, float hi) {
     return std::max(lo, std::min(hi, v));
@@ -132,6 +132,18 @@ void BossSystem::resolveBossHull(PinballWorld& world, const BossDamageModifiers&
 
         const float dx = ball.xPx - xPx_;
         const float dy = ball.yPx - yPx_;
+        if (spawnGraceTimer_ > 0.0f) {
+            const float graceR = ball.radiusPx + bossR + 4.0f;
+            const float d2 = dx * dx + dy * dy;
+            if (d2 <= graceR * graceR) {
+                const float dist = std::max(1.0f, std::sqrt(d2));
+                world.applyBallImpulse(i, (dx / dist) * 3.4f, (dy / dist) * 3.4f);
+                ballHitCooldowns_[i] = 0.20f;
+                bus.push({EventType::BarrierHit, xPx_, yPx_, 0.65f, 0, 10});
+            }
+            continue;
+        }
+
         const float hitR = ball.radiusPx + bossR;
         const float d2 = dx * dx + dy * dy;
         if (d2 > hitR * hitR) continue;
@@ -143,21 +155,22 @@ void BossSystem::resolveBossHull(PinballWorld& world, const BossDamageModifiers&
         ballHitCooldowns_[i] = kBossHitCooldownSec;
 
         const float spdPx = std::hypot(ball.vxPx, ball.vyPx);
-        const float velFactor = clampf(0.85f + spdPx / 480.0f, 0.85f, 1.75f);
+        const float velFactor = clampf(0.85f + spdPx / 520.0f, 0.85f, 1.50f);
         const float ballKindMult = (ball.type == BallType::Mini) ? 0.65f
                                  : ((ball.type == BallType::Iron) ? 1.15f : 1.0f);
-        const bool isCrit = mods.glassCritEnabled && (spdPx >= 340.0f);
+        const bool isCrit = mods.glassCritEnabled && (spdPx >= 300.0f);
         const float critMult = isCrit ? 3.0f : 1.0f;
 
         const float rawDmg = mods.baseBallDamage * mods.tableMult * mods.comboMult *
                              mods.starterBallMult * mods.relicAndSynergyMult *
                              velFactor * ballKindMult * critMult;
-        const int dmg = std::max(6, static_cast<int>(std::lround(rawDmg)));
+        const int maxSingleHit = (isCrit || mods.leadCoreHeavy) ? 95 : 65;
+        const int dmg = std::min(maxSingleHit, std::max(6, static_cast<int>(std::lround(rawDmg))));
         const int applied = std::min(hp_, dmg);
         hp_ -= applied;
         hitFlashTimer_ = 0.14f;
         out.bossDamageDealt += applied;
-        out.xpEarned += std::max(6, applied / 3);
+        out.xpEarned += std::max(4, applied / 4);
         out.coinsEarned += 2;
 
         const float inten = clampf(0.75f + static_cast<float>(dmg) / 85.0f, 0.8f, 2.2f);

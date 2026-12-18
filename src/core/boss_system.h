@@ -11,7 +11,7 @@
 namespace core {
 
 struct BossDamageModifiers {
-    float baseBallDamage = 18.0f;
+    float baseBallDamage = 14.0f;
     float tableMult = 1.0f;
     float comboMult = 1.0f;
     float starterBallMult = 1.0f;
@@ -19,6 +19,7 @@ struct BossDamageModifiers {
     bool oneHitBarriers = false;
     bool piercesMinions = false;
     bool glassCritEnabled = false;
+    bool leadCoreHeavy = false;
     float barrierStunBonusSec = 0.0f;
     int barrierBonusCoins = 10;
     uint8_t powerupTagMask = 0;
@@ -76,6 +77,8 @@ public:
     bool isDefeated() const { return defeated_; }
     bool isPortalOpen() const { return portalOpen_; }
     bool isEnraged() const { return enraged_; }
+    bool isSpawning() const { return spawnGraceTimer_ > 0.0f; }
+    float spawnGraceTimer() const { return spawnGraceTimer_; }
 
     const data::BossDef& def() const { return *def_; }
     int hp() const { return hp_; }
@@ -110,6 +113,7 @@ private:
     static constexpr float kPortalXPx = 119.0f;
     static constexpr float kPortalYPx = 130.0f;
     static constexpr float kIronGateYPx = 248.0f;
+    static constexpr float kSpawnGraceSec = 1.50f;
 
     void openVictoryPortal();
     void executeAttack(data::BossAttackKind kind, const BossDamageModifiers& mods, EventBus& bus, Rng& rng);
@@ -133,6 +137,7 @@ private:
     float xPx_ = 119.0f;
     float yPx_ = 130.0f;
     float moveTime_ = 0.0f;
+    float spawnGraceTimer_ = 0.0f;
     float stunTimer_ = 0.0f;
     float hitFlashTimer_ = 0.0f;
     float attackCooldown_ = 4.0f;

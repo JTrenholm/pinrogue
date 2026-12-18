@@ -127,7 +127,7 @@ void drawModSocketBay(const GfxEngine& gfx, float cx, float cy, float pulse01, b
     }
 }
 
-void drawTableInserts(const GfxEngine& gfx, const core::PinballWorld& world,
+void drawTableInserts(const GfxEngine& gfx, const PixelFont& font, const core::PinballWorld& world,
                       const core::LightShow& lightShow, const TopHudInfo& hud,
                       float animTimeSec, float boardX, float boardY) {
     const data::TableDef& table = world.table();
@@ -140,8 +140,12 @@ void drawTableInserts(const GfxEngine& gfx, const core::PinballWorld& world,
 
     const float sockPulse = 0.5f + 0.5f * std::sin(animTimeSec * 3.2f);
     for (int i = 0; i < table.socketCount; ++i) {
-        drawModSocketBay(gfx, boardX + table.sockets[i].x, boardY + table.sockets[i].y,
-                         sockPulse, hud.buildPhaseActive);
+        const float sx = boardX + table.sockets[i].x;
+        const float sy = boardY + table.sockets[i].y;
+        drawModSocketBay(gfx, sx, sy, sockPulse, hud.buildPhaseActive);
+        if (hud.buildPhaseActive) {
+            font.drawf(sx, sy - 16.0f, 1, pal::kGoldHi, TextAlign::Center, 0.35f, "%d", i + 1);
+        }
     }
 
     if (table.ramp.enabled) {
@@ -525,16 +529,19 @@ void drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
     font.draw("CMBO", leftCx, 164.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
     font.drawf(leftCx, 180.0f, 1, pal::kAmber, TextAlign::Center, 0.95f, "%dX", std::max(1, world.comboCount()));
 
-    if (hud.inBossBattle) {
+    if (hud.inBossBattle || hud.isRunSummary) {
         font.draw("HULL", rightCx, 18.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
         for (int h = 0; h < 3; ++h) {
             const bool full = (h < hud.bossHullHearts);
             gfx.drawSpriteCentered(full ? sprites_heart_full_idx : sprites_heart_empty_idx,
                                    rightCx + static_cast<float>(h - 1) * 12.0f, 38.0f, 0.95f, 0.78f, 0.78f);
         }
+    } else if (hud.prepBallsLeft <= 0) {
+        font.draw("FLOOR", rightCx, 20.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
+        font.draw("CLR", rightCx, 36.0f, 1, pal::kGoldHi, TextAlign::Center, 0.95f);
     } else {
         font.draw("BALLS", rightCx, 20.0f, 1, pal::kSteelLight, TextAlign::Center, 0.95f);
-        font.drawf(rightCx, 36.0f, 1, (hud.prepBallsLeft > 0) ? pal::kCyanBright : pal::kCrimsonHi,
+        font.drawf(rightCx, 36.0f, 1, pal::kCyanBright,
                    TextAlign::Center, 0.95f, "%d", hud.prepBallsLeft);
     }
 
@@ -601,12 +608,15 @@ void GameRenderer::toggleCameraMode() {
     mode_ = (mode_ == CameraMode::Follow) ? CameraMode::LowerLock : CameraMode::Follow;
 }
 
-void GameRenderer::updateCamera(const core::PinballWorld& world, const cfg::TuningConfig& tuning, float dtSec) {
+void GameRenderer::updateCamera(const core::PinballWorld& world, const cfg::TuningConfig& tuning,
+                                float dtSec, bool focusSockets) {
     animTimeSec_ += dtSec;
     const float maxCamY = static_cast<float>(cfg::kCameraMaxYPx);
     float targetY = maxCamY;
 
-    if (mode_ == CameraMode::Follow) {
+    if (focusSockets) {
+        targetY = 92.0f;
+    } else if (mode_ == CameraMode::Follow) {
         const core::BallSnapshot* lowestPlayfield = nullptr;
         const core::BallSnapshot* lowestShooter = nullptr;
         bool anyCaptured = false;
@@ -646,7 +656,7 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
     const float boardY = -cameraY_ + shakeY;
 
     gfx.drawSprite(sprites_bg_crypt_idx, boardX, boardY, 0.10f);
-    drawTableInserts(gfx, world, lightShow, hud, animTimeSec_, boardX, boardY);
+    drawTableInserts(gfx, font, world, lightShow, hud, animTimeSec_, boardX, boardY);
     drawMountedPieces(gfx, world, state, boardX, boardY);
     drawTableHardware(gfx, world, animTimeSec_, boardX, boardY);
     drawShadowsAndEntities(gfx, world, animTimeSec_, boardX, boardY);

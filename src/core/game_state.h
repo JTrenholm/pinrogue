@@ -38,7 +38,8 @@ public:
     void resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng);
 
     bool pickStarterOption(int offerIdx, PinballWorld& world, EventBus& bus, Rng& rng);
-    bool buyDraftOption(int offerIdx, EventBus& bus);
+    bool buyDraftOption(int offerIdx, PinballWorld& world, EventBus& bus, Rng& rng);
+    bool rerollDraftOffers(EventBus& bus, Rng& rng);
     void finishDraftAndLaunch(PinballWorld& world, EventBus& bus, Rng& rng);
 
     bool buyShopOption(int offerIdx, EventBus& bus);
@@ -46,6 +47,12 @@ public:
     void enterBoardRoulette(EventBus& bus, Rng& rng);
     bool pickRouletteOption(int optIdx, PinballWorld& world, EventBus& bus, Rng& rng);
     void spinFreeRoulette(PinballWorld& world, EventBus& bus, Rng& rng);
+
+    bool isPlacingSocketPiece() const { return pendingSocket_.active; }
+    uint16_t pendingSocketItemId() const { return pendingSocket_.itemId; }
+    const char* pendingSocketPieceName() const;
+    bool placePendingSocketPiece(int socketIdx, PinballWorld& world, EventBus& bus, Rng& rng);
+    void cancelPendingSocketPiece(EventBus& bus);
 
     void debugJumpToBoss(PinballWorld& world, BossSystem& boss, EventBus& bus);
     bool castHandCard(int handIdx, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
@@ -101,12 +108,23 @@ private:
     void prepareFloorLaunch(PinballWorld& world, data::FloorMutatorId mutatorId);
     BossDamageModifiers buildBossDamageModifiers(const PinballWorld& world) const;
 
+    struct PendingSocketPlacement {
+        bool active = false;
+        uint16_t itemId = 0;
+        int offerIdx = -1;
+        int paidCost = 0;
+        bool paidInCoins = false;
+        RunPhase returnPhase = RunPhase::None;
+        bool launchAfterPlace = false;
+    };
+
     SaveSlot* slot_ = nullptr;
     int slotIndex_ = 0;
     ActiveRunSave fallbackRun_{};
     ActiveRunSave summaryCache_{};
 
     OfferSlot offers_[3]{};
+    PendingSocketPlacement pendingSocket_{};
     float handCharge01_[data::kMaxHandCards]{};
     float socketCooldowns_[cfg::kMaxSockets]{};
     float socketFlash_[cfg::kMaxSockets]{};

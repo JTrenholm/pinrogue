@@ -55,7 +55,11 @@ cfg::TuningConfig GameState::effectiveTuning(const cfg::TuningConfig& base, cons
     t.bumperImpulseNs = base.bumperImpulseNs * mut.bumperImpulseScale;
     t.ballRestitution = std::max(0.20f, std::min(0.85f, base.ballRestitution + starter.restitutionDelta));
     t.ballFriction = base.ballFriction * starter.frictionScale;
-    if (slot_) t.ballSaveSec = base.ballSaveSec + 1.5f * static_cast<float>(slot_->metaLevels[2]);
+    if (phase() == RunPhase::BossBattle) {
+        t.ballSaveSec = 3.0f;
+    } else if (slot_) {
+        t.ballSaveSec = base.ballSaveSec + 1.5f * static_cast<float>(slot_->metaLevels[2]);
+    }
     if (overclockActive_) {
         t.ballMaxSpeedMps = base.ballMaxSpeedMps * 1.40f;
         t.bumperImpulseNs *= 1.15f;
@@ -110,7 +114,7 @@ void GameState::stepMountedSockets(float dtSec, PinballWorld& world, BossSystem&
             socketFlash_[s] = 0.25f;
             if (pk == data::TablePieceKind::TeslaCoil) {
                 socketCooldowns_[s] = 0.70f;
-                addXp(12);
+                addXp(8);
                 bus.push({EventType::SpinnerTick, sx, sy, 1.0f, 1, 2});
                 if (phase() == RunPhase::BossBattle && boss.isActive()) {
                     bossAccum.bossDamageDealt += boss.dealExternalDamage(18, sx, sy, 0x1u, bus);
@@ -120,13 +124,13 @@ void GameState::stepMountedSockets(float dtSec, PinballWorld& world, BossSystem&
                 const float spd = std::hypot(ball.vxPx, ball.vyPx);
                 const float nx = (spd > 10.0f) ? (ball.vxPx / spd) : 0.0f;
                 const float ny = (spd > 10.0f) ? (ball.vyPx / spd) : -1.0f;
-                world.applyBallImpulse(b, nx * 2.2f, ny * 2.2f);
-                addXp(8);
+                world.boostBallVelocity(b, nx, ny, 1.5f, 0.95f);
+                addXp(5);
                 bus.push({EventType::UiClick, sx, sy, 0.9f, s, 3});
             } else if (pk == data::TablePieceKind::ChainSpinner) {
                 socketCooldowns_[s] = 0.65f;
                 world.addCombo(1, 3.8f);
-                addXp(10);
+                addXp(6);
                 addCoins(3);
                 addChargeAll(0.08f);
                 bus.push({EventType::SpinnerTick, sx, sy, 1.0f, 1, 0});
@@ -220,7 +224,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
         }
     }
 
-    if (world.activeBallCount() == 0 && !world.isBallSaveRescuing() && world.lockedBalls() == 0) {
+    if (world.activeBallCount() == 0 && !world.isBallSaveRescuing()) {
         tickDurations(data::ItemDuration::OneBall);
         overclockActive_ = false;
         twinCompanionSpawned_ = false;
@@ -236,11 +240,14 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
             }
         } else if (phase() == RunPhase::BossBattle && !boss.isPortalOpen()) {
             r.bossHullHearts = std::max<int32_t>(0, r.bossHullHearts - 1);
+            bus.push({EventType::BallDrained, 119.0f, 300.0f, 1.4f,
+                      static_cast<int>(r.bossHullHearts), 1});
             if (r.bossHullHearts > 0) {
                 world.spawnBallInShooter(primaryBallType());
-                setStatus("HULL HIT! %d HEARTS LEFT", static_cast<int>(r.bossHullHearts));
+                setStatus("HULL BREACHED! %d/3 LEFT", static_cast<int>(r.bossHullHearts));
                 persistCheckpoint();
             } else {
+                boss.reset();
                 handleRunDefeat();
             }
         }

@@ -134,8 +134,8 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 spawnShockwave(e.xPx, e.yPx, 0.35f, 1.45f, 0.24f, c1);
                 addTrauma(0.22f * intensity);
                 int xp = (e.valueInt > 0 && e.valueInt <= 12)
-                             ? (6 * std::min(e.valueInt, 5))
-                             : ((e.valueInt > 0) ? e.valueInt : 6);
+                             ? (3 * std::min(e.valueInt, 4))
+                             : ((e.valueInt > 0) ? e.valueInt : 3);
                 spawnText(e.xPx, e.yPx - 10.0f, -38.0f, 0.65f, 1, pal::kGoldHi, "+%d XP", xp);
                 break;
             }
@@ -155,7 +155,7 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 addTrauma(0.58f * intensity);
                 hitStopFrames_ = std::max(hitStopFrames_, std::max(0, hitStopFrames));
                 int dmg = (e.valueInt > 0) ? e.valueInt : 100;
-                int txtScale = (dmg >= 100) ? 2 : 1;
+                int txtScale = (dmg >= 65) ? 2 : 1;
                 spawnText(e.xPx, e.yPx - 14.0f, -48.0f, 0.80f, txtScale, pal::kCrimsonHi, "-%d", dmg);
                 break;
             }
@@ -255,6 +255,22 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 spawnShockwave(e.xPx, e.yPx, 0.50f, 3.20f, 0.42f, pal::kCrimson);
                 addTrauma(0.85f * intensity);
                 spawnText(e.xPx, e.yPx - 16.0f, -34.0f, 0.95f, 2, pal::kCrimson, "TILT!");
+                break;
+            }
+            case core::EventType::BallDrained: {
+                if (e.tag == 1) {
+                    spawnBurst(rng, e.xPx, e.yPx, 20, 90.0f, 220.0f, 0.0f, kTwoPi,
+                               0.26f, 0.56f, 1.3f, pal::kCrimsonHi, pal::kWhiteHi, 90.0f);
+                    spawnShockwave(e.xPx, e.yPx, 0.40f, 2.20f, 0.25f, pal::kWhiteHi);
+                    spawnShockwave(e.xPx, e.yPx, 0.55f, 3.00f, 0.38f, pal::kCrimson);
+                    addTrauma(0.75f * intensity);
+                    spawnText(e.xPx, e.yPx - 24.0f, -40.0f, 0.95f, 2, pal::kCrimsonHi,
+                              (e.valueInt > 0) ? "HULL BREACHED!" : "RUN OVER!");
+                } else {
+                    spawnBurst(rng, e.xPx, e.yPx, 8, 50.0f, 120.0f, 0.0f, kTwoPi,
+                               0.18f, 0.36f, 0.90f, pal::kCrimson, pal::kAmber, 80.0f);
+                    addTrauma(0.24f * intensity);
+                }
                 break;
             }
             case core::EventType::BarrierHit:

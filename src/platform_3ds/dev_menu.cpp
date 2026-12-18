@@ -35,7 +35,7 @@ constexpr KnobDef kKnobs[] = {
     { "FLIP TRQ", "FLIP TRQ: BALL STRIKE FORCE",      KnobKind::Float, 2.0f,  15.0f,  90.0f, "%.0f", &cfg::TuningConfig::flipperMaxTorqueNm,   nullptr },
     { "BALL RST", "BALL RST: BALL BOUNCINESS",        KnobKind::Float, 0.05f,  0.10f,  0.90f,"%.2f", &cfg::TuningConfig::ballRestitution,      nullptr },
     // Page 1
-    { "MAX SPD",  "MAX SPD: TOP BALL SPEED LIMIT",    KnobKind::Float, 1.0f,  12.0f,  40.0f, "%.0f", &cfg::TuningConfig::ballMaxSpeedMps,      nullptr },
+    { "MAX SPD",  "MAX SPD: TOP BALL SPEED LIMIT",    KnobKind::Float, 0.5f,  12.0f,  40.0f, "%.1f", &cfg::TuningConfig::ballMaxSpeedMps,      nullptr },
     { "BUMP IMP", "BUMP IMP: POP BUMPER KICK",        KnobKind::Float, 0.2f,   1.0f,  10.0f, "%.1f", &cfg::TuningConfig::bumperImpulseNs,      nullptr },
     { "SLNG IMP", "SLNG IMP: SLINGSHOT KICK POWER",   KnobKind::Float, 0.2f,   1.0f,   9.0f, "%.1f", &cfg::TuningConfig::slingshotImpulseNs,   nullptr },
     { "PLNG IMP", "PLNG IMP: PLUNGER LAUNCH SCALE",   KnobKind::Float, 0.2f,   3.0f,  14.0f, "%.1f", &cfg::TuningConfig::plungerMaxImpulseNs,  nullptr },
@@ -53,11 +53,11 @@ constexpr const char* kDefaultHint = "TAP A PRESET OR ADJUST ANY SLIDER";
 void applyPresetValues(int idx, cfg::TuningConfig& t) {
     const bool wire = t.showWireframes, god = t.godModeNoDrain, sfx = t.sfxEnabled;
     if (idx == 1) {
-        t = cfg::TuningConfig{23.0f, 31.0f, -18.0f, 66.0f, 0.14f, 0.34f, 0.05f, 0.02f, 34.0f,
-                              5.2f, 4.4f, 11.0f, 2.8f, 6.0f, 13.0f, 2, 1.0f, wire, god, sfx};
+        t = cfg::TuningConfig{23.0f, 31.0f, -18.0f, 66.0f, 0.14f, 0.34f, 0.05f, 0.02f, 25.0f,
+                              4.2f, 3.6f, 11.0f, 2.8f, 6.0f, 13.0f, 2, 1.0f, wire, god, sfx};
     } else if (idx == 2) {
-        t = cfg::TuningConfig{13.5f, 22.0f, -12.0f, 44.0f, 0.20f, 0.48f, 0.06f, 0.05f, 26.0f,
-                              3.4f, 3.0f, 8.5f, 2.2f, 12.0f, 8.5f, 1, 0.7f, wire, god, sfx};
+        t = cfg::TuningConfig{13.5f, 22.0f, -12.0f, 44.0f, 0.20f, 0.48f, 0.06f, 0.05f, 19.0f,
+                              2.9f, 2.6f, 8.5f, 2.2f, 12.0f, 8.5f, 1, 0.7f, wire, god, sfx};
     } else {
         t = cfg::defaultTuning();
         t.showWireframes = wire; t.godModeNoDrain = god; t.sfxEnabled = sfx;
