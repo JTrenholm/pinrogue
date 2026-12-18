@@ -23,6 +23,7 @@ public:
     void setOpen(bool open);
     bool isOpen() const { return open_; }
     void toggle() { setOpen(!open_); }
+    bool consumeJumpBoss();
 
     bool update(bool touchDown, int tx, int ty, float dtSec,
                 cfg::TuningConfig& tuning, core::EventBus& bus);
@@ -37,6 +38,7 @@ private:
 
     bool open_ = false;
     bool waitTouchRelease_ = false;
+    bool jumpBossRequested_ = false;
     int page_ = 0;
     int activePreset_ = 0;
     const char* hintText_ = nullptr;
@@ -53,6 +55,7 @@ private:
     TouchButton wireBtn_{};
     TouchButton godBtn_{};
     TouchButton sfxBtn_{};
+    TouchButton bossBtn_{};
 
     TouchButton saveBtn_{};
     TouchButton resetBtn_{};

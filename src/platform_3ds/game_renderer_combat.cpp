@@ -28,8 +28,7 @@ void GameRenderer::drawMountedPieces(const GfxEngine& gfx, const core::PinballWo
         const auto kind = state->socketPiece(i);
         if (kind == data::TablePieceKind::None) continue;
 
-        const float sx = boardX + table.sockets[i].x;
-        const float sy = boardY + table.sockets[i].y;
+        const float sx = boardX + table.sockets[i].x, sy = boardY + table.sockets[i].y;
         const float flash = core::clamp01(state->socketFlashTimer(i) / 0.25f);
         const float sc = 1.0f + 0.22f * flash;
 
@@ -55,31 +54,35 @@ void GameRenderer::drawMountedPieces(const GfxEngine& gfx, const core::PinballWo
 }
 
 void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
-                                 const core::BossSystem* boss, float boardX, float boardY) const {
+                                 const core::BossSystem* boss, const TopHudInfo& hud,
+                                 float boardX, float boardY) const {
     if (!boss || !boss->isActive()) return;
+    const auto cb = hud.colorblind;
 
     if (boss->isPortalOpen()) {
-        const float px = boardX + boss->portalXPx();
-        const float py = boardY + boss->portalYPx();
+        const float px = boardX + boss->portalXPx(), py = boardY + boss->portalYPx();
         const float pulse = 0.5f + 0.5f * std::sin(animTimeSec_ * 9.0f);
         gfx.drawCircleOutline(px, py, 20.0f + 5.0f * pulse, 2.0f, 0.51f,
-                              alphaColor(pal::kVioletBright, 0.65f + 0.35f * pulse), 24);
+                              alphaColor(cbColor(pal::kVioletBright, cb), 0.65f + 0.35f * pulse), 24);
         gfx.drawCircleOutline(px, py, 14.0f + 3.0f * (1.0f - pulse), 1.6f, 0.52f, pal::kCyanHi, 20);
         gfx.drawSpriteCentered(sprites_portal_void_idx, px, py, 0.53f,
                                1.05f + 0.12f * pulse, 1.05f + 0.12f * pulse, boss->portalAnimRad());
-        font.draw("PORTAL!", px, py - 27.0f, 1, pal::kVioletHi, TextAlign::Center, 0.84f);
+        font.draw("PORTAL!", px, py - 27.0f, 1, cbColor(pal::kVioletHi, cb), TextAlign::Center, 0.84f);
         return;
     }
 
-    // Charged Barriers
     for (int i = 0; i < cfg::kMaxBarriers; ++i) {
         const auto& bar = boss->barrier(i);
         if (!bar.active) continue;
-        const float bx = boardX + bar.xPx;
-        const float by = boardY + bar.yPx;
+        const float bx = boardX + bar.xPx, by = boardY + bar.yPx;
         const float fb = core::clamp01(bar.flashTimer / 0.16f) * 0.80f;
         gfx.drawSpriteCentered(sprites_shadow_circle_idx, bx + 2.0f, by + 4.0f, 0.30f, 2.2f, 0.65f);
         gfx.drawSpriteCentered(sprites_boss_barrier_idx, bx, by, 0.49f, 1.0f, 1.0f, 0.0f, pal::kWhiteHi, fb);
+        if (bar.ageSec >= 3.5f) {
+            const float p = 0.5f + 0.5f * std::sin(animTimeSec_ * 18.0f);
+            gfx.drawCircleOutline(bx, by, 24.0f + 2.0f * p, 1.5f, 0.505f,
+                                  alphaColor(cbColor(pal::kCrimsonHi, cb), 0.55f + 0.45f * p), 20);
+        }
         for (int p = 0; p < bar.hp; ++p) {
             const float px = bx + (static_cast<float>(p) - 0.5f * static_cast<float>(bar.hp - 1)) * 9.0f;
             C2D_DrawCircleSolid(px, by - 8.0f, 0.51f, 2.4f, pal::kOutline);
@@ -87,28 +90,22 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
         }
     }
 
-    // Iron Gate Sweep
     if (boss->isIronGateActive()) {
-        const float gx = boardX + boss->ironGateXPx();
-        const float gy = boardY + boss->ironGateYPx();
+        const float gx = boardX + boss->ironGateXPx(), gy = boardY + boss->ironGateYPx();
         gfx.drawLine(gx - 22.0f, gy, gx + 22.0f, gy, 7.0f, 0.48f, pal::kOutline);
         gfx.drawLine(gx - 21.0f, gy, gx + 21.0f, gy, 4.5f, 0.49f, pal::kSteelMid);
-        gfx.drawLine(gx - 20.0f, gy - 1.0f, gx + 20.0f, gy - 1.0f, 1.6f, 0.50f, pal::kCrimsonHi);
+        gfx.drawLine(gx - 20.0f, gy - 1.0f, gx + 20.0f, gy - 1.0f, 1.6f, 0.50f, cbColor(pal::kCrimsonHi, cb));
     }
 
-    // Roaming Minions
     for (int i = 0; i < cfg::kMaxMinions; ++i) {
         const auto& mn = boss->minion(i);
         if (!mn.active) continue;
-        const float mx = boardX + mn.xPx;
-        const float my = boardY + mn.yPx;
+        const float mx = boardX + mn.xPx, my = boardY + mn.yPx;
         gfx.drawSpriteCentered(sprites_shadow_circle_idx, mx + 2.5f, my + 3.5f, 0.30f, 0.95f, 0.95f);
         gfx.drawSpriteCentered(sprites_minion_gear_idx, mx, my, 0.50f, 1.0f, 1.0f, mn.spinRad);
     }
 
-    // Boss Hull
-    const float bx = boardX + boss->xPx();
-    const float by = boardY + boss->yPx();
+    const float bx = boardX + boss->xPx(), by = boardY + boss->yPx();
     const auto& bdef = boss->def();
     const float baseScale = bdef.isMegaBoss ? 1.14f : 1.0f;
     const float hitFlash = core::clamp01(boss->hitFlashTimer() / 0.14f);
@@ -120,8 +117,8 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
     if (boss->isTelegraphing()) {
         const float t01 = boss->telegraphProgress01();
         const float ringR = boss->radiusPx() + 14.0f - 8.0f * t01;
-        const u32 warnCol = (boss->telegraphKind() == data::BossAttackKind::FlipperJamPulse)
-            ? pal::kVioletBright : pal::kCrimsonHi;
+        const u32 warnCol = cbColor((boss->telegraphKind() == data::BossAttackKind::FlipperJamPulse)
+            ? pal::kVioletBright : pal::kCrimsonHi, cb);
         gfx.drawCircleOutline(bx, by, ringR, 2.0f, 0.51f, alphaColor(warnCol, 0.55f + 0.45f * t01), 24);
     }
     if (boss->stunTimer() > 0.0f) {
@@ -129,7 +126,6 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
         gfx.drawCircleOutline(bx, by, boss->radiusPx() + 7.0f, 2.0f, 0.51f,
                               alphaColor(pal::kGoldHi, 0.45f + 0.55f * pulse), 20);
     }
-
     if (boss->isSpawning()) {
         const float pulse = 0.5f + 0.5f * std::sin(animTimeSec_ * 14.0f);
         gfx.drawCircleOutline(bx, by, boss->radiusPx() + 6.0f, 2.0f, 0.515f,
@@ -148,9 +144,8 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
                           : (bdef.isMegaBoss ? 0.25f : 0.0f));
     gfx.drawSpriteCentered(bossSprite, bx, by, 0.52f, sc, sc, 0.0f, tint, tintBlend);
 
-    // Top-of-Playfield Boss HP Bar (inside 280x240 viewport X: 60..340)
     drawNineSlice(gfx, sprites_panel_9slice_idx, 76.0f, 6.0f, 248.0f, 22.0f, 6, 0.86f);
-    font.draw(bdef.name, 84.0f, 10.0f, 1, bdef.isMegaBoss ? pal::kGoldHi : pal::kCrimsonHi,
+    font.draw(bdef.name, 84.0f, 10.0f, 1, bdef.isMegaBoss ? pal::kGoldHi : cbColor(pal::kCrimsonHi, cb),
               TextAlign::Left, 0.87f);
     const char* tag = boss->isSpawning() ? "ENTRY"
                     : ((boss->stunTimer() > 0.0f) ? "STUN!"
@@ -160,7 +155,93 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
                      : ((boss->stunTimer() > 0.0f) ? pal::kGoldHi : pal::kCyanHi);
     font.draw(tag, 316.0f, 10.0f, 1, tagCol, TextAlign::Right, 0.87f);
     drawChargeBar(gfx, 84.0f, 19.0f, 232.0f, 6.0f, boss->hp01(),
-                  bdef.isMegaBoss ? pal::kAmber : pal::kCrimson, pal::kBgDeep, 0.87f);
+                  cbColor(bdef.isMegaBoss ? pal::kAmber : pal::kCrimson, cb), pal::kBgDeep, 0.87f);
+}
+
+void GameRenderer::drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
+                                    const core::PinballWorld& world, const cfg::TuningConfig& tuning,
+                                    const TopHudInfo& hud, const core::BossSystem* boss) const {
+    const float rightBezelX = static_cast<float>(cfg::kTopScreenWidthPx - cfg::kBezelWidthPx);
+    const auto cb = hud.colorblind;
+    gfx.drawSprite(sprites_bezel_left_idx, 0.0f, 0.0f, 0.90f);
+    gfx.drawSprite(sprites_bezel_right_idx, rightBezelX, 0.0f, 0.90f);
+
+    const float leftCx = 29.0f, rightCx = rightBezelX + 31.0f;
+    font.draw("FLR", leftCx, 20.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+    font.drawf(leftCx, 36.0f, 1, pal::kCyanHi, TextAlign::Center, 0.95f, "%02d", hud.floorNum);
+    font.draw("XP", leftCx, 86.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+    font.drawf(leftCx, 102.0f, 1, pal::kGoldHi, TextAlign::Center, 0.95f, "%d", std::min(99999, hud.displayedXp));
+    font.draw("CMBO", leftCx, 164.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+    font.drawf(leftCx, 180.0f, 1, cbColor(pal::kAmber, cb), TextAlign::Center, 0.95f, "%dX", std::max(1, world.comboCount()));
+
+    if (hud.inBossBattle || hud.isRunSummary) {
+        font.draw("HULL", rightCx, 18.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+        for (int h = 0; h < 3; ++h) {
+            const bool full = (h < hud.bossHullHearts);
+            gfx.drawSpriteCentered(full ? sprites_heart_full_idx : sprites_heart_empty_idx,
+                                   rightCx + static_cast<float>(h - 1) * 12.0f, 38.0f, 0.95f, 0.78f, 0.78f);
+        }
+    } else if (hud.prepBallsLeft <= 0) {
+        font.draw("FLOOR", rightCx, 20.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+        font.draw("CLR", rightCx, 36.0f, 1, pal::kGoldHi, TextAlign::Center, 0.95f);
+    } else {
+        font.draw("BALLS", rightCx, 20.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+        font.drawf(rightCx, 36.0f, 1, cbColor(pal::kCyanBright, cb), TextAlign::Center, 0.95f, "%d", hud.prepBallsLeft);
+    }
+
+    if (world.isTilted()) {
+        font.draw("STATE", rightCx, 86.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+        font.draw("TILT", rightCx, 102.0f, 1, cbColor(pal::kCrimsonHi, cb), TextAlign::Center, 0.95f);
+    } else if (tuning.godModeNoDrain) {
+        font.draw("STATE", rightCx, 86.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+        font.draw("GOD", rightCx, 102.0f, 1, cbColor(pal::kVioletHi, cb), TextAlign::Center, 0.95f);
+    } else if (world.ballSaveTimer() > 0.0f) {
+        font.draw("SAVE", rightCx, 86.0f, 1, pal::kCyanHi, TextAlign::Center, 0.95f);
+        font.drawf(rightCx, 102.0f, 1, pal::kGoldHi, TextAlign::Center, 0.95f, "%.1fS", world.ballSaveTimer());
+    } else if (hud.inBossBattle) {
+        const bool jammed = (boss && boss->isFlipperJammed());
+        font.draw("BOSS", rightCx, 86.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+        font.draw(jammed ? "JAM!" : "LIVE", rightCx, 102.0f, 1,
+                  jammed ? cbColor(pal::kCrimsonHi, cb) : cbColor(pal::kCyanBright, cb), TextAlign::Center, 0.95f);
+    } else {
+        const float d01 = core::clamp01(hud.dread01);
+        const bool warn = (d01 >= 0.50f);
+        const bool blink = warn && (std::sin(animTimeSec_ * 12.0f) > 0.0f);
+        const u32 dreadCol = cbColor(warn ? (blink ? pal::kCrimsonHi : pal::kCrimson) : pal::kAmber, cb);
+        font.draw("DREAD", rightCx, 83.0f, 1, warn ? dreadCol : cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+        drawChargeBar(gfx, rightBezelX + 12.0f, 94.0f, 38.0f, 6.0f, d01, dreadCol, pal::kBgDeep, 0.95f);
+        font.drawf(rightCx, 104.0f, 1, dreadCol, TextAlign::Center, 0.95f, "%d%%",
+                   static_cast<int>(std::lround(d01 * 100.0f)));
+    }
+
+    font.draw("COINS", rightCx, 150.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+    font.drawf(rightCx, 162.0f, 1, pal::kGoldHi, TextAlign::Center, 0.95f, "%d", std::min(99999, hud.coins));
+    font.draw("CAM", rightCx, 184.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+    const char* camTxt = hud.attractMode ? "AUTO" : ((mode_ == CameraMode::Follow) ? "FLLW" : "LOCK");
+    font.draw(camTxt, rightCx, 196.0f, 1,
+              hud.attractMode ? pal::kGoldHi : ((mode_ == CameraMode::Follow) ? pal::kCyanHi : pal::kAmber),
+              TextAlign::Center, 0.95f);
+
+    if (hud.diveHold01 > 0.01f) {
+        drawNineSlice(gfx, sprites_panel_9slice_idx, 84.0f, 202.0f, 232.0f, 32.0f, 8, 0.94f);
+        font.draw("SACRIFICE", 200.0f, 208.0f, 1,
+                  (hud.diveHold01 > 0.80f) ? pal::kGoldHi : cbColor(pal::kCrimsonHi, cb), TextAlign::Center, 0.95f);
+        drawChargeBar(gfx, 94.0f, 221.0f, 212.0f, 8.0f, hud.diveHold01,
+                      (hud.diveHold01 > 0.80f) ? pal::kGoldHi : cbColor(pal::kCrimsonHi, cb), pal::kBgDeep, 0.95f);
+    }
+}
+
+void GameRenderer::drawAttractOverlay(const GfxEngine& gfx, const PixelFont& font,
+                                      const TopHudInfo& hud) const {
+    gfx.drawRectSolid(60.0f, 54.0f, 280.0f, 120.0f, 0.80f, C2D_Color32(11, 14, 22, 145));
+    const float bobY = 94.0f + std::sin(animTimeSec_ * 2.4f) * 5.0f;
+    gfx.drawSpriteCentered(sprites_logo_pinrogue_idx, 200.0f, bobY, 0.84f);
+
+    drawNineSlice(gfx, sprites_panel_gold_9slice_idx, 78.0f, 134.0f, 244.0f, 28.0f, 8, 0.85f);
+    const bool blink = (std::sin(animTimeSec_ * 4.5f) > 0.0f);
+    const u32 txtCol = blink ? pal::kCyanHi : pal::kGoldHi;
+    font.draw(hud.attractBanner[0] ? hud.attractBanner : "TAP TO ENTER",
+              200.0f, 144.0f, 1, txtCol, TextAlign::Center, 0.87f);
 }
 
 } // namespace plat

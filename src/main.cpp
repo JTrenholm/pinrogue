@@ -70,6 +70,12 @@ void syncLightShowFromBus(const core::EventBus& bus, core::LightShow& lightShow)
     }
 }
 
+float nudgeScaleFor(core::NudgeSens sens) {
+    if (sens == core::NudgeSens::Low) return 0.65f;
+    if (sens == core::NudgeSens::High) return 1.40f;
+    return 1.00f;
+}
+
 } // namespace
 
 extern "C" {
@@ -86,26 +92,23 @@ int main() {
         tuning.shakeScale = settings.shakeScale;
     }
 
-    core::SaveSlot activeSlot = core::defaultSaveSlot();
-    if (!core::loadSaveSlot(0, activeSlot) || !activeSlot.occupied) {
-        core::initNewProfile(activeSlot, "ROGUE");
-    }
-
     plat::GfxEngine gfx;
     if (!gfx.init()) return 1;
     plat::PixelFont font(&gfx);
     plat::SfxEngine sfx;
     const bool sfxReady = sfx.init();
+    sfx.setMasterVolume(settings.sfxVolume01);
     plat::VfxEngine vfx;
     vfx.reset();
     plat::GameRenderer renderer;
     renderer.reset();
-    if (settings.defaultCameraMode != 0) renderer.setCameraMode(plat::CameraMode::LowerLock);
+    renderer.setCameraMode((settings.defaultCameraMode != 0) ? plat::CameraMode::LowerLock
+                                                           : plat::CameraMode::Follow);
 
     plat::DevMenu devMenu;
     devMenu.init();
-    plat::DeckUi deckUi;
-    deckUi.init(tuning.showWireframes);
+    auto deckUi = std::make_unique<plat::DeckUi>();
+    deckUi->init(tuning.showWireframes, settings);
 
     auto world = std::make_unique<core::PinballWorld>();
     if (!world->init(data::getArcadeCryptTable(), tuning)) {
@@ -116,30 +119,21 @@ int main() {
 
     core::EventBus bus;
     core::Rng rng;
-    rng.seed(0xC0DE3200u);
+    rng.seed(0xC0DE3300u);
     core::LightShow lightShow;
     core::SmoothCounter xpCounter{};
     core::BossSystem bossSystem;
     bossSystem.reset();
-
     core::GameState gameState;
-    gameState.bindSlot(&activeSlot, 0);
-    if (activeSlot.run.active) {
-        gameState.resumeFromSave(*world, bossSystem, rng);
-    } else {
-        gameState.beginNewRun(rng, data::StarterBallId::Steel);
-    }
 
     float elapsedSec = 0.0f;
     float prevCpadMag = 0.0f;
     float diveHold01 = 0.0f;
-    int multiBallCycle = 0;
 
     while (aptMainLoop()) {
         hidScanInput();
         const u32 kDown = hidKeysDown();
         const u32 kHeld = hidKeysHeld();
-        if (kDown & KEY_START) break;
 
         touchPosition touch{};
         const bool touchDown = (kHeld & KEY_TOUCH) != 0;
@@ -152,20 +146,27 @@ int main() {
         elapsedSec += dt;
         bus.clear();
 
+        if (kDown & KEY_START) {
+            if (devMenu.isOpen()) {
+                devMenu.setOpen(false);
+                deckUi->notifyPhaseChanged();
+            } else if (deckUi->isInRun() || deckUi->screen() == plat::AppScreen::Pause) {
+                deckUi->togglePause(gameState, bus);
+            }
+        }
+
         if (kDown & KEY_SELECT) {
             if ((kHeld & KEY_L) && (kHeld & KEY_R)) {
                 devMenu.toggle();
-                if (!devMenu.isOpen()) deckUi.notifyPhaseChanged();
-            } else {
+                if (!devMenu.isOpen()) deckUi->notifyPhaseChanged();
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+            } else if (deckUi->isInRun() && !devMenu.isOpen()) {
                 renderer.toggleCameraMode();
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
             }
-            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         }
 
-        if ((kHeld & KEY_SELECT) && (kDown & KEY_B) && !devMenu.isOpen()) {
-            gameState.debugJumpToBoss(*world, bossSystem, bus);
-        }
-
+        const bool activePlay = deckUi->isInRun() && gameState.isPlayablePhase() && !devMenu.isOpen();
         core::PinballInput input{};
         if (settings.flipperMap == core::FlipperMap::DpadAndFace) {
             input.leftFlipper = (kHeld & (KEY_DLEFT | KEY_L | KEY_ZL)) != 0;
@@ -173,13 +174,9 @@ int main() {
         } else {
             input.leftFlipper = (kHeld & (KEY_L | KEY_ZL)) != 0;
             input.rightFlipper = (kHeld & (KEY_R | KEY_ZR)) != 0;
+            if (kDown & KEY_DLEFT) input.nudgeX = -1.0f;
         }
-
-        if (gameState.isPlayablePhase() && !devMenu.isOpen()) {
-            input.plungerHeld = (kHeld & (KEY_A | KEY_DDOWN)) != 0;
-        }
-        if (kDown & KEY_DLEFT) input.nudgeX = -1.0f;
-        else if (kDown & KEY_DRIGHT) input.nudgeX = 1.0f;
+        if (kDown & KEY_DRIGHT) input.nudgeX = 1.0f;
         if (kDown & KEY_DUP) input.nudgeY = -1.0f;
         if (cpadMag >= 95.0f && prevCpadMag < 70.0f) {
             input.nudgeX = static_cast<float>(cpad.dx) / cpadMag;
@@ -187,40 +184,48 @@ int main() {
         }
         prevCpadMag = cpadMag;
 
-        if ((kDown & KEY_X) && gameState.isPlayablePhase() && world->activeBallCount() < cfg::kMaxBalls) {
-            static constexpr core::BallType kTypes[3] = {
-                core::BallType::Silver, core::BallType::Volt, core::BallType::Iron
-            };
-            const auto& kick = world->table().kickoutSpawnPx;
-            world->spawnPlayfieldBall(kick.x + rng.rangeFloat(-12.0f, 12.0f), kick.y,
-                                      rng.rangeFloat(-2.5f, 2.5f), 4.2f, kTypes[multiBallCycle++ % 3],
-                                      world->activeBallCount() == 0);
-            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        if (activePlay) {
+            input.plungerHeld = (kHeld & (KEY_A | KEY_DDOWN)) != 0;
+            if (kDown & (KEY_Y | KEY_X)) {
+                deckUi->castFocusedCard(gameState, *world, bossSystem, bus, rng);
+            }
         }
-        if ((kDown & KEY_Y) && gameState.isPlayablePhase()) {
-            gameState.devFillAndChargeDeck(bus);
-        }
+
+        cfg::TuningConfig effectiveBase = tuning;
+        effectiveBase.nudgeImpulseNs = tuning.nudgeImpulseNs * nudgeScaleFor(settings.nudgeSens);
 
         if (devMenu.isOpen()) {
             if (devMenu.update(touchDown, touch.px, touch.py, dt, tuning, bus)) {
-                world->applyTuning(gameState.effectiveTuning(tuning, *world));
-                deckUi.syncWireLabel(tuning.showWireframes);
+                effectiveBase = tuning;
+                effectiveBase.nudgeImpulseNs = tuning.nudgeImpulseNs * nudgeScaleFor(settings.nudgeSens);
+                world->applyTuning(gameState.effectiveTuning(effectiveBase, *world));
+                deckUi->syncWireLabel(tuning.showWireframes);
             }
-            if (!devMenu.isOpen()) deckUi.notifyPhaseChanged();
+            if (devMenu.consumeJumpBoss() && deckUi->isInRun()) {
+                gameState.debugJumpToBoss(*world, bossSystem, bus);
+                deckUi->notifyPhaseChanged();
+            } else if (!devMenu.isOpen()) {
+                deckUi->notifyPhaseChanged();
+            }
         } else {
-            const plat::DeckActions act = deckUi.update(touchDown, touch.px, touch.py, dt,
-                                                        gameState, *world, bossSystem, tuning, bus, rng);
+            const plat::DeckActions act = deckUi->update(touchDown, touch.px, touch.py, dt,
+                                                         gameState, *world, bossSystem, tuning,
+                                                         settings, bus, rng);
+            if (act.exitApp) break;
             if (act.openDev) devMenu.setOpen(true);
-            if (act.toggleWire) world->applyTuning(gameState.effectiveTuning(tuning, *world));
-            if (act.jumpBoss) gameState.debugJumpToBoss(*world, bossSystem, bus);
-            if (act.startNewRun) {
-                bossSystem.reset();
-                world->reset();
-                gameState.beginNewRun(rng, data::StarterBallId::Steel);
+            if (act.settingsChanged) {
+                sfx.setMasterVolume(settings.sfxVolume01);
+                renderer.setCameraMode((settings.defaultCameraMode != 0) ? plat::CameraMode::LowerLock
+                                                                       : plat::CameraMode::Follow);
+            }
+            if (act.toggleWire || act.settingsChanged) {
+                effectiveBase = tuning;
+                effectiveBase.nudgeImpulseNs = tuning.nudgeImpulseNs * nudgeScaleFor(settings.nudgeSens);
+                world->applyTuning(gameState.effectiveTuning(effectiveBase, *world));
             }
         }
 
-        const bool canDive = !devMenu.isOpen() &&
+        const bool canDive = activePlay &&
                              gameState.phase() == core::RunPhase::PrepBalls &&
                              world->inPlayfieldBallCount() > 0 &&
                              !world->hasBallInShooter() &&
@@ -236,11 +241,13 @@ int main() {
             diveHold01 = 0.0f;
         }
 
-        if (!devMenu.isOpen() && gameState.isPlayablePhase() && !vfx.isHitStopped()) {
+        if (activePlay && !vfx.isHitStopped()) {
             world->step(dt, input, bus, rng);
-            gameState.stepPlay(dt, *world, bossSystem, tuning, bus, rng);
+            gameState.stepPlay(dt, *world, bossSystem, effectiveBase, bus, rng);
         }
 
+        const bool attract = deckUi->isAttractMode();
+        lightShow.setBaseMode(attract ? core::LightMode::Victory : core::LightMode::Idle);
         syncLightShowFromBus(bus, lightShow);
         lightShow.update(dt, world->comboCount());
         vfx.consumeEvents(bus, rng, settings.hitStopFlash ? tuning.hitStopFrames : 0, tuning.shakeScale);
@@ -251,35 +258,38 @@ int main() {
         if (gameState.run().xp < xpCounter.displayed()) xpCounter.setImmediate(gameState.run().xp);
         xpCounter.target = gameState.run().xp;
         xpCounter.step(dt);
-        renderer.updateCamera(*world, tuning, dt, gameState.isPlacingSocketPiece());
+        renderer.updateCamera(*world, tuning, dt, deckUi->isInRun() && gameState.isPlacingSocketPiece(), attract);
 
-        const plat::TopHudInfo hud{
-            gameState.run().floorNum,
-            xpCounter.displayed(),
-            sfxReady,
-            gameState.isMagnetActive(),
-            gameState.isPlacingSocketPiece(),
-            diveHold01,
-            gameState.run().coins,
-            gameState.dread01(),
-            gameState.phase() == core::RunPhase::BossBattle,
-            gameState.phase() == core::RunPhase::RunSummary,
-            gameState.run().bossHullHearts,
-            gameState.run().prepBallsLeft
-        };
+        plat::TopHudInfo hud{};
+        hud.floorNum = attract ? 1 : gameState.run().floorNum;
+        hud.displayedXp = attract ? 0 : xpCounter.displayed();
+        hud.sfxReady = sfxReady;
+        hud.magnetActive = !attract && gameState.isMagnetActive();
+        hud.buildPhaseActive = deckUi->isInRun() && gameState.isPlacingSocketPiece();
+        hud.diveHold01 = diveHold01;
+        hud.coins = attract ? 0 : gameState.run().coins;
+        hud.dread01 = attract ? 0.0f : gameState.dread01();
+        hud.inBossBattle = !attract && (gameState.phase() == core::RunPhase::BossBattle);
+        hud.isRunSummary = !attract && (gameState.phase() == core::RunPhase::RunSummary);
+        hud.bossHullHearts = gameState.run().bossHullHearts;
+        hud.prepBallsLeft = gameState.run().prepBallsLeft;
+        hud.attractMode = attract;
+        hud.colorblind = settings.colorblind;
+        deckUi->fillAttractBanner(hud.attractBanner, sizeof(hud.attractBanner));
+
         const float fadeAlpha = 1.0f - core::easeOutCubic(elapsedSec / 0.35f);
 
         gfx.beginFrame();
         gfx.beginTop(plat::pal::kBgDeep);
         renderer.renderTop(gfx, font, vfx, *world, lightShow, tuning, hud, fadeAlpha,
-                           &bossSystem, &gameState);
+                           attract ? nullptr : &bossSystem, attract ? nullptr : &gameState);
         gfx.beginBottom(plat::pal::kBgDeep);
         if (devMenu.isOpen()) {
             devMenu.draw(gfx, font, tuning);
             plat::drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kBottomScreenWidthPx),
                                   static_cast<float>(cfg::kBottomScreenHeightPx));
         } else {
-            deckUi.draw(gfx, font, gameState, fadeAlpha);
+            deckUi->draw(gfx, font, gameState, settings, fadeAlpha);
         }
         gfx.endFrame();
     }

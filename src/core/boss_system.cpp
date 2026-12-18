@@ -116,7 +116,7 @@ bool BossSystem::shockNearestMinion(int dmg, float srcX, float srcY, EventBus& b
 void BossSystem::spawnBarrier(float xPx, float yPx, int hp) {
     for (int i = 0; i < cfg::kMaxBarriers; ++i) {
         if (barriers_[i].active) continue;
-        barriers_[i] = {true, xPx, yPx, 24.0f, 6.0f, hp, hp, 0.0f, 0.0f};
+        barriers_[i] = {true, xPx, yPx, 24.0f, 6.0f, hp, hp, 0.0f, 0.0f, 0.0f};
         return;
     }
 }
@@ -241,6 +241,17 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
     for (int i = 0; i < cfg::kMaxBarriers; ++i) {
         barriers_[i].flashTimer = std::max(0.0f, barriers_[i].flashTimer - dtSec);
         barriers_[i].hitCooldown = std::max(0.0f, barriers_[i].hitCooldown - dtSec);
+        if (barriers_[i].active && !defeated_ && spawnGraceTimer_ <= 0.0f && stunTimer_ <= 0.0f) {
+            barriers_[i].ageSec += dtSec;
+            if (barriers_[i].ageSec >= 5.0f) {
+                barriers_[i].ageSec = 0.0f;
+                barriers_[i].flashTimer = 0.25f;
+                flipperJamTimer_ = std::max(flipperJamTimer_, 1.5f);
+                spawnMinion(barriers_[i].xPx, std::min(240.0f, barriers_[i].yPx + 14.0f),
+                            rng.chance(0.5f) ? 46.0f : -46.0f, 26.0f);
+                bus.push({EventType::NudgeWarn, barriers_[i].xPx, barriers_[i].yPx, 1.15f, i, 11});
+            }
+        }
     }
 
     updateMovement(dtSec);

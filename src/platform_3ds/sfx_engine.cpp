@@ -71,14 +71,8 @@ SfxEngine::~SfxEngine() {
 }
 
 bool SfxEngine::init() {
-    if (ready_) {
-        return true;
-    }
-
-    if (R_FAILED(ndspInit())) {
-        ready_ = false;
-        return false;
-    }
+    if (ready_) return true;
+    if (R_FAILED(ndspInit())) { ready_ = false; return false; }
 
     ndspSetOutputMode(NDSP_OUTPUT_STEREO);
     for (int ch = 0; ch < kNumChannels; ++ch) {
@@ -104,9 +98,7 @@ bool SfxEngine::init() {
 }
 
 void SfxEngine::shutdown() {
-    if (!ready_) {
-        return;
-    }
+    if (!ready_) return;
     for (int ch = 0; ch < kNumChannels; ++ch) {
         ndspChnWaveBufClear(ch);
         ndspChnReset(ch);
@@ -115,6 +107,10 @@ void SfxEngine::shutdown() {
     ndspExit();
     freeClips();
     ready_ = false;
+}
+
+void SfxEngine::setMasterVolume(float vol01) {
+    masterVolume_ = std::max(0.0f, std::min(1.0f, vol01));
 }
 
 void SfxEngine::freeClips() {
@@ -232,37 +228,27 @@ bool SfxEngine::buildAllClips() {
 }
 
 void SfxEngine::play(SfxId id, float pitchRatio, float gain, float pan) {
-    if (!ready_) {
-        return;
-    }
+    if (!ready_) return;
+    float clampedGain = std::max(0.0f, std::min(1.0f, gain * masterVolume_));
+    if (clampedGain <= 0.001f) return;
 
     size_t idx = static_cast<size_t>(id);
-    if (idx >= static_cast<size_t>(SfxId::Count)) {
-        return;
-    }
+    if (idx >= static_cast<size_t>(SfxId::Count)) return;
     const SfxClip& clip = clips_[idx];
-    if (clip.pcm == nullptr || clip.sampleCount == 0) {
-        return;
-    }
+    if (clip.pcm == nullptr || clip.sampleCount == 0) return;
 
     int chosen = -1;
     for (int i = 0; i < kNumChannels; ++i) {
         int ch = (nextChannel_ + i) % kNumChannels;
-        if (!ndspChnIsPlaying(ch)) {
-            chosen = ch;
-            break;
-        }
+        if (!ndspChnIsPlaying(ch)) { chosen = ch; break; }
     }
-    if (chosen < 0) {
-        chosen = nextChannel_;
-    }
+    if (chosen < 0) chosen = nextChannel_;
     nextChannel_ = (chosen + 1) % kNumChannels;
 
     ndspChnWaveBufClear(chosen);
     float clampedPitch = std::max(0.4f, std::min(3.0f, pitchRatio));
     ndspChnSetRate(chosen, static_cast<float>(kSampleRateHz) * clampedPitch);
 
-    float clampedGain = std::max(0.0f, std::min(1.0f, gain));
     float clampedPan = std::max(-1.0f, std::min(1.0f, pan));
     float mix[12]{};
     mix[0] = clampedGain * std::min(1.0f, 1.0f - clampedPan);
@@ -278,16 +264,11 @@ void SfxEngine::play(SfxId id, float pitchRatio, float gain, float pan) {
 }
 
 void SfxEngine::consumeEvents(const core::EventBus& bus, bool sfxEnabled) {
-    if (!ready_ || !sfxEnabled) {
-        return;
-    }
+    if (!ready_ || !sfxEnabled || masterVolume_ <= 0.001f) return;
 
     bool hadBumperHit = false;
     for (int i = 0; i < bus.size(); ++i) {
-        if (bus[i].type == core::EventType::BumperHit) {
-            hadBumperHit = true;
-            break;
-        }
+        if (bus[i].type == core::EventType::BumperHit) { hadBumperHit = true; break; }
     }
 
     for (int i = 0; i < bus.size(); ++i) {

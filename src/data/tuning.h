@@ -2,7 +2,7 @@
 
 namespace cfg {
     struct TuningConfig {
-        float gravityMps2 = 15.5f;          // 14.0 = floaty, 24.0 = heavy arcade
+        float gravityMps2 = 16.8f;          // 14.0 = floaty, 24.0 = heavy arcade
         float flipperUpRadPerSec = 34.0f;   // 16.0 = sluggish, 36.0 = snappy arcade
         float flipperDownRadPerSec = -22.0f;// -10.0 = soft drop, -24.0 = fast reset
         float flipperMaxTorqueNm = 78.0f;   // 25.0 = weak, 85.0 = powerhouse
@@ -15,7 +15,7 @@ namespace cfg {
         float slingshotImpulseNs = 3.0f;    // 2.5 = mild, 6.0 = chaotic
         float plungerMaxImpulseNs = 9.5f;   // 5.5 = short orbit, 12.0 = rocket
         float nudgeImpulseNs = 2.4f;        // 1.2 = subtle, 3.8 = heavy shove
-        float ballSaveSec = 14.0f;          // 0.0 = off, 14.0 = generous playtest
+        float ballSaveSec = 6.0f;           // 0.0 = off, 14.0 = generous playtest
         float cameraLerpPerSec = 10.5f;     // 5.0 = dreamy lag, 16.0 = tight lock
         int   hitStopFrames = 2;            // 0 = none, 4 = heavy impact freeze
         float shakeScale = 0.85f;           // 0.0 = off, 1.5 = intense arcade

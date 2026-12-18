@@ -35,6 +35,7 @@ struct BossBarrier {
     int maxHp = 2;
     float flashTimer = 0.0f;
     float hitCooldown = 0.0f;
+    float ageSec = 0.0f;
 };
 
 struct BossMinion {

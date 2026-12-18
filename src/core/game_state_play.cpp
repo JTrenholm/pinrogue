@@ -87,7 +87,7 @@ void GameState::applyPhysicsModifiers(PinballWorld& world, const cfg::TuningConf
     if (phase() == RunPhase::BossBattle) flipScale *= boss.flipperSpeedScale();
     world.setFlipperSpeedScale(flipScale);
 
-    float decayScale = starter.comboWindowScale * ((syn.volt >= 2) ? 1.54f : 1.0f);
+    float decayScale = (2.6f / 3.2f) * starter.comboWindowScale * ((syn.volt >= 2) ? 1.54f : 1.0f);
     world.setComboDecayScale(decayScale);
 
     float densityScale = starter.densityScale * (hasRelicOp(data::EffectOp::LeadCoreHeavy) ? 1.35f : 1.0f);
@@ -129,10 +129,10 @@ void GameState::stepMountedSockets(float dtSec, PinballWorld& world, BossSystem&
                 bus.push({EventType::UiClick, sx, sy, 0.9f, s, 3});
             } else if (pk == data::TablePieceKind::ChainSpinner) {
                 socketCooldowns_[s] = 0.65f;
-                world.addCombo(1, 3.8f);
+                world.addCombo(1, 2.6f);
                 addXp(6);
                 addCoins(3);
-                addChargeAll(0.08f);
+                addChargeAll(0.04f);
                 bus.push({EventType::SpinnerTick, sx, sy, 1.0f, 1, 0});
             }
             break;

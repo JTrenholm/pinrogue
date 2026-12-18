@@ -40,6 +40,7 @@ public:
     void shutdown();
 
     bool isReady() const { return ready_; }
+    void setMasterVolume(float vol01);
 
     void consumeEvents(const core::EventBus& bus, bool sfxEnabled);
     void play(SfxId id, float pitchRatio = 1.0f, float gain = 0.8f, float pan = 0.0f);
@@ -56,6 +57,7 @@ private:
     SfxClip clips_[static_cast<size_t>(SfxId::Count)]{};
     ndspWaveBuf chnBufs_[kNumChannels]{};
     int nextChannel_ = 0;
+    float masterVolume_ = 1.0f;
     bool ready_ = false;
 };
 

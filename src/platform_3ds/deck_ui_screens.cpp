@@ -1,5 +1,6 @@
 #include "platform_3ds/deck_ui.h"
 
+#include <algorithm>
 #include <cstdio>
 
 #include "data/constants.h"
@@ -68,6 +69,12 @@ const char* pieceLabel(data::TablePieceKind kind) {
     }
 }
 
+void drawBtnPanel(const GfxEngine& gfx, const PixelFont& font, float x, float y, float w, float h,
+                  const char* lbl, size_t panelIdx, u32 col) {
+    drawNineSlice(gfx, panelIdx, x, y, w, h, 8, 0.50f);
+    font.draw(lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, 1, col, TextAlign::Center, 0.85f);
+}
+
 } // namespace
 
 void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
@@ -131,10 +138,8 @@ void DeckUi::drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
         font.draw(leg >= 5 ? "PICK (5L)" : "NEED 5L", cx, b.y + 92.0f, 1,
                   (leg >= 5) ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
     }
-
-    TouchButton spin = primaryBottomBtn_;
-    spin.x = 34.0f; spin.w = 252.0f; spin.label = "FREE RANDOM SPIN!";
-    spin.draw(gfx, font, 0.60f);
+    drawBtnPanel(gfx, font, 34.0f, 182.0f, 252.0f, 38.0f, "FREE RANDOM SPIN!",
+                 sprites_panel_gold_9slice_idx, pal::kGoldHi);
 }
 
 void DeckUi::drawSocketBlueprintScreen(const GfxEngine& gfx, const PixelFont& font,
@@ -142,7 +147,6 @@ void DeckUi::drawSocketBlueprintScreen(const GfxEngine& gfx, const PixelFont& fo
     font.draw("TAP A SOCKET TO BOLT", 160.0f, 11.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
     font.draw(state.pendingSocketPieceName(), 160.0f, 24.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
 
-    // Subtle blueprint connecting lines matching the 6 board sockets
     gfx.drawLine(74.0f, 61.0f, 60.0f, 111.0f, 2.0f, 0.35f, pal::kSteelDark);
     gfx.drawLine(246.0f, 61.0f, 260.0f, 111.0f, 2.0f, 0.35f, pal::kSteelDark);
     gfx.drawLine(60.0f, 111.0f, 260.0f, 111.0f, 2.0f, 0.35f, pal::kSteelDark);
@@ -191,59 +195,8 @@ void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
     font.drawf(160.0f, 140.0f, 1, pal::kGoldHi,  TextAlign::Center, 0.85f,
                "LEGEND: %d (+%d THIS RUN)", leg, static_cast<int>(r.runLegendEarned));
 
-    TouchButton restart = primaryBottomBtn_;
-    restart.x = 34.0f; restart.w = 252.0f; restart.label = "NEW RUN / RETRY";
-    restart.draw(gfx, font, 0.60f);
-}
-
-void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font,
-                  const core::GameState& state, float fadeAlpha) const {
-    drawNineSlice(gfx, sprites_panel_9slice_idx, 4.0f, 4.0f, 312.0f, 232.0f, 8, 0.20f);
-    if (state.isPlacingSocketPiece()) {
-        drawSocketBlueprintScreen(gfx, font, state);
-        drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kBottomScreenWidthPx),
-                        static_cast<float>(cfg::kBottomScreenHeightPx));
-        return;
-    }
-
-    const core::RunPhase ph = state.phase();
-    const auto& r = state.run();
-    char sub[48]{};
-
-    if (ph == core::RunPhase::PrepBalls || ph == core::RunPhase::BossBattle) {
-        drawPlayDeck(gfx, font, state);
-    } else if (ph == core::RunPhase::StarterPick) {
-        drawOffersScreen(gfx, font, state, "CHOOSE STARTER BONUS",
-                         "INCLUDES VOLT BOLT + PICK 1", false, true);
-    } else if (ph == core::RunPhase::LevelUpDraft) {
-        std::snprintf(sub, sizeof(sub), "XP: %d   COINS: %d   BALLS: %d",
-                      static_cast<int>(r.xp), static_cast<int>(r.coins), static_cast<int>(r.prepBallsLeft));
-        drawOffersScreen(gfx, font, state, "LEVEL UP DRAFT (PICK 1)", sub, false, false);
-        TouchButton reroll = secondaryBottomBtn_;
-        reroll.x = 14.0f; reroll.w = 132.0f; reroll.label = "REROLL (15C)";
-        reroll.panelSpriteIdx = (r.coins >= 15) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx;
-        reroll.labelColor = (r.coins >= 15) ? pal::kGoldHi : pal::kSteelMid;
-        reroll.draw(gfx, font, 0.60f);
-        TouchButton skip = primaryBottomBtn_;
-        skip.x = 154.0f; skip.w = 152.0f; skip.label = "SKIP / LAUNCH";
-        skip.draw(gfx, font, 0.60f);
-    } else if (ph == core::RunPhase::BetweenShop) {
-        const int leg = state.slot() ? static_cast<int>(state.slot()->legendaryTokens) : 0;
-        std::snprintf(sub, sizeof(sub), "COINS: %d  LEGEND: %d  DMG+: %d",
-                      static_cast<int>(r.coins), leg, static_cast<int>(r.baseDamageBonus));
-        drawOffersScreen(gfx, font, state, "CRYPT SHOP", sub, true, false);
-        secondaryBottomBtn_.draw(gfx, font, 0.60f);
-        TouchButton next = primaryBottomBtn_;
-        next.x = 166.0f; next.w = 140.0f; next.label = "NEXT: ROULETTE";
-        next.draw(gfx, font, 0.60f);
-    } else if (ph == core::RunPhase::BoardRoulette) {
-        drawRouletteScreen(gfx, font, state);
-    } else if (ph == core::RunPhase::RunSummary) {
-        drawSummaryScreen(gfx, font, state);
-    }
-
-    drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kBottomScreenWidthPx),
-                    static_cast<float>(cfg::kBottomScreenHeightPx));
+    drawBtnPanel(gfx, font, 14.0f, 184.0f, 142.0f, 36.0f, "MAIN HUB", sprites_panel_9slice_idx, pal::kCyanHi);
+    drawBtnPanel(gfx, font, 164.0f, 184.0f, 142.0f, 36.0f, "NEW RUN", sprites_panel_gold_9slice_idx, pal::kGoldHi);
 }
 
 } // namespace plat

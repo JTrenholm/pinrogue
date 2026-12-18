@@ -30,9 +30,9 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
             case EventType::BumperHit: {
                 r.runBumpersHit += 1;
                 r.runMaxCombo = std::max<int32_t>(r.runMaxCombo, std::max(1, e.valueInt));
-                const int baseXp = 3 * std::min(std::max(1, e.valueInt), 4) + 3 * teslaCount;
+                const int baseXp = 2 * std::min(std::max(1, e.valueInt), 3) + 2 * teslaCount;
                 addXp(baseXp);
-                addChargeAll(0.10f);
+                addChargeAll(0.05f);
                 if (hasRelicOp(data::EffectOp::BumperCoinMint)) addCoins(3 * procMult);
                 if (hasRelicOp(data::EffectOp::BumperChainArc) && phase() == RunPhase::BossBattle) {
                     boss.shockNearestMinion(14 * procMult, e.xPx, e.yPx, bus, bossAccum);
@@ -51,13 +51,13 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 break;
             }
             case EventType::SlingshotHit:
-                addXp(3);
-                addChargeAll((e.tag == 2) ? 0.08f : 0.05f);
+                addXp(2);
+                addChargeAll((e.tag == 2) ? 0.04f : 0.025f);
                 if (e.tag == 2) setStatus("KICKBACK SAVE!");
                 break;
             case EventType::SpinnerTick:
-                addXp(2);
-                addChargeAll(0.03f);
+                addXp(1);
+                addChargeAll(0.015f);
                 if (skillChainStage_ == 0) {
                     skillChainStage_ = 1;
                     skillChainTimer_ = 9.0f;
@@ -65,21 +65,21 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 break;
             case EventType::RampCleared:
                 r.runRampsCleared += 1;
-                addXp(35);
+                addXp(25);
                 addCoins(10);
-                addChargeAll(0.28f);
+                addChargeAll(0.14f);
                 if (skillChainStage_ == 1 && skillChainTimer_ > 0.0f) {
                     skillChainStage_ = 2;
                     skillChainTimer_ = 9.0f;
                     setStatus("CHAIN 2/3! HIT DROP TARGET!");
                 } else {
-                    setStatus("RAMP CLEARED! +35 XP");
+                    setStatus("RAMP CLEARED! +25 XP");
                 }
                 break;
             case EventType::BarrierHit:
-                addChargeAll(0.09f);
+                addChargeAll(0.045f);
                 if (e.tag == 1) {
-                    addXp(10);
+                    addXp(8);
                     if (skillChainStage_ == 2 && skillChainTimer_ > 0.0f) {
                         skillChainStage_ = 0;
                         skillChainTimer_ = 0.0f;
@@ -93,7 +93,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                         setStatus("DROP TARGETS %d/3", e.valueInt);
                     }
                 } else if (e.tag == 2) {
-                    addXp(8);
+                    addXp(6);
                     if (hasRelicOp(data::EffectOp::AutoTurretFire)) {
                         if (phase() == RunPhase::BossBattle && boss.isActive()) {
                             bossAccum.bossDamageDealt += boss.dealExternalDamage(18 * procMult, e.xPx, e.yPx, 0x1u, bus);
@@ -109,21 +109,21 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 }
                 break;
             case EventType::HoleCaptured:
-                addChargeAll(0.20f);
+                addChargeAll(0.10f);
                 if (e.tag == static_cast<uint8_t>(data::HoleKind::Shop)) {
-                    addXp(45);
+                    addXp(30);
                     addCoins(12);
-                    setStatus("ALCOVE BONUS +45XP +12C!");
+                    setStatus("ALCOVE BONUS +30XP +12C!");
                 }
                 break;
             case EventType::HoleEjected:
                 if (e.tag == static_cast<uint8_t>(data::HoleKind::Multiball)) {
                     if (e.valueInt == 1) {
-                        addXp(45);
+                        addXp(30);
                         setStatus("BALL LOCKED! (1/2)");
                     } else if (e.valueInt == 2) {
-                        addXp(45);
-                        addChargeAll(0.30f);
+                        addXp(30);
+                        addChargeAll(0.15f);
                         if (slot_) slot_->multiballsTriggered += 1;
                         if (syn.swarm >= 2 && world.activeBallCount() < cfg::kMaxBalls) {
                             world.spawnPlayfieldBall(119.0f, 110.0f, -2.2f, 6.4f, BallType::Mini, false);
@@ -139,6 +139,10 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 if (hasRelicOp(data::EffectOp::DrainShockwave) && phase() == RunPhase::BossBattle && boss.isActive()) {
                     bossAccum.bossDamageDealt += boss.dealExternalDamage(45 * procMult, e.xPx, e.yPx, 0x2u, bus);
                 }
+                break;
+            case EventType::NudgeWarn:
+                if (e.tag == 11) setStatus("BARRIER PULSE! BREAK SHIELD!");
+                else if (e.tag == 10) setStatus("BOSS JAMMED FLIPPERS!");
                 break;
             case EventType::TiltTriggered:
                 setStatus("TILT! FLIPPERS LOCKED");

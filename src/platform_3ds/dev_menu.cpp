@@ -65,11 +65,8 @@ void applyPresetValues(int idx, cfg::TuningConfig& t) {
 }
 
 void resetButtonInteraction(TouchButton& b) {
-    b.pressed = false;
-    b.hovered = false;
-    b.prevTouchDown = false;
-    b.scaleSpring.value = 1.0f;
-    b.scaleSpring.target = 1.0f;
+    b.pressed = b.hovered = b.prevTouchDown = false;
+    b.scaleSpring.value = b.scaleSpring.target = 1.0f;
     b.scaleSpring.velocity = 0.0f;
 }
 
@@ -123,14 +120,21 @@ void DevMenu::init() {
         plusBtns_[r].init(270.0f, rowY, 34.0f, 19.0f, "+", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     }
 
-    wireBtn_.init(10.0f, 179.0f, 96.0f, 22.0f, "WIRE:OFF", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    godBtn_.init(112.0f, 179.0f, 96.0f, 22.0f, "GOD:OFF", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    sfxBtn_.init(214.0f, 179.0f, 96.0f, 22.0f, "SFX:ON", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    wireBtn_.init(10.0f, 179.0f, 72.0f, 22.0f, "WIRE", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    godBtn_.init(86.0f, 179.0f, 72.0f, 22.0f, "GOD", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    sfxBtn_.init(162.0f, 179.0f, 72.0f, 22.0f, "SFX*", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    bossBtn_.init(238.0f, 179.0f, 72.0f, 22.0f, "BOSS", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
 
     saveBtn_.init(10.0f, 204.0f, 96.0f, 26.0f, "SAVE", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     saveBtn_.pressedTint = pal::kAmber;
     resetBtn_.init(112.0f, 204.0f, 96.0f, 26.0f, "RESET", sprites_panel_9slice_idx, 1, pal::kAmber);
     backBtn_.init(214.0f, 204.0f, 96.0f, 26.0f, "BACK", sprites_panel_9slice_idx, 1, pal::kCyanHi);
+}
+
+bool DevMenu::consumeJumpBoss() {
+    const bool req = jumpBossRequested_;
+    jumpBossRequested_ = false;
+    return req;
 }
 
 void DevMenu::setOpen(bool open) {
@@ -143,16 +147,10 @@ void DevMenu::clearButtonStates() {
     resetButtonInteraction(prevBtn_);
     resetButtonInteraction(nextBtn_);
     for (int p = 0; p < kPresetCount; ++p) resetButtonInteraction(presetBtns_[p]);
-    for (int r = 0; r < kRowsPerPage; ++r) {
-        resetButtonInteraction(minusBtns_[r]);
-        resetButtonInteraction(plusBtns_[r]);
-    }
-    resetButtonInteraction(wireBtn_);
-    resetButtonInteraction(godBtn_);
-    resetButtonInteraction(sfxBtn_);
-    resetButtonInteraction(saveBtn_);
-    resetButtonInteraction(resetBtn_);
-    resetButtonInteraction(backBtn_);
+    for (int r = 0; r < kRowsPerPage; ++r) { resetButtonInteraction(minusBtns_[r]); resetButtonInteraction(plusBtns_[r]); }
+    resetButtonInteraction(wireBtn_); resetButtonInteraction(godBtn_);
+    resetButtonInteraction(sfxBtn_);  resetButtonInteraction(bossBtn_);
+    resetButtonInteraction(saveBtn_); resetButtonInteraction(resetBtn_); resetButtonInteraction(backBtn_);
 }
 
 void DevMenu::syncPresetButtons() {
@@ -164,15 +162,15 @@ void DevMenu::syncPresetButtons() {
 }
 
 void DevMenu::syncToggleLabels(const cfg::TuningConfig& tuning) {
-    wireBtn_.label = tuning.showWireframes ? "WIRE:ON" : "WIRE:OFF";
+    wireBtn_.label = tuning.showWireframes ? "WIRE*" : "WIRE";
     wireBtn_.panelSpriteIdx = tuning.showWireframes ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx;
     wireBtn_.labelColor = tuning.showWireframes ? pal::kGoldHi : pal::kSteelLight;
 
-    godBtn_.label = tuning.godModeNoDrain ? "GOD:ON" : "GOD:OFF";
+    godBtn_.label = tuning.godModeNoDrain ? "GOD*" : "GOD";
     godBtn_.panelSpriteIdx = tuning.godModeNoDrain ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx;
     godBtn_.labelColor = tuning.godModeNoDrain ? pal::kVioletHi : pal::kSteelLight;
 
-    sfxBtn_.label = tuning.sfxEnabled ? "SFX:ON" : "SFX:OFF";
+    sfxBtn_.label = tuning.sfxEnabled ? "SFX*" : "SFX";
     sfxBtn_.panelSpriteIdx = tuning.sfxEnabled ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx;
     sfxBtn_.labelColor = tuning.sfxEnabled ? pal::kCyanHi : pal::kAmber;
 }
@@ -181,28 +179,14 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
                      cfg::TuningConfig& tuning, core::EventBus& bus) {
     if (!open_) return false;
 
-    if (bannerTimer_ > 0.0f) {
-        bannerTimer_ = std::max(0.0f, bannerTimer_ - dtSec);
-    }
-
+    if (bannerTimer_ > 0.0f) bannerTimer_ = std::max(0.0f, bannerTimer_ - dtSec);
     syncPresetButtons();
     syncToggleLabels(tuning);
-
-    if (waitTouchRelease_) {
-        if (!touchDown) waitTouchRelease_ = false;
-        return false;
-    }
+    if (waitTouchRelease_) { if (!touchDown) waitTouchRelease_ = false; return false; }
 
     bool changed = false;
-
-    if (prevBtn_.update(touchDown, tx, ty, dtSec)) {
-        page_ = (page_ + kPageCount - 1) % kPageCount;
-        pushUiClick(bus);
-    }
-    if (nextBtn_.update(touchDown, tx, ty, dtSec)) {
-        page_ = (page_ + 1) % kPageCount;
-        pushUiClick(bus);
-    }
+    if (prevBtn_.update(touchDown, tx, ty, dtSec)) { page_ = (page_ + kPageCount - 1) % kPageCount; pushUiClick(bus); }
+    if (nextBtn_.update(touchDown, tx, ty, dtSec)) { page_ = (page_ + 1) % kPageCount; pushUiClick(bus); }
 
     static constexpr const char* kPresetHints[kPresetCount] = {
         "ARCADE: BALANCED POKEMON PINBALL",
@@ -260,6 +244,12 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
         hintText_ = "SFX: TOGGLE SYNTH SOUND EFFECTS";
         changed = true;
         pushUiClick(bus);
+    }
+    if (bossBtn_.update(touchDown, tx, ty, dtSec)) {
+        jumpBossRequested_ = true;
+        setOpen(false);
+        pushUiClick(bus);
+        return false;
     }
 
     if (saveBtn_.update(touchDown, tx, ty, dtSec)) {
@@ -326,6 +316,7 @@ void DevMenu::draw(const GfxEngine& gfx, const PixelFont& font,
     wireBtn_.draw(gfx, font, 0.60f);
     godBtn_.draw(gfx, font, 0.60f);
     sfxBtn_.draw(gfx, font, 0.60f);
+    bossBtn_.draw(gfx, font, 0.60f);
 
     saveBtn_.draw(gfx, font, 0.60f);
     resetBtn_.draw(gfx, font, 0.60f);

@@ -1,12 +1,17 @@
 #pragma once
 
 #include <3ds.h>
+#include <cstddef>
 
 #include "core/boss_system.h"
 #include "core/event_bus.h"
 #include "core/game_state.h"
 #include "core/pinball_world.h"
 #include "core/rng.h"
+#include "core/save_system.h"
+#include "core/tween.h"
+#include "data/balls_data.h"
+#include "data/items_data.h"
 #include "data/tuning.h"
 #include "platform_3ds/gfx_engine.h"
 #include "platform_3ds/pixel_font.h"
@@ -14,34 +19,93 @@
 
 namespace plat {
 
+enum class AppScreen : uint8_t {
+    Title = 0,
+    NamePicker,
+    MainHub,
+    BallSelect,
+    MetaShop,
+    Settings,
+    Tutorial,
+    InRun,
+    Pause
+};
+
 struct DeckActions {
     bool openDev = false;
     bool toggleWire = false;
-    bool jumpBoss = false;
-    bool startNewRun = false;
+    bool settingsChanged = false;
+    bool exitApp = false;
 };
 
 /**
- * @brief Bottom-screen touch UI covering live Command Deck and all roguelite run phases.
+ * @brief Bottom-screen UI: Attract/Profiles, Hub, Ball Picker, Meta-Shop, Settings, Pause & Balatro Carousel.
  */
 class DeckUi {
 public:
-    static constexpr int kVisibleCards = 3;
-
-    void init(bool showWireframes);
+    void init(bool showWireframes, const core::UserSettings& settings);
     void syncWireLabel(bool showWireframes);
     void notifyPhaseChanged();
+    void togglePause(core::GameState& state, core::EventBus& bus);
+    bool castFocusedCard(core::GameState& state, core::PinballWorld& world,
+                         core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
+
+    AppScreen screen() const { return screen_; }
+    bool isInRun() const { return screen_ == AppScreen::InRun; }
+    bool isAttractMode() const { return screen_ != AppScreen::InRun && screen_ != AppScreen::Pause; }
+    void fillAttractBanner(char* outBuf, size_t outSize) const;
 
     DeckActions update(bool touchDown, int tx, int ty, float dtSec,
                        core::GameState& state, core::PinballWorld& world,
                        core::BossSystem& boss, cfg::TuningConfig& tuning,
-                       core::EventBus& bus, core::Rng& rng);
+                       core::UserSettings& settings, core::EventBus& bus, core::Rng& rng);
 
-    void draw(const GfxEngine& gfx, const PixelFont& font,
-              const core::GameState& state, float fadeAlpha) const;
+    void draw(const GfxEngine& gfx, const PixelFont& font, const core::GameState& state,
+              const core::UserSettings& settings, float fadeAlpha) const;
 
 private:
-    void drawPlayDeck(const GfxEngine& gfx, const PixelFont& font, const core::GameState& state) const;
+    void enterScreen(AppScreen next);
+    void resetAllButtonStates();
+    void startNewRunFlow(core::GameState& state, core::PinballWorld& world,
+                         core::BossSystem& boss, core::Rng& rng);
+
+    void updateTitleAndName(bool touchDown, int tx, int ty, float dtSec,
+                            core::GameState& state, core::EventBus& bus, DeckActions& act);
+    void updateMainHub(bool touchDown, int tx, int ty, float dtSec,
+                       core::GameState& state, core::PinballWorld& world,
+                       core::BossSystem& boss, core::EventBus& bus, core::Rng& rng, DeckActions& act);
+    void updateBallSelect(bool touchDown, int tx, int ty, float dtSec, core::EventBus& bus);
+    void updateMetaShop(bool touchDown, int tx, int ty, float dtSec, core::EventBus& bus);
+    void updateTutorial(bool touchDown, int tx, int ty, float dtSec,
+                        core::GameState& state, core::PinballWorld& world,
+                        core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
+    void updateSettings(bool touchDown, int tx, int ty, float dtSec,
+                        core::GameState& state, core::PinballWorld& world,
+                        core::BossSystem& boss, cfg::TuningConfig& tuning,
+                        core::UserSettings& settings, core::EventBus& bus, DeckActions& act);
+    void updatePause(bool touchDown, int tx, int ty, float dtSec,
+                     core::GameState& state, core::PinballWorld& world,
+                     core::BossSystem& boss, core::EventBus& bus, DeckActions& act);
+    void updateInRun(bool touchDown, int tx, int ty, float dtSec,
+                     core::GameState& state, core::PinballWorld& world,
+                     core::BossSystem& boss, cfg::TuningConfig& tuning,
+                     core::EventBus& bus, core::Rng& rng, DeckActions& act);
+    void updateCarousel(bool touchDown, int tx, int ty, float dtSec,
+                        core::GameState& state, core::PinballWorld& world,
+                        core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
+
+    void drawTitleScreen(const GfxEngine& gfx, const PixelFont& font) const;
+    void drawNamePickerScreen(const GfxEngine& gfx, const PixelFont& font) const;
+    void drawMainHubScreen(const GfxEngine& gfx, const PixelFont& font) const;
+    void drawBallSelectScreen(const GfxEngine& gfx, const PixelFont& font) const;
+    void drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) const;
+    void drawTutorialScreen(const GfxEngine& gfx, const PixelFont& font) const;
+    void drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
+                            const core::UserSettings& settings) const;
+    void drawPauseScreen(const GfxEngine& gfx, const PixelFont& font) const;
+
+    void drawPlayDeck(const GfxEngine& gfx, const PixelFont& font, const core::GameState& state,
+                      const core::UserSettings& settings) const;
     void drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
                           const core::GameState& state, const char* title,
                           const char* subLine, bool isCoins, bool isFree) const;
@@ -52,24 +116,53 @@ private:
     void drawSocketBlueprintScreen(const GfxEngine& gfx, const PixelFont& font,
                                    const core::GameState& state) const;
 
-    TouchButton cardBtns_[kVisibleCards]{};
-    TouchButton prevPageBtn_{};
-    TouchButton nextPageBtn_{};
-    TouchButton wireBtn_{};
-    TouchButton midActionBtn_{};
-    TouchButton devBtn_{};
+    core::SaveSlot slots_[core::kMaxSaveSlots]{};
+    int activeSlotIdx_ = -1;
+    int pendingSlotIdx_ = 0;
+    data::StarterBallId selectedBall_ = data::StarterBallId::Steel;
 
-    TouchButton offerBtns_[3]{};
-    TouchButton primaryBottomBtn_{};
-    TouchButton secondaryBottomBtn_{};
-    TouchButton rouletteBtns_[2]{};
-    TouchButton socketBtns_[cfg::kMaxSockets]{};
-    TouchButton cancelSocketBtn_{};
-
-    int page_ = 0;
+    AppScreen screen_ = AppScreen::Title;
+    AppScreen settingsReturn_ = AppScreen::Title;
     core::RunPhase lastPhase_ = core::RunPhase::None;
     bool lastPlacingSocket_ = false;
     bool waitTouchRelease_ = false;
+
+    char nameBuf_[13]{};
+    int nameLen_ = 0;
+    int pressedKeyIdx_ = -1;
+    int ballBrowseIdx_ = 0;
+    int metaTab_ = 0;
+    float deleteHoldSec_ = 0.0f;
+
+    core::SpringFloat carouselScroll_{0.0f, 0.0f, 0.0f, 220.0f, 20.0f};
+    core::SpringFloat cardFocus_[data::kMaxHandCards]{};
+    int focusedCard_ = 0;
+    int lastSnappedCard_ = 0;
+    float carouselTimeSec_ = 0.0f;
+    float deckShake_ = 0.0f;
+    float castRecoil_ = 0.0f;
+    bool draggingCarousel_ = false;
+    bool dragMoved_ = false;
+    int dragStartX_ = 0;
+    int dragLastX_ = 0;
+    float dragStartScroll_ = 0.0f;
+    float dragVelIdx_ = 0.0f;
+
+    TouchButton menuBtns_[6]{};
+    TouchButton setBtns_[8]{};
+    TouchButton prevBtn_{};
+    TouchButton nextBtn_{};
+    TouchButton wireBtn_{};
+    TouchButton setIconBtn_{};
+    TouchButton devBtn_{};
+    TouchButton primaryBtn_{};
+    TouchButton secondaryBtn_{};
+    TouchButton backBtn_{};
+    TouchButton deleteBtn_{};
+    TouchButton offerBtns_[3]{};
+    TouchButton rouletteBtns_[2]{};
+    TouchButton socketBtns_[cfg::kMaxSockets]{};
+    TouchButton cancelSocketBtn_{};
 };
 
 } // namespace plat

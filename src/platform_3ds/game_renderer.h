@@ -4,6 +4,7 @@
 
 #include "core/light_show.h"
 #include "core/pinball_world.h"
+#include "core/save_system.h"
 #include "data/tuning.h"
 #include "platform_3ds/gfx_engine.h"
 #include "platform_3ds/pixel_font.h"
@@ -34,10 +35,30 @@ struct TopHudInfo {
     bool isRunSummary = false;
     int bossHullHearts = 3;
     int prepBallsLeft = 3;
+    bool attractMode = false;
+    core::ColorblindMode colorblind = core::ColorblindMode::Default;
+    char attractBanner[36]{};
 };
 
+inline u32 cbColor(u32 baseCol, core::ColorblindMode mode) {
+    if (mode == core::ColorblindMode::Deuteranopia) {
+        if (baseCol == pal::kCrimson) return pal::kAmber;
+        if (baseCol == pal::kCrimsonHi) return pal::kGoldHi;
+        if (baseCol == pal::kCrimsonDark) return pal::kBrassDark;
+        if (baseCol == pal::kVioletBright) return pal::kWhiteHi;
+        if (baseCol == pal::kVioletHi) return pal::kCyanHi;
+    } else if (mode == core::ColorblindMode::HighContrast) {
+        if (baseCol == pal::kCrimson) return pal::kCrimsonHi;
+        if (baseCol == pal::kAmber) return pal::kGoldHi;
+        if (baseCol == pal::kCyanBright) return pal::kCyanHi;
+        if (baseCol == pal::kVioletBright) return pal::kWhiteHi;
+        if (baseCol == pal::kSteelLight) return pal::kWhiteHi;
+    }
+    return baseCol;
+}
+
 /**
- * @brief 6-layer top-screen pinball renderer with damped follow-cam, end-pivoted flippers, and wireframes.
+ * @brief 6-layer top-screen pinball renderer with attract sweep, colorblind palette, and follow-cam.
  */
 class GameRenderer {
 public:
@@ -49,7 +70,7 @@ public:
     float cameraY() const { return cameraY_; }
 
     void updateCamera(const core::PinballWorld& world, const cfg::TuningConfig& tuning,
-                      float dtSec, bool focusSockets = false);
+                      float dtSec, bool focusSockets = false, bool attractMode = false);
 
     void renderTop(const GfxEngine& gfx, const PixelFont& font, const VfxEngine& vfx,
                    const core::PinballWorld& world, const core::LightShow& lightShow,
@@ -58,10 +79,24 @@ public:
                    const core::GameState* state = nullptr) const;
 
 private:
+    void drawTableHardware(const GfxEngine& gfx, const core::PinballWorld& world,
+                           core::ColorblindMode cb, float boardX, float boardY) const;
+    void drawOverheadWireformAndBalls(const GfxEngine& gfx, const core::PinballWorld& world,
+                                      float boardX, float boardY) const;
+    void drawTrailsAndWireframes(const GfxEngine& gfx, const core::PinballWorld& world,
+                                 bool showWireframes, core::ColorblindMode cb,
+                                 float boardX, float boardY) const;
     void drawMountedPieces(const GfxEngine& gfx, const core::PinballWorld& world,
                            const core::GameState* state, float boardX, float boardY) const;
     void drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
-                       const core::BossSystem* boss, float boardX, float boardY) const;
+                       const core::BossSystem* boss, const TopHudInfo& hud,
+                       float boardX, float boardY) const;
+    void drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
+                          const core::PinballWorld& world, const cfg::TuningConfig& tuning,
+                          const TopHudInfo& hud, const core::BossSystem* boss) const;
+    void drawAttractOverlay(const GfxEngine& gfx, const PixelFont& font,
+                            const TopHudInfo& hud) const;
+
     float cameraY_ = 0.0f;
     float animTimeSec_ = 0.0f;
     CameraMode mode_ = CameraMode::Follow;
