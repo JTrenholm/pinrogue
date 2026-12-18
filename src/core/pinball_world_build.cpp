@@ -126,31 +126,19 @@ void PinballWorld::buildTableGeometry() {
         });
     }
 
-    // Rounded rubber bumper posts
+    // Rounded rubber bumper posts & bumpers
     for (int i = 0; i < t.postCount; ++i) {
         const auto& p = t.posts[i];
-        b2CircleShape circ;
-        circ.m_p = toMeters(p.posPx);
-        circ.m_radius = cfg::pxToM(p.radiusPx);
-        b2FixtureDef pf;
-        pf.shape = &circ;
-        pf.restitution = 0.65f;
-        pf.friction = 0.04f;
+        b2CircleShape circ; circ.m_p = toMeters(p.posPx); circ.m_radius = cfg::pxToM(p.radiusPx);
+        b2FixtureDef pf; pf.shape = &circ; pf.restitution = 0.65f; pf.friction = 0.04f;
         pf.userData.pointer = packFixtureData(FixtureKind::Post, i);
         groundBody_->CreateFixture(&pf);
         circleFixtures_.push_back({p.posPx.x, p.posPx.y, p.radiusPx, static_cast<uint8_t>(WireKind::Post)});
     }
-
-    // Bumpers
     for (int i = 0; i < t.bumperCount; ++i) {
         const auto& b = t.bumpers[i];
-        b2CircleShape circ;
-        circ.m_p = toMeters(b.posPx);
-        circ.m_radius = cfg::pxToM(b.radiusPx);
-        b2FixtureDef bf;
-        bf.shape = &circ;
-        bf.restitution = 0.85f;
-        bf.friction = 0.02f;
+        b2CircleShape circ; circ.m_p = toMeters(b.posPx); circ.m_radius = cfg::pxToM(b.radiusPx);
+        b2FixtureDef bf; bf.shape = &circ; bf.restitution = 0.85f; bf.friction = 0.02f;
         bf.userData.pointer = packFixtureData(FixtureKind::Bumper, i);
         groundBody_->CreateFixture(&bf);
         bumperSnaps_[i] = {b.posPx.x, b.posPx.y, b.radiusPx, b.isAmber, 0.0f, 0.0f};
@@ -191,47 +179,47 @@ void PinballWorld::buildTableGeometry() {
                               t.spinner.halfW, t.spinner.halfH, 0.0f, WireKind::Spinner);
     }
 
-    // Overhead wireform ramp entrance sensor
-    if (t.ramp.enabled && t.ramp.ptCount >= 2) {
+    // Overhead wireform ramp entrance sensors & rotating gear hazards
+    for (int r = 0; r < t.rampCount && r < data::kMaxRamps; ++r) {
+        const auto& ramp = t.ramps[r];
+        if (!ramp.enabled || ramp.ptCount < 2) continue;
         b2PolygonShape rampBox;
-        rampBox.SetAsBox(cfg::pxToM(t.ramp.entryHalfW), cfg::pxToM(t.ramp.entryHalfH),
-                         toMeters(t.ramp.entryCenterPx), 0.0f);
-        b2FixtureDef rf;
-        rf.shape = &rampBox;
-        rf.isSensor = true;
-        rf.userData.pointer = packFixtureData(FixtureKind::RampEntry, 0);
+        rampBox.SetAsBox(cfg::pxToM(ramp.entryHalfW), cfg::pxToM(ramp.entryHalfH), toMeters(ramp.entryCenterPx), 0.0f);
+        b2FixtureDef rf; rf.shape = &rampBox; rf.isSensor = true;
+        rf.userData.pointer = packFixtureData(FixtureKind::RampEntry, r);
         groundBody_->CreateFixture(&rf);
-        appendOrientedBoxWire(polygonFixtures_, t.ramp.entryCenterPx.x, t.ramp.entryCenterPx.y,
-                              t.ramp.entryHalfW, t.ramp.entryHalfH, 0.0f, WireKind::RampEntry);
+        appendOrientedBoxWire(polygonFixtures_, ramp.entryCenterPx.x, ramp.entryCenterPx.y,
+                              ramp.entryHalfW, ramp.entryHalfH, 0.0f, WireKind::RampEntry);
+    }
+    for (int g = 0; g < t.gearCount && g < data::kMaxGears; ++g) {
+        const auto& gr = t.gears[g];
+        b2CircleShape circ; circ.m_p = toMeters(gr.centerPx); circ.m_radius = cfg::pxToM(gr.radiusPx);
+        b2FixtureDef gf; gf.shape = &circ; gf.restitution = 0.72f; gf.friction = 0.05f;
+        gf.userData.pointer = packFixtureData(FixtureKind::GearHazard, g);
+        groundBody_->CreateFixture(&gf);
+        gearSnaps_[g] = {gr.centerPx.x, gr.centerPx.y, gr.radiusPx, 0.0f, 0.0f};
+        circleFixtures_.push_back({gr.centerPx.x, gr.centerPx.y, gr.radiusPx, static_cast<uint8_t>(WireKind::GearHazard)});
+    }
+    if (t.hasWarpPair) {
+        circleFixtures_.push_back({t.warpA.x, t.warpA.y, t.warpRadiusPx, static_cast<uint8_t>(WireKind::WarpPortal)});
+        circleFixtures_.push_back({t.warpB.x, t.warpB.y, t.warpRadiusPx, static_cast<uint8_t>(WireKind::WarpPortal)});
     }
 
-    // Top 3-lane rollover sensors
     for (int i = 0; i < t.rolloverCount; ++i) {
         const auto& r = t.rollovers[i];
-        b2PolygonShape box;
-        box.SetAsBox(cfg::pxToM(r.halfW), cfg::pxToM(r.halfH), toMeters(r.centerPx), 0.0f);
-        b2FixtureDef rf;
-        rf.shape = &box;
-        rf.isSensor = true;
+        b2PolygonShape box; box.SetAsBox(cfg::pxToM(r.halfW), cfg::pxToM(r.halfH), toMeters(r.centerPx), 0.0f);
+        b2FixtureDef rf; rf.shape = &box; rf.isSensor = true;
         rf.userData.pointer = packFixtureData(FixtureKind::Rollover, i);
         groundBody_->CreateFixture(&rf);
-        appendOrientedBoxWire(polygonFixtures_, r.centerPx.x, r.centerPx.y,
-                              r.halfW, r.halfH, 0.0f, WireKind::Rollover);
+        appendOrientedBoxWire(polygonFixtures_, r.centerPx.x, r.centerPx.y, r.halfW, r.halfH, 0.0f, WireKind::Rollover);
     }
-
-    // 3 Drop Targets (retractable colliders)
     for (int i = 0; i < t.dropTargetCount; ++i) {
         const auto& dt = t.dropTargets[i];
-        b2PolygonShape box;
-        box.SetAsBox(cfg::pxToM(dt.halfW), cfg::pxToM(dt.halfH), toMeters(dt.centerPx), dt.angleRad);
-        b2FixtureDef df;
-        df.shape = &box;
-        df.restitution = 0.55f;
-        df.friction = 0.05f;
+        b2PolygonShape box; box.SetAsBox(cfg::pxToM(dt.halfW), cfg::pxToM(dt.halfH), toMeters(dt.centerPx), dt.angleRad);
+        b2FixtureDef df; df.shape = &box; df.restitution = 0.55f; df.friction = 0.05f;
         df.userData.pointer = packFixtureData(FixtureKind::DropTarget, i);
         dropTargetFixtures_[i] = groundBody_->CreateFixture(&df);
-        appendOrientedBoxWire(polygonFixtures_, dt.centerPx.x, dt.centerPx.y,
-                              dt.halfW, dt.halfH, dt.angleRad, WireKind::DropTarget);
+        appendOrientedBoxWire(polygonFixtures_, dt.centerPx.x, dt.centerPx.y, dt.halfW, dt.halfH, dt.angleRad, WireKind::DropTarget);
     }
 
     // Walled upper alcoves (hole sensor + solid lock gate collider)
@@ -285,14 +273,15 @@ void PinballWorld::buildTableGeometry() {
         kickbackFixture_ = groundBody_->CreateFixture(&kf);
     }
 
-    // End-pivoted dynamic flippers
-    const data::FlipperDef fDefs[2] = {t.leftFlipper, t.rightFlipper};
-    for (int i = 0; i < 2; ++i) {
+    // End-pivoted dynamic flippers (2 main + optional upper 3rd flipper)
+    flipperCount_ = t.hasUpperFlipper ? data::kMaxFlippers : 2;
+    const data::FlipperDef fDefs[data::kMaxFlippers] = {t.leftFlipper, t.rightFlipper, t.upperFlipper};
+    for (int i = 0; i < flipperCount_; ++i) {
         const auto& fd = fDefs[i];
         const float dir = fd.isRight ? -1.0f : 1.0f;
         const float len = cfg::pxToM(fd.lengthPx);
-        const float rBase = cfg::pxToM(5.5f);
-        const float rTip = cfg::pxToM(3.2f);
+        const float rBase = cfg::pxToM((i < 2) ? 5.5f : 4.6f);
+        const float rTip = cfg::pxToM((i < 2) ? 3.2f : 2.8f);
 
         b2BodyDef bd;
         bd.type = b2_dynamicBody;
@@ -322,13 +311,11 @@ void PinballWorld::buildTableGeometry() {
         jd.bodyB = flippers_[i].body;
         jd.localAnchorA = toMeters(fd.pivotPx);
         jd.localAnchorB.Set(0.0f, 0.0f);
-        jd.referenceAngle = 0.0f;
         jd.enableLimit = true;
         jd.lowerAngle = std::min(fd.restAngleRad, fd.activeAngleRad);
         jd.upperAngle = std::max(fd.restAngleRad, fd.activeAngleRad);
         jd.enableMotor = true;
         jd.maxMotorTorque = tuning_.flipperMaxTorqueNm * kFlipperTorqueScale;
-        jd.motorSpeed = 0.0f;
         flippers_[i].joint = static_cast<b2RevoluteJoint*>(world_->CreateJoint(&jd));
 
         flipperSnaps_[i] = {fd.pivotPx.x, fd.pivotPx.y, fd.restAngleRad, fd.lengthPx, fd.isRight, false};

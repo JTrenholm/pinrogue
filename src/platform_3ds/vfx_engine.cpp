@@ -134,15 +134,18 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
             }
             case core::EventType::CardCast: {
                 struct CastFx { u32 c0; u32 c1; const char* lbl; };
-                static constexpr CastFx kFx[6] = {
+                static constexpr CastFx kFx[9] = {
                     { pal::kCyanBright,   pal::kCyanHi,   "VOLT!" },
                     { pal::kVioletBright, pal::kVioletHi, "SPLIT!" },
                     { pal::kAmber,        pal::kGoldHi,   "MAGNET!" },
                     { pal::kCyanBright,   pal::kGoldHi,   "OVERCLOCK!" },
                     { pal::kCyanBright,   pal::kWhiteHi,  "AEGIS!" },
-                    { pal::kGoldHi,       pal::kAmber,    "GOLD!" }
+                    { pal::kGoldHi,       pal::kAmber,    "GOLD!" },
+                    { pal::kCyanBright,   pal::kGoldHi,   "NOVA!" },
+                    { pal::kVioletBright, pal::kCyanHi,   "TURRET!" },
+                    { pal::kCrimsonHi,    pal::kGoldHi,   "PACT!" }
                 };
-                const CastFx& fx = kFx[(e.tag < 6) ? e.tag : 2];
+                const CastFx& fx = kFx[(e.tag < 9) ? e.tag : 2];
                 spawnShockwave(e.xPx, e.yPx, 0.40f, 3.00f, 0.38f, fx.c1);
                 for (int k = 0; k < 16; ++k) {
                     float ang = (kTwoPi / 16.0f) * static_cast<float>(k);
@@ -180,13 +183,14 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 break;
             }
             case core::EventType::PortalEntered: {
-                spawnBurst(rng, e.xPx, e.yPx, 24, 95.0f, 225.0f, 0.0f, kTwoPi,
-                           0.28f, 0.58f, 1.25f, pal::kVioletBright, pal::kCyanHi, 50.0f);
-                spawnShockwave(e.xPx, e.yPx, 0.40f, 2.40f, 0.30f, pal::kVioletBright);
-                spawnShockwave(e.xPx, e.yPx, 0.30f, 1.90f, 0.24f, pal::kCyanHi);
-                addTrauma(0.48f * intensity);
-                spawnText(e.xPx, e.yPx - 14.0f, -44.0f, 0.85f, 2, pal::kVioletHi,
-                          (e.tag == 2u) ? "CLEAR!" : "DIVE!");
+                spawnBurst(rng, e.xPx, e.yPx, (e.tag == 3u) ? 14 : 24, 95.0f, 225.0f, 0.0f, kTwoPi,
+                           0.24f, 0.50f, 1.15f, pal::kVioletBright, pal::kCyanHi, 50.0f);
+                spawnShockwave(e.xPx, e.yPx, 0.35f, 2.10f, 0.26f, pal::kVioletBright);
+                if (e.tag != 3u) spawnShockwave(e.xPx, e.yPx, 0.30f, 1.90f, 0.24f, pal::kCyanHi);
+                addTrauma((e.tag == 3u) ? 0.26f : (0.48f * intensity));
+                const char* txt = (e.tag == 3u) ? "WARP!" : ((e.tag == 2u) ? "CLEAR!" : "DIVE!");
+                spawnText(e.xPx, e.yPx - 14.0f, -44.0f, 0.78f, (e.tag == 3u) ? 1 : 2,
+                          (e.tag == 3u) ? pal::kCyanBright : pal::kVioletHi, "%s", txt);
                 break;
             }
             case core::EventType::NudgeWarn: {

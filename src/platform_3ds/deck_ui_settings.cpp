@@ -130,7 +130,11 @@ void DeckUi::fillAttractBanner(char* outBuf, size_t outSize) const {
 void DeckUi::startNewRunFlow(core::GameState& state, core::PinballWorld& world,
                               core::BossSystem& boss, core::Rng& rng) {
     boss.reset();
-    world.reset();
+    if (world.table().biomeId != data::BiomeId::ArcadeCrypt) {
+        world.init(data::getArcadeCryptTable(), world.tuning());
+    } else {
+        world.reset();
+    }
     state.beginNewRun(rng, selectedBall_);
     focusedCard_ = lastSnappedCard_ = 0;
     carouselScroll_.value = carouselScroll_.target = carouselScroll_.velocity = 0.0f;

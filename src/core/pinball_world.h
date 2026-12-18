@@ -14,12 +14,7 @@
 
 namespace core {
 
-enum class BallType : uint8_t {
-    Silver = 0,
-    Volt,
-    Iron,
-    Mini
-};
+enum class BallType : uint8_t { Silver = 0, Volt, Iron, Mini };
 
 struct PinballInput {
     bool leftFlipper = false;
@@ -42,6 +37,7 @@ struct BallSnapshot {
     bool captured = false;
     bool inPlayfield = false;
     bool onRail = false;
+    int8_t activeRampIdx = -1;
     float railProgress = 0.0f;
     bool rescuing = false;
     float rescueProgress01 = 0.0f;
@@ -80,42 +76,22 @@ struct SlingshotSnapshot {
     float flashTimer = 0.0f;
 };
 
+struct GearSnapshot {
+    float xPx = 0.0f;
+    float yPx = 0.0f;
+    float radiusPx = 13.0f;
+    float angleRad = 0.0f;
+    float flashTimer = 0.0f;
+};
+
 enum class WireKind : uint8_t {
-    Wall = 0,
-    OneWayGate,
-    Bumper,
-    Slingshot,
-    Flipper,
-    Ball,
-    Hole,
-    Spinner,
-    Rollover,
-    DropTarget,
-    AlcoveGate,
-    Post,
-    RampEntry
+    Wall = 0, OneWayGate, Bumper, Slingshot, Flipper, Ball, Hole, Spinner,
+    Rollover, DropTarget, AlcoveGate, Post, RampEntry, GearHazard, WarpPortal
 };
 
-struct WireSegment {
-    float x1 = 0.0f;
-    float y1 = 0.0f;
-    float x2 = 0.0f;
-    float y2 = 0.0f;
-    uint8_t kind = 0;
-};
-
-struct WireCircle {
-    float x = 0.0f;
-    float y = 0.0f;
-    float radius = 0.0f;
-    uint8_t kind = 0;
-};
-
-struct WirePoly {
-    data::Vec2 verts[8]{};
-    int count = 0;
-    uint8_t kind = 0;
-};
+struct WireSegment { float x1 = 0.0f, y1 = 0.0f, x2 = 0.0f, y2 = 0.0f; uint8_t kind = 0; };
+struct WireCircle  { float x = 0.0f, y = 0.0f, radius = 0.0f; uint8_t kind = 0; };
+struct WirePoly    { data::Vec2 verts[8]{}; int count = 0; uint8_t kind = 0; };
 
 class PinballWorld {
 public:
@@ -160,6 +136,7 @@ public:
     constexpr int maxBalls() const { return cfg::kMaxBalls; }
     const BallSnapshot& ball(int i) const { return ballSnaps_[i]; }
 
+    int flipperCount() const { return flipperCount_; }
     const FlipperSnapshot& leftFlipper() const { return flipperSnaps_[0]; }
     const FlipperSnapshot& rightFlipper() const { return flipperSnaps_[1]; }
     const FlipperSnapshot& flipper(int i) const { return flipperSnaps_[i]; }
@@ -169,6 +146,10 @@ public:
 
     int slingshotCount() const { return table_ ? table_->slingshotCount : 0; }
     const SlingshotSnapshot& slingshot(int i) const { return slingshotSnaps_[i]; }
+
+    int gearCount() const { return table_ ? table_->gearCount : 0; }
+    const GearSnapshot& gear(int i) const { return gearSnaps_[i]; }
+    float warpFlashTimer(int i) const { return (i >= 0 && i < 2) ? warpFlashTimer_[i] : 0.0f; }
 
     bool rolloverLit(int i) const;
     int rolloverLitCount() const;
@@ -199,14 +180,10 @@ public:
 
 private:
     enum class HitKind : uint8_t {
-        Bumper = 0, Slingshot, Spinner, Hole, Rollover, DropTarget, RampEntry, Kickback
+        Bumper = 0, Slingshot, Spinner, Hole, Rollover, DropTarget, RampEntry, Kickback, GearHazard
     };
 
-    struct PendingHit {
-        HitKind kind = HitKind::Bumper;
-        int ballIndex = -1;
-        int targetIndex = -1;
-    };
+    struct PendingHit { HitKind kind = HitKind::Bumper; int ballIndex = -1; int targetIndex = -1; };
 
     struct BallSlot {
         b2Body* body = nullptr;
@@ -220,10 +197,12 @@ private:
         float captureTimer = 0.0f;
         float holeCooldown = 0.0f;
         bool onRail = false;
+        int activeRampIdx = -1;
         float railProgress = 0.0f;
         float railSpeedU = 0.78f;
         float railCooldown = 0.0f;
         int railTickStep = 0;
+        float warpCooldown = 0.0f;
         bool rescuing = false;
         float rescueTimer = 0.0f;
         data::Vec2 rescueStartPx{};
@@ -254,7 +233,7 @@ private:
     enum class FixtureKind : uint8_t {
         Wall = 0, OneWayGate, Bumper, Slingshot, Spinner, Hole,
         Flipper, Ball, Rollover, DropTarget, AlcoveGate, Post, RampEntry,
-        CenterPost, Kickback
+        CenterPost, Kickback, GearHazard
     };
 
     static constexpr uintptr_t packFixtureData(FixtureKind kind, int index) {
@@ -290,12 +269,16 @@ private:
     b2Body* groundBody_ = nullptr;
     BallSlot balls_[cfg::kMaxBalls]{};
     BallSnapshot ballSnaps_[cfg::kMaxBalls]{};
-    FlipperSlot flippers_[2]{};
-    FlipperSnapshot flipperSnaps_[2]{};
+    FlipperSlot flippers_[data::kMaxFlippers]{};
+    FlipperSnapshot flipperSnaps_[data::kMaxFlippers]{};
+    int flipperCount_ = 2;
     BumperSnapshot bumperSnaps_[data::kMaxBumpers]{};
     float bumperCooldowns_[data::kMaxBumpers]{};
     SlingshotSnapshot slingshotSnaps_[data::kMaxSlingshots]{};
     float slingCooldowns_[data::kMaxSlingshots]{};
+    GearSnapshot gearSnaps_[data::kMaxGears]{};
+    float gearCooldowns_[data::kMaxGears]{};
+    float warpFlashTimer_[2]{};
     bool rolloverLit_[data::kMaxRollovers]{};
     float rolloverCooldowns_[data::kMaxRollovers]{};
     bool dropTargetDown_[data::kMaxDropTargets]{};

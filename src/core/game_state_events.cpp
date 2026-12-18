@@ -173,50 +173,70 @@ bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss,
     else if (def->op == data::EffectOp::OverclockBall) tag = 3;
     else if (def->op == data::EffectOp::RaiseAegisPost) tag = 4;
     else if (def->op == data::EffectOp::CoinBurstHit) tag = 5;
+    else if (def->op == data::EffectOp::NovaBlast) tag = 6;
+    else if (def->op == data::EffectOp::CastTurretSalvo) tag = 7;
+    else if (def->op == data::EffectOp::CursedPactCast) tag = 8;
     bus.push({EventType::CardCast, fx, fy, 1.0f, handIdx, tag});
 
     switch (def->op) {
         case data::EffectOp::VoltSurge:
-            if (world.activeBallCount() == 0) {
-                world.spawnPlayfieldBall(world.table().centerlineX, 220.0f, 0.0f, -9.0f, BallType::Volt);
-            }
+            if (world.activeBallCount() == 0) world.spawnPlayfieldBall(world.table().centerlineX, 220.0f, 0.0f, -9.0f, BallType::Volt);
             voltTimer_ = def->valueA;
             if (phase() == RunPhase::BossBattle && boss.isActive()) {
                 r.runBossDamage += boss.dealExternalDamage(static_cast<int>(def->valueB), fx, fy, 0x1u, bus);
-                if (boss.isDefeated()) setStatus("VOLT SHATTERED BOSS!");
-            } else {
-                setStatus("VOLT SURGE!");
-            }
+                setStatus(boss.isDefeated() ? "VOLT SHATTERED BOSS!" : "VOLT SURGE!");
+            } else setStatus("VOLT SURGE!");
             break;
         case data::EffectOp::SpawnMiniSplit:
             if (world.activeBallCount() < cfg::kMaxBalls) {
                 const float sx = primary ? std::max(24.0f, std::min(214.0f, fx + ((fx < 119.0f) ? 12.0f : -12.0f))) : kick.x;
-                const float sy = primary ? std::max(44.0f, fy - 4.0f) : kick.y;
-                world.spawnPlayfieldBall(sx, sy, (fx < 119.0f) ? 2.6f : -2.6f, -4.8f, BallType::Mini, false);
+                world.spawnPlayfieldBall(sx, primary ? std::max(44.0f, fy - 4.0f) : kick.y, (fx < 119.0f) ? 2.6f : -2.6f, -4.8f, BallType::Mini, false);
             }
             setStatus("SPLIT MINI BALL!");
             break;
-        case data::EffectOp::MagnetField:
-            magnetTimer_ = def->valueA;
-            setStatus("MAGNET FIELD ACTIVE!");
-            break;
-        case data::EffectOp::OverclockBall:
-            overclockActive_ = true;
-            setStatus("OVERCLOCK! 1.4X SPD + 2X XP");
-            break;
+        case data::EffectOp::MagnetField:  magnetTimer_ = def->valueA; setStatus("MAGNET FIELD ACTIVE!"); break;
+        case data::EffectOp::OverclockBall: overclockActive_ = true; setStatus("OVERCLOCK! 1.4X SPD + 2X XP"); break;
         case data::EffectOp::RaiseAegisPost:
-            world.triggerCenterPost(def->valueA, bus);
-            world.setKickbackArmed(true);
+            world.triggerCenterPost(def->valueA, bus); world.setKickbackArmed(true);
             setStatus("AEGIS POST + KICKBACK!");
             break;
         case data::EffectOp::CoinBurstHit: {
             const int gain = std::max(15, world.comboCount() * static_cast<int>(def->valueA));
-            addCoins(gain);
-            setStatus("GOLD BURST! +%d COINS", gain);
+            addCoins(gain); setStatus("GOLD BURST! +%d COINS", gain);
             break;
         }
-        default:
+        case data::EffectOp::NovaBlast:
+            addXp(25);
+            if (phase() == RunPhase::BossBattle && boss.isActive()) {
+                BossStepResult tmp{};
+                r.runBossDamage += boss.dealExternalDamage(static_cast<int>(def->valueA), fx, fy, 0x1u, bus);
+                boss.shockNearestMinion(static_cast<int>(def->valueB), fx, fy, bus, tmp);
+                boss.shockNearestMinion(static_cast<int>(def->valueB), fx, fy, bus, tmp);
+                r.runMinionsKilled += tmp.minionsKilled; addXp(tmp.xpEarned); addCoins(tmp.coinsEarned);
+                setStatus("NOVA BLAST! %d DMG!", static_cast<int>(def->valueA));
+            } else { world.addCombo(2, 4.0f); setStatus("NOVA BLAST! +25XP +2X!"); }
             break;
+        case data::EffectOp::CastTurretSalvo:
+            if (phase() == RunPhase::BossBattle && boss.isActive()) {
+                BossStepResult tmp{};
+                const int shotDmg = static_cast<int>(def->valueA), shots = std::max(1, static_cast<int>(def->valueB));
+                r.runBossDamage += boss.dealExternalDamage(shotDmg * shots, boss.xPx(), boss.yPx(), 0x2u, bus);
+                boss.shockNearestMinion(shotDmg, fx, fy, bus, tmp);
+                r.runMinionsKilled += tmp.minionsKilled;
+                setStatus("TURRET SALVO! %dX%d DMG!", shots, shotDmg);
+            } else { addXp(30); addCoins(10); world.addCombo(2, 4.0f); setStatus("TURRET SALVO! +30XP +10C"); }
+            break;
+        case data::EffectOp::CursedPactCast:
+            addCoins(static_cast<int>(def->valueB));
+            if (phase() == RunPhase::BossBattle && boss.isActive()) {
+                r.runBossDamage += boss.dealExternalDamage(static_cast<int>(def->valueA), fx, fy, 0x4u, bus);
+                setStatus("CURSED PACT! %d DMG +25C", static_cast<int>(def->valueA));
+            } else {
+                addXp(60); r.dread01 = std::min(0.95f, r.dread01 + 0.18f);
+                setStatus("PACT! +60XP +25C (+DREAD)");
+            }
+            break;
+        default: break;
     }
     (void)rng;
     return true;

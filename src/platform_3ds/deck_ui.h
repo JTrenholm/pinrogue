@@ -170,4 +170,9 @@ private:
     TouchButton cancelSocketBtn_{};
 };
 
+bool hasDedicatedCardSprite(const data::ItemDef& def, size_t& outSpriteIdx);
+size_t itemIconSpriteForDef(const data::ItemDef& def);
+void drawCardArt(const GfxEngine& gfx, const data::ItemDef& def, float cx, float cy,
+                 float scale, float angleRad, float depth, bool ready, bool isFocused);
+
 } // namespace plat

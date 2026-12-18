@@ -99,17 +99,12 @@ void pushUiClick(core::EventBus& bus, uint8_t tag = 0) {
 } // namespace
 
 void DevMenu::init() {
-    open_ = false;
-    waitTouchRelease_ = false;
-    page_ = 0;
-    activePreset_ = 0;
-    hintText_ = kDefaultHint;
-    bannerTimer_ = 0.0f;
-    bannerText_[0] = '\0';
+    open_ = false; waitTouchRelease_ = false;
+    page_ = 0; activePreset_ = 0;
+    hintText_ = kDefaultHint; bannerTimer_ = 0.0f; bannerText_[0] = '\0';
 
     prevBtn_.init(10.0f, 8.0f, 48.0f, 20.0f, "PREV", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     nextBtn_.init(262.0f, 8.0f, 48.0f, 20.0f, "NEXT", sprites_panel_9slice_idx, 1, pal::kCyanHi);
-
     presetBtns_[0].init(10.0f, 31.0f, 96.0f, 20.0f, "ARCADE", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     presetBtns_[1].init(112.0f, 31.0f, 96.0f, 20.0f, "HEAVY", sprites_panel_9slice_idx, 1, pal::kSteelLight);
     presetBtns_[2].init(214.0f, 31.0f, 96.0f, 20.0f, "FLOATY", sprites_panel_9slice_idx, 1, pal::kSteelLight);
@@ -120,10 +115,11 @@ void DevMenu::init() {
         plusBtns_[r].init(270.0f, rowY, 34.0f, 19.0f, "+", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     }
 
-    wireBtn_.init(10.0f, 179.0f, 72.0f, 22.0f, "WIRE", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    godBtn_.init(86.0f, 179.0f, 72.0f, 22.0f, "GOD", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    sfxBtn_.init(162.0f, 179.0f, 72.0f, 22.0f, "SFX*", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    bossBtn_.init(238.0f, 179.0f, 72.0f, 22.0f, "BOSS", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
+    wireBtn_.init(10.0f, 179.0f, 52.0f, 22.0f, "WIRE", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    godBtn_.init(65.0f, 179.0f, 48.0f, 22.0f, "GOD", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    sfxBtn_.init(116.0f, 179.0f, 48.0f, 22.0f, "SFX*", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    biomeBtn_.init(167.0f, 179.0f, 84.0f, 22.0f, "CRYPT", sprites_panel_gold_9slice_idx, 1, pal::kCyanHi);
+    bossBtn_.init(254.0f, 179.0f, 56.0f, 22.0f, "BOSS", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
 
     saveBtn_.init(10.0f, 204.0f, 96.0f, 26.0f, "SAVE", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     saveBtn_.pressedTint = pal::kAmber;
@@ -131,17 +127,13 @@ void DevMenu::init() {
     backBtn_.init(214.0f, 204.0f, 96.0f, 26.0f, "BACK", sprites_panel_9slice_idx, 1, pal::kCyanHi);
 }
 
-bool DevMenu::consumeJumpBoss() {
-    const bool req = jumpBossRequested_;
-    jumpBossRequested_ = false;
-    return req;
+void DevMenu::setCurrentBiome(data::BiomeId b) { selectedBiome_ = b; biomeBtn_.label = data::biomeShortName(b); }
+bool DevMenu::consumeJumpBoss() { const bool r = jumpBossRequested_; jumpBossRequested_ = false; return r; }
+bool DevMenu::consumeJumpBiome(data::BiomeId& outBiome) {
+    if (!jumpBiomeRequested_) return false;
+    jumpBiomeRequested_ = false; outBiome = selectedBiome_; return true;
 }
-
-void DevMenu::setOpen(bool open) {
-    open_ = open;
-    waitTouchRelease_ = open;
-    clearButtonStates();
-}
+void DevMenu::setOpen(bool open) { open_ = open; waitTouchRelease_ = open; clearButtonStates(); }
 
 void DevMenu::clearButtonStates() {
     resetButtonInteraction(prevBtn_);
@@ -149,7 +141,7 @@ void DevMenu::clearButtonStates() {
     for (int p = 0; p < kPresetCount; ++p) resetButtonInteraction(presetBtns_[p]);
     for (int r = 0; r < kRowsPerPage; ++r) { resetButtonInteraction(minusBtns_[r]); resetButtonInteraction(plusBtns_[r]); }
     resetButtonInteraction(wireBtn_); resetButtonInteraction(godBtn_);
-    resetButtonInteraction(sfxBtn_);  resetButtonInteraction(bossBtn_);
+    resetButtonInteraction(sfxBtn_);  resetButtonInteraction(biomeBtn_); resetButtonInteraction(bossBtn_);
     resetButtonInteraction(saveBtn_); resetButtonInteraction(resetBtn_); resetButtonInteraction(backBtn_);
 }
 
@@ -173,6 +165,8 @@ void DevMenu::syncToggleLabels(const cfg::TuningConfig& tuning) {
     sfxBtn_.label = tuning.sfxEnabled ? "SFX*" : "SFX";
     sfxBtn_.panelSpriteIdx = tuning.sfxEnabled ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx;
     sfxBtn_.labelColor = tuning.sfxEnabled ? pal::kCyanHi : pal::kAmber;
+
+    biomeBtn_.label = data::biomeShortName(selectedBiome_);
 }
 
 bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
@@ -243,6 +237,15 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
         tuning.sfxEnabled = !tuning.sfxEnabled;
         hintText_ = "SFX: TOGGLE SYNTH SOUND EFFECTS";
         changed = true;
+        pushUiClick(bus);
+    }
+    if (biomeBtn_.update(touchDown, tx, ty, dtSec)) {
+        selectedBiome_ = static_cast<data::BiomeId>((static_cast<int>(selectedBiome_) + 1) % data::kBiomeCount);
+        biomeBtn_.label = data::biomeShortName(selectedBiome_);
+        jumpBiomeRequested_ = true;
+        std::snprintf(bannerText_, sizeof(bannerText_), "BIOME: %s", data::biomeShortName(selectedBiome_));
+        bannerTimer_ = 1.6f;
+        hintText_ = "WARPED BIOME! TAP BOSS TO TEST BOSS";
         pushUiClick(bus);
     }
     if (bossBtn_.update(touchDown, tx, ty, dtSec)) {
@@ -316,6 +319,7 @@ void DevMenu::draw(const GfxEngine& gfx, const PixelFont& font,
     wireBtn_.draw(gfx, font, 0.60f);
     godBtn_.draw(gfx, font, 0.60f);
     sfxBtn_.draw(gfx, font, 0.60f);
+    biomeBtn_.draw(gfx, font, 0.60f);
     bossBtn_.draw(gfx, font, 0.60f);
 
     saveBtn_.draw(gfx, font, 0.60f);

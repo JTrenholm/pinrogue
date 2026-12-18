@@ -57,6 +57,8 @@ public:
     void cancelPendingSocketPiece(EventBus& bus);
 
     void debugJumpToBoss(PinballWorld& world, BossSystem& boss, EventBus& bus);
+    void debugJumpToBiome(data::BiomeId biome, PinballWorld& world, BossSystem& boss,
+                          const cfg::TuningConfig& baseTuning, EventBus& bus);
     bool castHandCard(int handIdx, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
     void devFillAndChargeDeck(EventBus& bus);
     void handleDiveSacrifice(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
@@ -108,7 +110,7 @@ private:
     void enterBossBattle(PinballWorld& world, BossSystem& boss, bool enragedBarrier, EventBus& bus);
     void completeBossVictory(BossSystem& boss, EventBus& bus, Rng& rng);
     void handleRunDefeat();
-    void prepareFloorLaunch(PinballWorld& world, data::FloorMutatorId mutatorId);
+    void prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId, data::FloorMutatorId mutatorId);
     BossDamageModifiers buildBossDamageModifiers(const PinballWorld& world) const;
 
     struct PendingSocketPlacement {

@@ -158,7 +158,8 @@ int main() {
         if (kDown & KEY_SELECT) {
             if ((kHeld & KEY_L) && (kHeld & KEY_R)) {
                 devMenu.toggle();
-                if (!devMenu.isOpen()) deckUi->notifyPhaseChanged();
+                if (devMenu.isOpen()) devMenu.setCurrentBiome(world->table().biomeId);
+                else deckUi->notifyPhaseChanged();
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
             } else if (deckUi->isInRun() && !devMenu.isOpen()) {
                 renderer.toggleCameraMode();
@@ -201,6 +202,15 @@ int main() {
                 world->applyTuning(gameState.effectiveTuning(effectiveBase, *world));
                 deckUi->syncWireLabel(tuning.showWireframes);
             }
+            data::BiomeId nextBiome = data::BiomeId::ArcadeCrypt;
+            if (devMenu.consumeJumpBiome(nextBiome)) {
+                if (deckUi->isInRun()) {
+                    gameState.debugJumpToBiome(nextBiome, *world, bossSystem, effectiveBase, bus);
+                } else {
+                    bossSystem.reset();
+                    world->init(data::getTableForBiome(nextBiome), effectiveBase);
+                }
+            }
             if (devMenu.consumeJumpBoss() && deckUi->isInRun()) {
                 gameState.debugJumpToBoss(*world, bossSystem, bus);
                 deckUi->notifyPhaseChanged();
@@ -212,7 +222,10 @@ int main() {
                                                          gameState, *world, bossSystem, tuning,
                                                          settings, bus, rng);
             if (act.exitApp) break;
-            if (act.openDev) devMenu.setOpen(true);
+            if (act.openDev) {
+                devMenu.setOpen(true);
+                devMenu.setCurrentBiome(world->table().biomeId);
+            }
             if (act.settingsChanged) {
                 sfx.setMasterVolume(settings.sfxVolume01);
                 renderer.setCameraMode((settings.defaultCameraMode != 0) ? plat::CameraMode::LowerLock

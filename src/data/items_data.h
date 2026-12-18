@@ -70,14 +70,23 @@ enum class EffectOp : uint8_t {
     BumperChainArc,
     BumperCoinMint,
     BarrierStunBonus,
-    AutoTurretFire
+    AutoTurretFire,
+    NovaBlast,
+    CastTurretSalvo,
+    CursedPactCast,
+    SocketSawblade,
+    SocketGravWell,
+    SocketCoinMint
 };
 
 enum class TablePieceKind : uint8_t {
     None = 0,
     TeslaCoil,
     RailBooster,
-    ChainSpinner
+    ChainSpinner,
+    Sawblade,
+    GravWell,
+    CoinMint
 };
 
 struct ItemDef {
@@ -101,7 +110,7 @@ struct ItemDef {
 };
 
 inline constexpr ItemDef kItemCatalog[] = {
-    // --- 6 ACTIVE CARDS (fill up to the 6-card scrolling carousel) ---
+    // --- 9 ACTIVE CARDS (fill up to the 6-card scrolling carousel) ---
     { 1,  "VOLT BOLT",   "VOLT BOLT",  "UPWARD SURGE + ARC DMG",
       ItemKind::ActiveCard, Archetype::Volt, ItemDuration::FullRun, ItemRarity::Common,
       TriggerKind::OnCast, EffectOp::VoltSurge, 0.28f, 25.0f, 85, 25, 0, 0, TablePieceKind::None },
@@ -120,8 +129,17 @@ inline constexpr ItemDef kItemCatalog[] = {
     { 6,  "GOLD BURST",  "GOLD BURST", "TURN COMBO INTO COINS",
       ItemKind::ActiveCard, Archetype::Greed, ItemDuration::FullRun, ItemRarity::Rare,
       TriggerKind::OnCast, EffectOp::CoinBurstHit, 4.0f, 15.0f, 115, 35, 10, 5, TablePieceKind::None },
+    { 7,  "NOVA BLAST",  "NOVA BLAST", "45 BOSS DMG + SHOCK 2",
+      ItemKind::ActiveCard, Archetype::Volt, ItemDuration::FullRun, ItemRarity::Epic,
+      TriggerKind::OnCast, EffectOp::NovaBlast, 45.0f, 25.0f, 130, 45, 0, 0, TablePieceKind::None },
+    { 8,  "PIN TURRET",  "PIN TURRET", "FIRE 3-SHOT SALVO DMG",
+      ItemKind::ActiveCard, Archetype::Swarm, ItemDuration::FullRun, ItemRarity::Rare,
+      TriggerKind::OnCast, EffectOp::CastTurretSalvo, 16.0f, 3.0f, 115, 35, 0, 1, TablePieceKind::None },
+    { 9,  "CURSED PACT", "PACT",       "85 DMG +25C (+DREAD)",
+      ItemKind::ActiveCard, Archetype::Greed, ItemDuration::FullRun, ItemRarity::Cursed,
+      TriggerKind::OnCast, EffectOp::CursedPactCast, 85.0f, 25.0f, 110, 30, 0, 4, TablePieceKind::None },
 
-    // --- 3 MOUNTABLE TABLE PIECES (bolt onto the 6 board sockets) ---
+    // --- 6 MOUNTABLE TABLE PIECES (bolt onto the 6 board sockets) ---
     { 10, "TESLA COIL",  "TESLA",      "BOLT ON: ARC BUMPERS +2X",
       ItemKind::TablePiece, Archetype::Volt, ItemDuration::FullRun, ItemRarity::Rare,
       TriggerKind::OnBumper, EffectOp::SocketTesla, 18.0f, 2.0f, 125, 45, 0, 3, TablePieceKind::TeslaCoil },
@@ -131,6 +149,15 @@ inline constexpr ItemDef kItemCatalog[] = {
     { 12, "CHAIN SPIN",  "SPINNER",    "BOLT ON: EXTRA SPIN +1X",
       ItemKind::TablePiece, Archetype::Swarm, ItemDuration::FullRun, ItemRarity::Rare,
       TriggerKind::OnSpinner, EffectOp::SocketSpinner, 10.0f, 1.0f, 120, 40, 0, 3, TablePieceKind::ChainSpinner },
+    { 13, "SAWBLADE",    "SAWBLADE",   "BOLT ON: SLASH BOSS+MIN",
+      ItemKind::TablePiece, Archetype::Kinetic, ItemDuration::FullRun, ItemRarity::Rare,
+      TriggerKind::OnBossHit, EffectOp::SocketSawblade, 20.0f, 1.0f, 125, 45, 0, 3, TablePieceKind::Sawblade },
+    { 14, "GRAV WELL",   "GRAV WELL",  "BOLT ON: BEND BALL UP",
+      ItemKind::TablePiece, Archetype::Volt, ItemDuration::FullRun, ItemRarity::Rare,
+      TriggerKind::PassiveStat, EffectOp::SocketGravWell, 24.0f, 2.2f, 120, 40, 0, 3, TablePieceKind::GravWell },
+    { 15, "COIN MINT",   "COIN MINT",  "BOLT ON: +6C PER PASS",
+      ItemKind::TablePiece, Archetype::Greed, ItemDuration::FullRun, ItemRarity::Common,
+      TriggerKind::PassiveStat, EffectOp::SocketCoinMint, 6.0f, 0.0f, 105, 35, 0, 3, TablePieceKind::CoinMint },
 
     // --- 3 CURSED RELICS (high-risk strategic trade-offs) ---
     { 20, "LEAD CORE",   "CURSED",     "+35% MASS / +180% BOSS",
@@ -153,13 +180,13 @@ inline constexpr ItemDef kItemCatalog[] = {
     { 32, "ARC RELAY",   "ARC RELAY",  "BUMPERS SHOCK MINIONS",
       ItemKind::PassiveRelic, Archetype::Volt, ItemDuration::FullRun, ItemRarity::Common,
       TriggerKind::OnBumper, EffectOp::BumperChainArc, 14.0f, 0.0f, 100, 30, 0, 5, TablePieceKind::None },
-    { 33, "COIN MINT",   "COIN MINT",  "BUMPERS DROP +3 COINS",
+    { 33, "GOLD MINT",   "GOLD MINT",  "BUMPERS DROP +3 COINS",
       ItemKind::PassiveRelic, Archetype::Greed, ItemDuration::FullRun, ItemRarity::Common,
       TriggerKind::OnBumper, EffectOp::BumperCoinMint, 3.0f, 0.0f, 90, 25, 0, 5, TablePieceKind::None },
     { 34, "SHATTER",     "SHATTER",    "BREAK SHIELD = 3S STUN",
       ItemKind::PassiveRelic, Archetype::Kinetic, ItemDuration::OneBoard, ItemRarity::Rare,
       TriggerKind::OnBarrierBreak, EffectOp::BarrierStunBonus, 3.0f, 20.0f, 110, 35, 0, 5, TablePieceKind::None },
-    { 35, "PIN TURRET",  "TURRET",     "ROLLOVERS FIRE CANNON",
+    { 35, "AUTO TURRET", "AUTO-TUR",   "ROLLOVERS FIRE CANNON",
       ItemKind::Helper, Archetype::Swarm, ItemDuration::OneBoard, ItemRarity::Epic,
       TriggerKind::OnRollover, EffectOp::AutoTurretFire, 18.0f, 2.0f, 135, 50, 15, 1, TablePieceKind::None }
 };

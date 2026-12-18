@@ -14,7 +14,107 @@ void drawRunBox(const GfxEngine& gfx, const PixelFont& font, float x, float y, f
     font.draw(lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, 1, col, TextAlign::Center, 0.85f);
 }
 
+size_t badgeSpriteForDef(const data::ItemDef& def) {
+    if (def.rarity == data::ItemRarity::Cursed) return sprites_badge_cursed_idx;
+    switch (def.archetype) {
+        case data::Archetype::Volt:    return sprites_badge_volt_idx;
+        case data::Archetype::Swarm:   return sprites_badge_swarm_idx;
+        case data::Archetype::Kinetic: return sprites_badge_kinetic_idx;
+        case data::Archetype::Greed:   return sprites_badge_greed_idx;
+        default:                       return sprites_badge_volt_idx;
+    }
+}
+
+u32 frameTintForDef(const data::ItemDef& def) {
+    if (def.rarity == data::ItemRarity::Cursed) return pal::kCrimsonHi;
+    switch (def.archetype) {
+        case data::Archetype::Volt:    return pal::kCyanBright;
+        case data::Archetype::Swarm:   return pal::kVioletBright;
+        case data::Archetype::Kinetic: return pal::kAmber;
+        case data::Archetype::Greed:   return pal::kGoldHi;
+        default:                       return pal::kSteelLight;
+    }
+}
+
 } // namespace
+
+bool hasDedicatedCardSprite(const data::ItemDef& def, size_t& outSpriteIdx) {
+    switch (def.id) {
+        case 1: outSpriteIdx = sprites_card_volt_idx; return true;
+        case 2: outSpriteIdx = sprites_card_split_idx; return true;
+        case 3: outSpriteIdx = sprites_card_magnet_idx; return true;
+        case 4: outSpriteIdx = sprites_card_overclock_idx; return true;
+        case 5: outSpriteIdx = sprites_card_aegis_idx; return true;
+        case 6: outSpriteIdx = sprites_card_gold_burst_idx; return true;
+        case 7: outSpriteIdx = sprites_card_nova_idx; return true;
+        case 8: outSpriteIdx = sprites_card_turret_idx; return true;
+        case 9: outSpriteIdx = sprites_card_cursed_pact_idx; return true;
+        default: return false;
+    }
+}
+
+size_t itemIconSpriteForDef(const data::ItemDef& def) {
+    switch (def.id) {
+        case 1:  return sprites_item_arc_relay_idx;
+        case 2:  return sprites_item_twin_prism_idx;
+        case 3:  return sprites_item_magnet_coil_idx;
+        case 4:  return sprites_item_overclock_idx;
+        case 5:  return sprites_item_shield_cell_idx;
+        case 6:  return sprites_item_lucky_chip_idx;
+        case 7:  return sprites_item_nitro_plunger_idx;
+        case 8:  return sprites_helper_turret_idx;
+        case 9:  return sprites_item_blood_chalice_idx;
+        case 10: return sprites_piece_tesla_idx;
+        case 11: return sprites_piece_booster_idx;
+        case 12: return sprites_piece_spinner_idx;
+        case 13: return sprites_piece_sawblade_idx;
+        case 14: return sprites_piece_grav_well_idx;
+        case 15: return sprites_piece_coin_mint_idx;
+        case 20: return sprites_item_lead_core_idx;
+        case 21: return sprites_item_glass_flipper_idx;
+        case 22: return sprites_item_debt_ledger_idx;
+        case 30: return sprites_item_phoenix_core_idx;
+        case 31: return sprites_item_last_stand_idx;
+        case 32: return sprites_item_arc_relay_idx;
+        case 33: return sprites_item_coin_mint_idx;
+        case 34: return sprites_item_shatter_core_idx;
+        case 35: return sprites_helper_turret_idx;
+        default: return sprites_item_magnet_coil_idx;
+    }
+}
+
+void drawCardArt(const GfxEngine& gfx, const data::ItemDef& def, float cx, float cy,
+                 float scale, float angleRad, float depth, bool ready, bool isFocused) {
+    const u32 archCol = frameTintForDef(def);
+    size_t cardSpr = 0;
+    if (hasDedicatedCardSprite(def, cardSpr)) {
+        if (isFocused) {
+            gfx.drawSpriteCentered(cardSpr, cx, cy, depth - 0.005f,
+                                   scale * 1.07f, scale * 1.07f, angleRad,
+                                   ready ? pal::kGoldHi : archCol, 1.0f);
+        }
+        gfx.drawSpriteCentered(cardSpr, cx, cy, depth, scale, scale, angleRad,
+                               ready ? 0xFFFFFFFFu : pal::kBgDeep, ready ? 0.0f : 0.48f);
+        return;
+    }
+
+    const float w = 88.0f * scale, h = 112.0f * scale;
+    const size_t panelIdx = (def.archetype == data::Archetype::Greed || def.rarity == data::ItemRarity::Epic)
+        ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx;
+    if (isFocused) {
+        drawNineSlice(gfx, sprites_panel_gold_9slice_idx, cx - w * 0.54f, cy - h * 0.54f,
+                      w * 1.08f, h * 1.08f, 8, depth - 0.005f, ready ? pal::kGoldHi : archCol, 1.0f);
+    }
+    drawNineSlice(gfx, panelIdx, cx - w * 0.5f, cy - h * 0.5f, w, h, 8, depth,
+                  ready ? archCol : pal::kBgDeep, ready ? 0.18f : 0.48f);
+    gfx.drawRectSolid(cx - 28.0f * scale, cy - 42.0f * scale, 56.0f * scale, 48.0f * scale,
+                      depth + 0.005f, pal::kBgDeep);
+    gfx.drawSpriteCentered(itemIconSpriteForDef(def), cx, cy - 18.0f * scale, depth + 0.01f,
+                           1.8f * scale, 1.8f * scale, angleRad,
+                           ready ? 0xFFFFFFFFu : pal::kBgDeep, ready ? 0.0f : 0.45f);
+    gfx.drawSpriteCentered(badgeSpriteForDef(def), cx + 26.0f * scale, cy - 38.0f * scale,
+                           depth + 0.015f, scale, scale);
+}
 
 void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec,
                          core::GameState& state, core::PinballWorld& world,

@@ -84,6 +84,7 @@ public:
     const data::BossDef& def() const { return *def_; }
     int hp() const { return hp_; }
     int maxHp() const { return maxHp_; }
+    int stage() const { return bossStage_; }
     float hp01() const { return (maxHp_ > 0) ? (static_cast<float>(hp_) / static_cast<float>(maxHp_)) : 0.0f; }
 
     float xPx() const { return xPx_; }
@@ -120,7 +121,7 @@ private:
     void executeAttack(data::BossAttackKind kind, const BossDamageModifiers& mods, EventBus& bus, Rng& rng);
     void spawnBarrier(float xPx, float yPx, int hp);
     void spawnMinion(float xPx, float yPx, float vxPx, float vyPx);
-    void updateMovement(float dtSec);
+    void updateMovement(float dtSec, EventBus& bus);
     void resolveBarriers(PinballWorld& world, const BossDamageModifiers& mods, EventBus& bus, BossStepResult& out);
     void resolveIronGate(PinballWorld& world, EventBus& bus);
     void resolveMinions(float dtSec, PinballWorld& world, const BossDamageModifiers& mods, EventBus& bus, BossStepResult& out);
@@ -135,6 +136,9 @@ private:
 
     int hp_ = 0;
     int maxHp_ = 1;
+    int bossStage_ = 1;
+    float warpBlinkTimer_ = 0.0f;
+    bool warpOnRight_ = false;
     float xPx_ = 119.0f;
     float yPx_ = 130.0f;
     float moveTime_ = 0.0f;

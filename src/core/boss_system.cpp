@@ -21,6 +21,9 @@ void BossSystem::reset() {
     useSecondaryNext_ = false;
     hp_ = 0;
     maxHp_ = 1;
+    bossStage_ = 1;
+    warpBlinkTimer_ = 0.0f;
+    warpOnRight_ = false;
     xPx_ = kPortalXPx;
     yPx_ = kPortalYPx;
     moveTime_ = 0.0f;
@@ -167,7 +170,7 @@ void BossSystem::executeAttack(data::BossAttackKind kind, const BossDamageModifi
     }
 }
 
-void BossSystem::updateMovement(float dtSec) {
+void BossSystem::updateMovement(float dtSec, EventBus& bus) {
     if (stunTimer_ > 0.0f || !def_) return;
     moveTime_ += dtSec * def_->moveSpeed;
     float tx = def_->homeXPx;
@@ -185,6 +188,23 @@ void BossSystem::updateMovement(float dtSec) {
             tx += std::sin(moveTime_ * 0.85f) * def_->moveAmpXPx;
             ty += std::sin(moveTime_ * 1.45f) * def_->moveAmpYPx;
             break;
+        case data::BossMovePattern::WarpBlink: {
+            warpBlinkTimer_ += dtSec;
+            if (warpBlinkTimer_ >= 3.4f) {
+                warpBlinkTimer_ = 0.0f;
+                bus.push({EventType::PortalEntered, xPx_, yPx_, 0.9f, 0, 3});
+                warpOnRight_ = !warpOnRight_;
+                const float nx = warpOnRight_ ? 174.0f : 64.0f;
+                xPx_ = nx;
+                yPx_ = 118.0f;
+                bus.push({EventType::PortalEntered, xPx_, yPx_, 1.1f, 1, 3});
+                return;
+            }
+            const float anchorX = warpOnRight_ ? 174.0f : 64.0f;
+            tx = anchorX + std::sin(moveTime_ * 1.8f) * 14.0f;
+            ty = 118.0f + std::cos(moveTime_ * 2.2f) * 10.0f;
+            break;
+        }
     }
     xPx_ = clampf(tx, 48.0f, 190.0f);
     yPx_ = clampf(ty, 92.0f, 176.0f);
@@ -254,14 +274,38 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
         }
     }
 
-    updateMovement(dtSec);
+    updateMovement(dtSec, bus);
+
+    if (def_->isFinalBoss && !defeated_ && spawnGraceTimer_ <= 0.0f) {
+        const float ratio = hp01();
+        if (bossStage_ == 1 && ratio <= 0.66f) {
+            bossStage_ = 2;
+            spawnMinion(64.0f, 178.0f, 50.0f, 26.0f);
+            spawnMinion(174.0f, 178.0f, -50.0f, 26.0f);
+            attackCooldown_ = std::min(attackCooldown_, def_->attackCooldownSec * 0.72f);
+            bus.push({EventType::BarrierShattered, xPx_, yPx_, 1.25f, 2, 12});
+        } else if (bossStage_ == 2 && ratio <= 0.33f) {
+            bossStage_ = 3;
+            int spawned = 0;
+            while (world.activeBallCount() < 3 && world.activeBallCount() < cfg::kMaxBalls) {
+                const float vx = (spawned % 2 == 0) ? -2.4f : 2.4f;
+                world.spawnPlayfieldBall(88.0f + static_cast<float>(spawned) * 30.0f, 200.0f,
+                                         vx, -4.5f, BallType::Volt, false);
+                ++spawned;
+            }
+            attackCooldown_ = std::min(attackCooldown_, def_->attackCooldownSec * 0.60f);
+            bus.push({EventType::CardCast, xPx_, yPx_, 1.4f, 3, 6});
+        }
+    }
 
     if (stunTimer_ <= 0.0f && spawnGraceTimer_ <= 0.0f) {
         if (telegraphTimer_ > 0.0f) {
             telegraphTimer_ = std::max(0.0f, telegraphTimer_ - dtSec);
             if (telegraphTimer_ == 0.0f) {
                 executeAttack(pendingAttack_, mods, bus, rng);
-                attackCooldown_ = def_->attackCooldownSec;
+                const float stageMult = (def_->isFinalBoss && bossStage_ == 3) ? 0.60f
+                                      : ((def_->isFinalBoss && bossStage_ == 2) ? 0.72f : 1.0f);
+                attackCooldown_ = def_->attackCooldownSec * stageMult;
             }
         } else {
             attackCooldown_ -= dtSec;

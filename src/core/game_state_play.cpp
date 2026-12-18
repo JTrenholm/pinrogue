@@ -51,7 +51,7 @@ cfg::TuningConfig GameState::effectiveTuning(const cfg::TuningConfig& base, cons
     const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
 
     cfg::TuningConfig t = base;
-    t.gravityMps2 = base.gravityMps2 * mut.gravityScale * starter.gravityScale;
+    t.gravityMps2 = base.gravityMps2 * mut.gravityScale * starter.gravityScale * world.table().baseGravityScale;
     t.bumperImpulseNs = base.bumperImpulseNs * mut.bumperImpulseScale;
     t.ballRestitution = std::max(0.20f, std::min(0.85f, base.ballRestitution + starter.restitutionDelta));
     t.ballFriction = base.ballFriction * starter.frictionScale;
@@ -106,10 +106,11 @@ void GameState::stepMountedSockets(float dtSec, PinballWorld& world, BossSystem&
 
         const float sx = table.sockets[s].x;
         const float sy = table.sockets[s].y;
+        const float range = (pk == data::TablePieceKind::GravWell) ? 24.0f : 15.0f;
         for (int b = 0; b < world.maxBalls(); ++b) {
             const BallSnapshot& ball = world.ball(b);
             if (!ball.active || !ball.inPlayfield || ball.captured || ball.onRail || ball.rescuing) continue;
-            if (std::hypot(ball.xPx - sx, ball.yPx - sy) > 15.0f) continue;
+            if (std::hypot(ball.xPx - sx, ball.yPx - sy) > range) continue;
 
             socketFlash_[s] = 0.25f;
             if (pk == data::TablePieceKind::TeslaCoil) {
@@ -134,6 +135,28 @@ void GameState::stepMountedSockets(float dtSec, PinballWorld& world, BossSystem&
                 addCoins(3);
                 addChargeAll(0.04f);
                 bus.push({EventType::SpinnerTick, sx, sy, 1.0f, 1, 0});
+            } else if (pk == data::TablePieceKind::Sawblade) {
+                socketCooldowns_[s] = 0.55f;
+                addXp(10);
+                bus.push({EventType::BarrierHit, sx, sy, 0.95f, s, 0});
+                if (phase() == RunPhase::BossBattle && boss.isActive()) {
+                    const int spdBonus = static_cast<int>(std::hypot(ball.vxPx, ball.vyPx) * 0.03f);
+                    bossAccum.bossDamageDealt += boss.dealExternalDamage(20 + spdBonus, sx, sy, 0x2u, bus);
+                    boss.shockNearestMinion(12, sx, sy, bus, bossAccum);
+                }
+            } else if (pk == data::TablePieceKind::GravWell) {
+                socketCooldowns_[s] = 0.45f;
+                const float dx = table.centerlineX - ball.xPx;
+                const float dy = -28.0f;
+                const float len = std::max(1.0f, std::hypot(dx, dy));
+                world.boostBallVelocity(b, dx / len, dy / len, 2.2f, 0.95f);
+                addXp(4);
+                bus.push({EventType::UiClick, sx, sy, 0.85f, s, 3});
+            } else if (pk == data::TablePieceKind::CoinMint) {
+                socketCooldowns_[s] = 0.70f;
+                addCoins(6);
+                addXp(4);
+                bus.push({EventType::UiClick, sx, sy, 0.85f, s, 2});
             }
             break;
         }

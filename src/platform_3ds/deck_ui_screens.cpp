@@ -9,30 +9,6 @@
 namespace plat {
 namespace {
 
-size_t spriteForItem(const data::ItemDef& def) {
-    switch (def.id) {
-        case 1:  return sprites_card_volt_idx;
-        case 2:  return sprites_card_split_idx;
-        case 3:  return sprites_card_magnet_idx;
-        case 4:  return sprites_item_overclock_idx;
-        case 5:  return sprites_item_shield_cell_idx;
-        case 6:  return sprites_item_lucky_chip_idx;
-        case 10: return sprites_piece_tesla_idx;
-        case 11: return sprites_piece_booster_idx;
-        case 12: return sprites_piece_spinner_idx;
-        case 20: return sprites_item_lead_core_idx;
-        case 21: return sprites_item_glass_flipper_idx;
-        case 22: return sprites_item_debt_ledger_idx;
-        case 30: return sprites_item_phoenix_core_idx;
-        case 31: return sprites_item_heavy_spring_idx;
-        case 32: return sprites_item_capacitor_idx;
-        case 33: return sprites_item_coin_mint_idx;
-        case 34: return sprites_item_twin_prism_idx;
-        case 35: return sprites_helper_turret_idx;
-        default: return sprites_item_magnet_coil_idx;
-    }
-}
-
 u32 colorForArchetype(data::Archetype arch) {
     switch (arch) {
         case data::Archetype::Volt:    return pal::kCyanBright;
@@ -65,6 +41,9 @@ const char* pieceLabel(data::TablePieceKind kind) {
         case data::TablePieceKind::TeslaCoil:    return "TESLA";
         case data::TablePieceKind::RailBooster:  return "BOOSTER";
         case data::TablePieceKind::ChainSpinner: return "SPINNER";
+        case data::TablePieceKind::Sawblade:     return "SAWBLADE";
+        case data::TablePieceKind::GravWell:     return "GRAV WELL";
+        case data::TablePieceKind::CoinMint:     return "COIN MINT";
         default:                                 return "EMPTY";
     }
 }
@@ -110,7 +89,8 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
         const data::ItemDef* def = data::findItemById(off.itemId);
         if (!def) continue;
         const u32 archCol = colorForArchetype(def->archetype);
-        const size_t sprIdx = spriteForItem(*def);
+        size_t sprIdx = 0;
+        if (!hasDedicatedCardSprite(*def, sprIdx)) sprIdx = itemIconSpriteForDef(*def);
         float sprW = 24.0f, sprH = 24.0f;
         gfx.getSpriteSize(sprIdx, sprW, sprH);
         const float iconScale = (sprH > 40.0f)
@@ -146,15 +126,25 @@ void DeckUi::drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
                "NEXT: FLOOR %d   LEGEND: %d", static_cast<int>(r.floorNum) + 1, leg);
 
     const uint8_t opts[2] = { r.nextOptionA, r.nextOptionB };
+    const uint8_t biomes[2] = { r.nextBiomeA, r.nextBiomeB };
+    const int nextFloor = static_cast<int>(r.floorNum) + 1;
+    const data::BiomeId trackBiome = data::biomeForFloor(nextFloor);
     for (int i = 0; i < 2; ++i) {
         const TouchButton& b = rouletteBtns_[i];
         const float cx = b.x + b.w * 0.5f;
+        const auto bId = static_cast<data::BiomeId>(biomes[i]);
         const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(opts[i]));
-        drawNineSlice(gfx, sprites_panel_9slice_idx, b.x, b.y, b.w, b.h, 8, 0.45f);
-        gfx.drawSpriteCentered(sprites_roulette_pointer_idx, cx, b.y + 22.0f, 0.55f);
-        font.draw(mut.name, cx, b.y + 42.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
-        font.draw(mut.summary, cx, b.y + 62.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
-        font.draw(leg >= 5 ? "PICK (5L)" : "NEED 5L", cx, b.y + 92.0f, 1,
+        const bool isDetour = (bId != trackBiome);
+        drawNineSlice(gfx, isDetour ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
+                      b.x, b.y, b.w, b.h, 8, 0.45f);
+        gfx.drawSpriteCentered(sprites_roulette_pointer_idx, cx, b.y + 18.0f, 0.55f);
+        font.draw(data::biomeShortName(bId), cx, b.y + 34.0f, 1,
+                  isDetour ? pal::kGoldHi : pal::kCyanBright, TextAlign::Center, 0.85f);
+        font.draw(isDetour ? "DETOUR!" : "TRACK", cx, b.y + 45.0f, 1,
+                  isDetour ? pal::kAmber : pal::kSteelLight, TextAlign::Center, 0.85f);
+        font.draw(mut.name, cx, b.y + 60.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
+        font.draw(mut.summary, cx, b.y + 74.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+        font.draw(leg >= 5 ? "PICK (5L)" : "NEED 5L", cx, b.y + 98.0f, 1,
                   (leg >= 5) ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
     }
     drawBtnPanel(gfx, font, 34.0f, 182.0f, 252.0f, 38.0f, "FREE RANDOM SPIN!",

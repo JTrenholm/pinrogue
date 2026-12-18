@@ -66,6 +66,11 @@ struct ActiveRunSave {
     uint8_t nextOptionB = static_cast<uint8_t>(data::FloorMutatorId::LowGravity);
     uint8_t activeBossId = static_cast<uint8_t>(data::BossId::ClockworkMechBeast);
 
+    uint8_t currentBiomeId = 0;
+    uint8_t nextBiomeA = 0;
+    uint8_t nextBiomeB = 1;
+    uint8_t reservedPad = 0;
+
     uint32_t runSeed = 0x50494E31u;
     int32_t floorNum = 1;
     int32_t prepBallsLeft = 3;

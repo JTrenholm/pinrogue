@@ -22,14 +22,6 @@ u32 colorForArch(data::Archetype arch) {
     }
 }
 
-size_t cardArtForDef(const data::ItemDef& def) {
-    if (def.id == 2 || def.archetype == data::Archetype::Swarm) return sprites_card_split_idx;
-    if (def.id == 3 || def.archetype == data::Archetype::Kinetic || def.archetype == data::Archetype::Greed) {
-        return sprites_card_magnet_idx;
-    }
-    return sprites_card_volt_idx;
-}
-
 struct CardPose { float cx; float cy; float sc; float rockRad; };
 
 CardPose evalCardPose(int idx, int focusedIdx, float scrollVal, float lift01,
@@ -216,16 +208,8 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
         const bool ready = inspectMode || (ch >= 0.999f);
         const u32 col = colorForArch(def->archetype);
         const float depth = 0.36f + static_cast<float>(k) * 0.06f;
-        const size_t artIdx = cardArtForDef(*def);
         const bool isFocused = (i == focusedCard_);
-
-        if (isFocused) {
-            gfx.drawSpriteCentered(artIdx, pose.cx, pose.cy, depth - 0.005f,
-                                   pose.sc * 1.07f, pose.sc * 1.07f, pose.rockRad,
-                                   ready ? pal::kGoldHi : col, 1.0f);
-        }
-        gfx.drawSpriteCentered(artIdx, pose.cx, pose.cy, depth, pose.sc, pose.sc, pose.rockRad,
-                               ready ? 0xFFFFFFFFu : pal::kBgDeep, ready ? 0.0f : 0.48f);
+        drawCardArt(gfx, *def, pose.cx, pose.cy, pose.sc, pose.rockRad, depth, ready, isFocused);
 
         font.draw(def->cardTag, pose.cx, pose.cy + 16.0f * pose.sc, 1,
                   ready ? pal::kWhiteHi : pal::kSteelLight, TextAlign::Center, depth + 0.02f);

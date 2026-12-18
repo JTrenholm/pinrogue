@@ -74,6 +74,16 @@ void GameState::rollRouletteOptions(Rng& rng) {
     if (b >= a) ++b;
     r.nextOptionA = static_cast<uint8_t>(a);
     r.nextOptionB = static_cast<uint8_t>(b);
+
+    const int nextFloor = static_cast<int>(r.floorNum) + 1;
+    const data::BiomeId trackBiome = data::biomeForFloor(nextFloor);
+    r.nextBiomeA = static_cast<uint8_t>(trackBiome);
+    if (nextFloor == 20) {
+        r.nextBiomeB = static_cast<uint8_t>(data::BiomeId::CosmicCore);
+    } else {
+        const int off = rng.rangeInt(1, data::kBiomeCount - 1);
+        r.nextBiomeB = static_cast<uint8_t>((static_cast<int>(trackBiome) + off) % data::kBiomeCount);
+    }
 }
 
 bool GameState::grantItem(uint16_t itemId) {
@@ -128,7 +138,8 @@ bool GameState::pickStarterOption(int offerIdx, PinballWorld& world, EventBus& b
     r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
     r.dread01 = 0.0f;
     r.prepBallsLeft = 3;
-    prepareFloorLaunch(world, static_cast<data::FloorMutatorId>(r.currentMutatorId));
+    prepareFloorLaunch(world, static_cast<data::BiomeId>(r.currentBiomeId),
+                       static_cast<data::FloorMutatorId>(r.currentMutatorId));
     setStatus("FLOOR 1: HOLD A TO LAUNCH");
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     (void)rng;
@@ -233,7 +244,8 @@ bool GameState::placePendingSocketPiece(int socketIdx, PinballWorld& world, Even
         r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
         r.dread01 = 0.0f;
         r.prepBallsLeft = 3;
-        prepareFloorLaunch(world, static_cast<data::FloorMutatorId>(r.currentMutatorId));
+        prepareFloorLaunch(world, static_cast<data::BiomeId>(r.currentBiomeId),
+                           static_cast<data::FloorMutatorId>(r.currentMutatorId));
         setStatus("BOLTED %s S%d! LAUNCH!", def->cardTag, socketIdx + 1);
         snapshotLaunchCheckpoint();
     } else if (done.launchAfterPlace) {
@@ -288,14 +300,16 @@ bool GameState::pickRouletteOption(int optIdx, PinballWorld& world, EventBus& bu
     slot_->legendaryTokens -= 5;
     ActiveRunSave& r = slot_->run;
     r.currentMutatorId = (optIdx == 0) ? r.nextOptionA : r.nextOptionB;
+    r.currentBiomeId = (optIdx == 0) ? r.nextBiomeA : r.nextBiomeB;
     r.floorNum += 1;
     r.prepBallsLeft = 3;
     r.bossHullHearts = 3;
     r.dread01 = 0.0f;
     r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
-    prepareFloorLaunch(world, static_cast<data::FloorMutatorId>(r.currentMutatorId));
+    const auto biome = static_cast<data::BiomeId>(r.currentBiomeId);
+    prepareFloorLaunch(world, biome, static_cast<data::FloorMutatorId>(r.currentMutatorId));
     const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
-    setStatus("FLR %d: %s", r.floorNum, mut.name);
+    setStatus("F%d %s:%s", r.floorNum, data::biomeShortName(biome), mut.name);
     bus.push({EventType::CardCast, 119.0f, 180.0f, 1.1f, 0, 0});
     (void)rng;
     snapshotLaunchCheckpoint();
@@ -305,15 +319,18 @@ bool GameState::pickRouletteOption(int optIdx, PinballWorld& world, EventBus& bu
 void GameState::spinFreeRoulette(PinballWorld& world, EventBus& bus, Rng& rng) {
     if (phase() != RunPhase::BoardRoulette) return;
     ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
-    r.currentMutatorId = rng.chance(0.5f) ? r.nextOptionA : r.nextOptionB;
+    const bool pickA = rng.chance(0.5f);
+    r.currentMutatorId = pickA ? r.nextOptionA : r.nextOptionB;
+    r.currentBiomeId = pickA ? r.nextBiomeA : r.nextBiomeB;
     r.floorNum += 1;
     r.prepBallsLeft = 3;
     r.bossHullHearts = 3;
     r.dread01 = 0.0f;
     r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
-    prepareFloorLaunch(world, static_cast<data::FloorMutatorId>(r.currentMutatorId));
+    const auto biome = static_cast<data::BiomeId>(r.currentBiomeId);
+    prepareFloorLaunch(world, biome, static_cast<data::FloorMutatorId>(r.currentMutatorId));
     const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
-    setStatus("SPUN FLR %d: %s", r.floorNum, mut.name);
+    setStatus("SPUN F%d %s:%s", r.floorNum, data::biomeShortName(biome), mut.name);
     bus.push({EventType::CardCast, 119.0f, 180.0f, 1.1f, 0, 1});
     snapshotLaunchCheckpoint();
 }

@@ -42,6 +42,20 @@ void GameRenderer::drawMountedPieces(const GfxEngine& gfx, const core::PinballWo
             spriteIdx = sprites_piece_spinner_idx;
             angle = animTimeSec_ * 3.5f;
             glowCol = pal::kVioletBright;
+        } else if (kind == data::TablePieceKind::Sawblade) {
+            spriteIdx = sprites_piece_sawblade_idx;
+            angle = animTimeSec_ * 8.0f;
+            glowCol = pal::kCrimsonHi;
+        } else if (kind == data::TablePieceKind::GravWell) {
+            spriteIdx = sprites_piece_grav_well_idx;
+            angle = -animTimeSec_ * 2.5f;
+            glowCol = pal::kCyanBright;
+            const float pulse = 0.5f + 0.5f * std::sin(animTimeSec_ * 6.0f);
+            gfx.drawCircleOutline(sx, sy, (21.0f + 3.0f * pulse) * s, std::max(1.0f, s), 0.24f,
+                                  alphaColor(pal::kCyanBright, 0.28f + 0.20f * pulse), 18);
+        } else if (kind == data::TablePieceKind::CoinMint) {
+            spriteIdx = sprites_piece_coin_mint_idx;
+            glowCol = pal::kGoldHi;
         }
 
         gfx.drawSpriteCentered(sprites_shadow_circle_idx, sx + 2.0f * s, sy + 3.0f * s, 0.25f, 1.1f * s, 1.1f * s);
@@ -108,7 +122,7 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
 
     const float bx = boardX + boss->xPx() * s, by = boardY + boss->yPx() * s;
     const auto& bdef = boss->def();
-    const float baseScale = (bdef.isMegaBoss ? 1.14f : 1.0f) * s;
+    const float baseScale = (bdef.isFinalBoss ? 1.30f : (bdef.isMegaBoss ? 1.22f : 1.0f)) * s;
     const float hitFlash = core::clamp01(boss->hitFlashTimer() / 0.14f);
     const float sc = baseScale * (1.0f + 0.10f * hitFlash);
 
@@ -135,14 +149,17 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
                               alphaColor(pal::kGoldHi, 0.45f + 0.45f * pulse), 24);
     }
 
-    const size_t bossSprite = (bdef.spriteKind == 1) ? sprites_boss_sentinel_idx : sprites_boss_clockwork_idx;
+    static constexpr size_t kBossSprites[7] = {
+        sprites_boss_clockwork_idx, sprites_boss_sentinel_idx, sprites_boss_tin_warden_idx,
+        sprites_boss_brass_leviathan_idx, sprites_boss_croupier_idx, sprites_boss_astral_weaver_idx,
+        sprites_boss_cosmic_core_idx
+    };
+    const size_t bossSprite = (bdef.spriteKind < 7) ? kBossSprites[bdef.spriteKind] : sprites_boss_clockwork_idx;
     const float spawnPulse = 0.5f + 0.5f * std::sin(animTimeSec_ * 14.0f);
     const u32 tint = (hitFlash > 0.01f) ? pal::kWhiteHi
-                   : (boss->isSpawning() ? pal::kCyanBright
-                   : (bdef.isMegaBoss ? pal::kAmber : 0xFFFFFFFFu));
+                   : (boss->isSpawning() ? pal::kCyanBright : 0xFFFFFFFFu);
     const float tintBlend = (hitFlash > 0.01f) ? (hitFlash * 0.85f)
-                          : (boss->isSpawning() ? (0.30f * spawnPulse)
-                          : (bdef.isMegaBoss ? 0.25f : 0.0f));
+                          : (boss->isSpawning() ? (0.30f * spawnPulse) : 0.0f);
     gfx.drawSpriteCentered(bossSprite, bx, by, 0.52f, sc, sc, 0.0f, tint, tintBlend);
 
     drawNineSlice(gfx, sprites_panel_9slice_idx, 76.0f, 6.0f, 248.0f, 22.0f, 6, 0.86f);
@@ -151,7 +168,8 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
     const char* tag = boss->isSpawning() ? "ENTRY"
                     : ((boss->stunTimer() > 0.0f) ? "STUN!"
                     : (boss->isTelegraphing() ? "WARN!"
-                    : (boss->isEnraged() ? "RAGE!" : (bdef.isMegaBoss ? "MEGA" : "BOSS"))));
+                    : (bdef.isFinalBoss ? ((boss->stage() >= 3) ? "MELTDOWN!" : ((boss->stage() == 2) ? "STG 2" : "STG 1"))
+                    : (boss->isEnraged() ? "RAGE!" : (bdef.isMegaBoss ? "MEGA" : "BOSS")))));
     const u32 tagCol = boss->isSpawning() ? pal::kCyanBright
                      : ((boss->stunTimer() > 0.0f) ? pal::kGoldHi : pal::kCyanHi);
     font.draw(tag, 316.0f, 10.0f, 1, tagCol, TextAlign::Right, 0.87f);

@@ -65,10 +65,8 @@ void PinballWorld::ContactListener::BeginContact(b2Contact* contact) {
         if (targetIdx < 0 || targetIdx >= owner_->table_->slingshotCount) return;
         const auto& sling = owner_->table_->slingshots[targetIdx];
         const b2Vec2 pos = ballFix->GetBody()->GetPosition();
-        const float ex = sling.kickerB.x - sling.kickerA.x;
-        const float ey = sling.kickerB.y - sling.kickerA.y;
-        const float fnx = sling.isRight ? -ey : ey;
-        const float fny = sling.isRight ? ex : -ex;
+        const float ex = sling.kickerB.x - sling.kickerA.x, ey = sling.kickerB.y - sling.kickerA.y;
+        const float fnx = sling.isRight ? -ey : ey, fny = sling.isRight ? ex : -ex;
         const float dx = cfg::mToPx(pos.x) - 0.5f * (sling.kickerA.x + sling.kickerB.x);
         const float dy = cfg::mToPx(pos.y) - 0.5f * (sling.kickerA.y + sling.kickerB.y);
         if (dx * fnx + dy * fny <= 0.0f) return;
@@ -79,26 +77,31 @@ void PinballWorld::ContactListener::BeginContact(b2Contact* contact) {
     else if (kind == FixtureKind::DropTarget) hitKind = HitKind::DropTarget;
     else if (kind == FixtureKind::RampEntry) hitKind = HitKind::RampEntry;
     else if (kind == FixtureKind::Kickback) hitKind = HitKind::Kickback;
+    else if (kind == FixtureKind::GearHazard) hitKind = HitKind::GearHazard;
     else return;
-
     owner_->pendingHits_[owner_->pendingHitCount_++] = {hitKind, ballIdx, targetIdx};
 }
 
 void PinballWorld::updateFlippers(const PinballInput& input, EventBus& bus) {
-    const bool held[2] = { !tilted_ && input.leftFlipper, !tilted_ && input.rightFlipper };
-    const data::FlipperDef fDefs[2] = {table_->leftFlipper, table_->rightFlipper};
+    const bool leftIn = !tilted_ && input.leftFlipper;
+    const bool rightIn = !tilted_ && input.rightFlipper;
+    const data::FlipperDef fDefs[data::kMaxFlippers] = {
+        table_->leftFlipper, table_->rightFlipper, table_->upperFlipper
+    };
 
-    for (int i = 0; i < 2; ++i) {
+    for (int i = 0; i < flipperCount_; ++i) {
         FlipperSlot& fl = flippers_[i];
         if (!fl.joint || !fl.body) continue;
+        const bool isRight = fDefs[i].isRight;
+        const bool held = isRight ? rightIn : leftIn;
         const float upMag = std::fabs(tuning_.flipperUpRadPerSec) * flipperSpeedScale_;
         const float downMag = std::fabs(tuning_.flipperDownRadPerSec);
         fl.body->SetAwake(true);
         fl.joint->SetMaxMotorTorque(tuning_.flipperMaxTorqueNm * kFlipperTorqueScale);
-        fl.joint->SetMotorSpeed((i == 0) ? (held[0] ? -upMag : downMag) : (held[1] ? upMag : -downMag));
+        fl.joint->SetMotorSpeed(isRight ? (held ? upMag : -downMag) : (held ? -upMag : downMag));
 
-        if (!tilted_ && held[i] != fl.prevPressed) {
-            if (held[i] && table_->rolloverCount == 3) {
+        if (!tilted_ && held != fl.prevPressed && i < 2) {
+            if (held && table_->rolloverCount == 3) {
                 if (i == 0) {
                     const bool tmp = rolloverLit_[0];
                     rolloverLit_[0] = rolloverLit_[1]; rolloverLit_[1] = rolloverLit_[2]; rolloverLit_[2] = tmp;
@@ -107,11 +110,11 @@ void PinballWorld::updateFlippers(const PinballInput& input, EventBus& bus) {
                     rolloverLit_[2] = rolloverLit_[1]; rolloverLit_[1] = rolloverLit_[0]; rolloverLit_[0] = tmp;
                 }
             }
-            bus.push({held[i] ? EventType::FlipperUp : EventType::FlipperDown,
+            bus.push({held ? EventType::FlipperUp : EventType::FlipperDown,
                       fDefs[i].pivotPx.x, fDefs[i].pivotPx.y, 1.0f, 0, static_cast<uint8_t>(i)});
         }
-        fl.prevPressed = held[i];
-        flipperSnaps_[i].pressed = held[i];
+        fl.prevPressed = held;
+        flipperSnaps_[i].pressed = held;
     }
 }
 
@@ -178,15 +181,12 @@ void PinballWorld::updateNudge(float dtSec, const PinballInput& input, EventBus&
         if (!balls_[i].active || !balls_[i].body || balls_[i].captured ||
             balls_[i].onRail || balls_[i].rescuing) continue;
         balls_[i].body->SetAwake(true);
-        balls_[i].body->ApplyLinearImpulseToCenter(
-            b2Vec2(nx * tuning_.nudgeImpulseNs, ny * tuning_.nudgeImpulseNs), true);
+        balls_[i].body->ApplyLinearImpulseToCenter(b2Vec2(nx * tuning_.nudgeImpulseNs, ny * tuning_.nudgeImpulseNs), true);
     }
 
-    nudgeCooldown_ = 0.18f;
-    nudgeHeat_ += 1.0f;
+    nudgeCooldown_ = 0.18f; nudgeHeat_ += 1.0f;
     if (nudgeHeat_ >= 2.6f) {
-        tilted_ = true;
-        lightShow_.triggerFlash(LedColor::Crimson, 0.45f);
+        tilted_ = true; lightShow_.triggerFlash(LedColor::Crimson, 0.45f);
         bus.push({EventType::TiltTriggered, table_->centerlineX, 200.0f, 1.0f, 0, 0});
     } else {
         lightShow_.triggerFlash(LedColor::Amber, 0.15f);
@@ -195,15 +195,10 @@ void PinballWorld::updateNudge(float dtSec, const PinballInput& input, EventBus&
 }
 
 void PinballWorld::fireKickback(BallSlot& bs, EventBus& bus) {
-    bs.body->SetAwake(true);
-    bs.body->SetAngularVelocity(0.0f);
-    bs.body->SetLinearVelocity(b2Vec2(0.9f, -19.5f));
-    kickbackArmed_ = false;
-    kickbackCooldown_ = 0.50f;
-    kickbackFlashTimer_ = 0.35f;
+    bs.body->SetAwake(true); bs.body->SetAngularVelocity(0.0f); bs.body->SetLinearVelocity(b2Vec2(0.9f, -19.5f));
+    kickbackArmed_ = false; kickbackCooldown_ = 0.50f; kickbackFlashTimer_ = 0.35f;
     lightShow_.triggerFlash(LedColor::Cyan, 0.25f);
-    bus.push({EventType::SlingshotHit, table_->kickbackCenterPx.x,
-              table_->kickbackCenterPx.y, 1.2f, 0, 2});
+    bus.push({EventType::SlingshotHit, table_->kickbackCenterPx.x, table_->kickbackCenterPx.y, 1.2f, 0, 2});
 }
 
 void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
@@ -262,22 +257,34 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             spinnerVelRadPerSec_ = std::min(48.0f, spinnerVelRadPerSec_ + std::max(8.0f, bs.body->GetLinearVelocity().Length() * 2.2f));
             spinnerCooldown_ = 0.08f;
             bus.push({EventType::SpinnerTick, table_->spinner.centerPx.x, table_->spinner.centerPx.y, 0.9f, 1, 0});
-        } else if (hit.kind == HitKind::RampEntry && table_->ramp.enabled) {
-            if (!bs.inPlayfield || bs.railCooldown > 0.0f) continue;
+        } else if (hit.kind == HitKind::RampEntry && hit.targetIndex >= 0 && hit.targetIndex < table_->rampCount) {
+            const auto& ramp = table_->ramps[hit.targetIndex];
+            if (!ramp.enabled || !bs.inPlayfield || bs.railCooldown > 0.0f) continue;
             const b2Vec2 vel = bs.body->GetLinearVelocity();
-            if (vel.y > table_->ramp.minEntryVyMps) continue;
-            const float railLen = data::wireformRampLengthPx(table_->ramp);
+            if (vel.y > ramp.minEntryVyMps) continue;
+            const float railLen = data::wireformRampLengthPx(ramp);
             const float speedPx = std::max(250.0f, std::min(390.0f, cfg::mToPx(vel.Length()) * 0.78f));
-            bs.onRail = true;
-            bs.railProgress = 0.0f;
-            bs.railSpeedU = speedPx / railLen;
-            bs.railTickStep = 0;
-            bs.stuckSec = 0.0f;
-            bs.body->SetLinearVelocity(b2Vec2_zero);
-            bs.body->SetAngularVelocity(0.0f);
-            bs.body->SetTransform(b2Vec2(cfg::pxToM(table_->ramp.pts[0].x), cfg::pxToM(table_->ramp.pts[0].y)), 0.0f);
+            bs.onRail = true; bs.activeRampIdx = hit.targetIndex; bs.railProgress = 0.0f;
+            bs.railSpeedU = speedPx / railLen; bs.railTickStep = 0; bs.stuckSec = 0.0f;
+            bs.body->SetLinearVelocity(b2Vec2_zero); bs.body->SetAngularVelocity(0.0f);
+            bs.body->SetTransform(b2Vec2(cfg::pxToM(ramp.pts[0].x), cfg::pxToM(ramp.pts[0].y)), 0.0f);
             bs.body->SetEnabled(false);
-            bus.push({EventType::UiClick, table_->ramp.entryCenterPx.x, table_->ramp.entryCenterPx.y, 1.0f, 0, 3});
+            bus.push({EventType::UiClick, ramp.entryCenterPx.x, ramp.entryCenterPx.y, 1.0f, hit.targetIndex, 3});
+        } else if (hit.kind == HitKind::GearHazard && hit.targetIndex >= 0 && hit.targetIndex < table_->gearCount) {
+            if (tilted_ || gearCooldowns_[hit.targetIndex] > 0.0f) continue;
+            const auto& gr = table_->gears[hit.targetIndex];
+            const b2Vec2 pos = bs.body->GetPosition();
+            const float dx = cfg::mToPx(pos.x) - gr.centerPx.x, dy = cfg::mToPx(pos.y) - gr.centerPx.y;
+            const float len = std::max(0.001f, std::hypot(dx, dy));
+            const float nx = dx / len, ny = dy / len, spinDir = (gr.angularVelRadPerSec >= 0.0f) ? 1.0f : -1.0f;
+            bs.body->SetAwake(true);
+            bs.body->ApplyLinearImpulseToCenter(
+                b2Vec2(nx * gr.radialImpulseNs - ny * spinDir * gr.tangentImpulseNs,
+                       ny * gr.radialImpulseNs + nx * spinDir * gr.tangentImpulseNs), true);
+            clampBallVelocity(hit.ballIndex, tuning_.ballMaxSpeedMps);
+            gearCooldowns_[hit.targetIndex] = 0.12f; gearSnaps_[hit.targetIndex].flashTimer = 0.18f;
+            lightShow_.triggerFlash(LedColor::Amber, 0.14f);
+            bus.push({EventType::SlingshotHit, gr.centerPx.x, gr.centerPx.y, 1.05f, hit.targetIndex, 3});
         } else if (hit.kind == HitKind::Rollover && hit.targetIndex >= 0 && hit.targetIndex < table_->rolloverCount) {
             if (rolloverCooldowns_[hit.targetIndex] > 0.0f) continue;
             rolloverCooldowns_[hit.targetIndex] = 0.28f;
@@ -289,42 +296,32 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             }
             if (rolloverLitCount() == table_->rolloverCount) {
                 for (int rIdx = 0; rIdx < table_->rolloverCount; ++rIdx) rolloverLit_[rIdx] = false;
-                comboCount_ += 2;
-                comboDecayTimer_ = 4.5f;
+                comboCount_ += 2; comboDecayTimer_ = 4.5f;
                 lightShow_.triggerFlash(LedColor::Cyan, 0.30f);
                 bus.push({EventType::ComboStep, table_->centerlineX, 66.0f, 1.1f, comboCount_, 2});
                 if (inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
-                raiseCenterPost(12.0f, bus);
-                kickbackArmed_ = true;
+                raiseCenterPost(12.0f, bus); kickbackArmed_ = true;
             }
         } else if (hit.kind == HitKind::DropTarget && hit.targetIndex >= 0 && hit.targetIndex < table_->dropTargetCount) {
             if (tilted_ || dropTargetDown_[hit.targetIndex]) continue;
-            dropTargetDown_[hit.targetIndex] = true;
-            setDropTargetActive(hit.targetIndex, false);
+            dropTargetDown_[hit.targetIndex] = true; setDropTargetActive(hit.targetIndex, false);
             const auto& dt = table_->dropTargets[hit.targetIndex];
             bs.body->ApplyLinearImpulseToCenter(b2Vec2(dt.normal.x * 1.6f, dt.normal.y * 1.6f), true);
-            ++comboCount_;
-            comboDecayTimer_ = 3.5f;
+            ++comboCount_; comboDecayTimer_ = 3.5f;
             if (comboCount_ >= 5 && inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
             const int downCount = dropTargetsDownCount();
             bus.push({EventType::BarrierHit, dt.centerPx.x, dt.centerPx.y, 1.0f, downCount, 1});
             bus.push({EventType::UiClick, dt.centerPx.x, dt.centerPx.y, 0.9f, hit.targetIndex, 1});
             if (downCount == table_->dropTargetCount) {
-                dropResetTimer_ = 1.5f;
-                lightShow_.triggerFlash(LedColor::Amber, 0.35f);
+                dropResetTimer_ = 1.5f; lightShow_.triggerFlash(LedColor::Amber, 0.35f);
                 bus.push({EventType::ComboStep, dt.centerPx.x + 12.0f, dt.centerPx.y, 1.1f, comboCount_, 1});
-                unlockAlcove(0, bus);
-                raiseCenterPost(12.0f, bus);
+                unlockAlcove(0, bus); raiseCenterPost(12.0f, bus);
             }
         } else if (hit.kind == HitKind::Hole && hit.targetIndex >= 0 && hit.targetIndex < table_->holeCount) {
             if (!alcoveUnlocked_[hit.targetIndex] || bs.holeCooldown > 0.0f) continue;
             const auto& hole = table_->holes[hit.targetIndex];
-            bs.captured = true;
-            bs.capturedHoleIdx = hit.targetIndex;
-            bs.captureTimer = 0.45f;
-            bs.stuckSec = 0.0f;
-            bs.body->SetLinearVelocity(b2Vec2_zero);
-            bs.body->SetAngularVelocity(0.0f);
+            bs.captured = true; bs.capturedHoleIdx = hit.targetIndex; bs.captureTimer = 0.45f; bs.stuckSec = 0.0f;
+            bs.body->SetLinearVelocity(b2Vec2_zero); bs.body->SetAngularVelocity(0.0f);
             bs.body->SetTransform(b2Vec2(cfg::pxToM(hole.posPx.x), cfg::pxToM(hole.posPx.y)), 0.0f);
             bs.body->SetEnabled(false);
             bus.push({EventType::HoleCaptured, hole.posPx.x, hole.posPx.y, 1.0f, hit.targetIndex, static_cast<uint8_t>(hole.kind)});

@@ -3,6 +3,7 @@
 #include <3ds.h>
 
 #include "core/event_bus.h"
+#include "data/tables_data.h"
 #include "data/tuning.h"
 #include "platform_3ds/gfx_engine.h"
 #include "platform_3ds/pixel_font.h"
@@ -23,7 +24,9 @@ public:
     void setOpen(bool open);
     bool isOpen() const { return open_; }
     void toggle() { setOpen(!open_); }
+    void setCurrentBiome(data::BiomeId b);
     bool consumeJumpBoss();
+    bool consumeJumpBiome(data::BiomeId& outBiome);
 
     bool update(bool touchDown, int tx, int ty, float dtSec,
                 cfg::TuningConfig& tuning, core::EventBus& bus);
@@ -39,6 +42,8 @@ private:
     bool open_ = false;
     bool waitTouchRelease_ = false;
     bool jumpBossRequested_ = false;
+    bool jumpBiomeRequested_ = false;
+    data::BiomeId selectedBiome_ = data::BiomeId::ArcadeCrypt;
     int page_ = 0;
     int activePreset_ = 0;
     const char* hintText_ = nullptr;
@@ -55,6 +60,7 @@ private:
     TouchButton wireBtn_{};
     TouchButton godBtn_{};
     TouchButton sfxBtn_{};
+    TouchButton biomeBtn_{};
     TouchButton bossBtn_{};
 
     TouchButton saveBtn_{};

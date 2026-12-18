@@ -11,6 +11,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
         if (!bs.active || !bs.body) continue;
         bs.holeCooldown = std::max(0.0f, bs.holeCooldown - dtSec);
         bs.railCooldown = std::max(0.0f, bs.railCooldown - dtSec);
+        bs.warpCooldown = std::max(0.0f, bs.warpCooldown - dtSec);
 
         if (bs.rescuing) {
             bs.rescueTimer -= dtSec;
@@ -39,9 +40,11 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
         }
 
         if (bs.onRail) {
+            const int rIdx = (bs.activeRampIdx >= 0 && bs.activeRampIdx < table_->rampCount) ? bs.activeRampIdx : 0;
+            const auto& ramp = table_->ramps[rIdx];
             bs.railProgress += bs.railSpeedU * dtSec;
             const int stepIdx = static_cast<int>(bs.railProgress * 4.0f);
-            const data::Vec2 p = data::evalWireformRamp(table_->ramp, std::min(1.0f, bs.railProgress));
+            const data::Vec2 p = data::evalWireformRamp(ramp, std::min(1.0f, bs.railProgress));
             bs.body->SetTransform(b2Vec2(cfg::pxToM(p.x), cfg::pxToM(p.y)), 0.0f);
             if (stepIdx > bs.railTickStep && stepIdx < 4) {
                 bs.railTickStep = stepIdx;
@@ -49,12 +52,13 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
             }
             if (bs.railProgress >= 1.0f) {
                 bs.onRail = false;
+                bs.activeRampIdx = -1;
                 bs.railProgress = 0.0f;
                 bs.railCooldown = 0.85f;
                 bs.stuckSec = 0.0f;
                 bs.body->SetEnabled(true);
                 bs.body->SetAwake(true);
-                bs.body->SetLinearVelocity(b2Vec2(table_->ramp.exitVxMps, table_->ramp.exitVyMps));
+                bs.body->SetLinearVelocity(b2Vec2(ramp.exitVxMps, ramp.exitVyMps));
                 ++rampClearedCount_;
                 ++comboCount_;
                 comboDecayTimer_ = 4.5f;
@@ -128,6 +132,36 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
             if (ballSaveArmed_ && tuning_.ballSaveSec > 0.0f) {
                 ballSaveTimer_ = std::max(ballSaveTimer_, tuning_.ballSaveSec);
                 ballSaveArmed_ = false;
+            }
+        }
+
+        if (bs.inPlayfield && table_->hasWarpPair && bs.warpCooldown <= 0.0f) {
+            const float dA = std::hypot(xPx - table_->warpA.x, yPx - table_->warpA.y);
+            const float dB = std::hypot(xPx - table_->warpB.x, yPx - table_->warpB.y);
+            const float wr = table_->warpRadiusPx;
+            if (dA <= wr || dB <= wr) {
+                const data::Vec2& src = (dA <= wr) ? table_->warpA : table_->warpB;
+                const data::Vec2& dst = (dA <= wr) ? table_->warpB : table_->warpA;
+                b2Vec2 vel = bs.body->GetLinearVelocity();
+                float spd = vel.Length();
+                if (spd < 7.5f) {
+                    const float nx = (dst.x < table_->centerlineX) ? 0.45f : -0.45f;
+                    vel.Set(nx * 8.0f, 6.8f);
+                } else {
+                    const float scale = std::min(tuning_.ballMaxSpeedMps, std::max(7.5f, spd)) / spd;
+                    vel *= scale;
+                }
+                bs.body->SetTransform(b2Vec2(cfg::pxToM(dst.x), cfg::pxToM(dst.y)), 0.0f);
+                bs.body->SetLinearVelocity(vel);
+                bs.body->SetAwake(true);
+                bs.warpCooldown = 1.0f;
+                bs.stuckSec = 0.0f;
+                ballSnaps_[i].trailCount = 0;
+                warpFlashTimer_[0] = warpFlashTimer_[1] = 0.35f;
+                lightShow_.triggerFlash(LedColor::Violet, 0.32f);
+                bus.push({EventType::PortalEntered, src.x, src.y, 0.9f, i, 3});
+                bus.push({EventType::PortalEntered, dst.x, dst.y, 1.1f, i, 3});
+                continue;
             }
         }
 

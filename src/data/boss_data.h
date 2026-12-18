@@ -2,19 +2,26 @@
 
 #include <cstdint>
 
+#include "data/tables_data.h"
+
 namespace data {
 
 enum class BossId : uint8_t {
     ClockworkMechBeast = 0,
     VoltSentinel,
     TinWardenMega,
+    BrassLeviathanMega,
+    CroupierMega,
+    AstralWeaverMega,
+    CosmicCoreFinal,
     Count
 };
 
 enum class BossMovePattern : uint8_t {
     PendulumSweep = 0,
     FigureEight,
-    WardenPatrol
+    WardenPatrol,
+    WarpBlink
 };
 
 enum class BossAttackKind : uint8_t {
@@ -29,6 +36,7 @@ struct BossDef {
     const char* name = "";
     const char* subtitle = "";
     bool isMegaBoss = false;
+    bool isFinalBoss = false;
     int baseHp = 300;
     int hpPerFloor = 90;
     float radiusPx = 19.0f;
@@ -44,7 +52,7 @@ struct BossDef {
     float telegraphSec = 1.15f;
     int rewardLegendTokens = 12;
     int rewardCosmicShards = 0;
-    uint8_t spriteKind = 0; // 0=MechBeast, 1=VoltSentinel, 2=TinWarden
+    uint8_t spriteKind = 0; // 0=MechBeast, 1=Sentinel, 2=TinWarden, 3=Leviathan, 4=Croupier, 5=Weaver, 6=CosmicCore
 };
 
 inline constexpr int kBossCatalogCount = static_cast<int>(BossId::Count);
@@ -52,30 +60,75 @@ inline constexpr int kBossCatalogCount = static_cast<int>(BossId::Count);
 inline constexpr BossDef kBossCatalog[kBossCatalogCount] = {
     {
         BossId::ClockworkMechBeast, "MECH-BEAST", "CLOCKWORK STALKER",
-        false, 540, 160, 19.0f, 119.0f, 132.0f, 58.0f, 18.0f, 1.30f,
+        false, false, 540, 160, 19.0f, 119.0f, 132.0f, 58.0f, 18.0f, 1.30f,
         BossMovePattern::PendulumSweep,
         BossAttackKind::ChargedBarrier, BossAttackKind::MinionWave,
         6.2f, 1.15f, 12, 0, 0
     },
     {
         BossId::VoltSentinel, "VOLT SENTINEL", "ARC WARDEN",
-        false, 480, 150, 18.0f, 119.0f, 124.0f, 64.0f, 26.0f, 1.65f,
+        false, false, 480, 150, 18.0f, 119.0f, 124.0f, 64.0f, 26.0f, 1.65f,
         BossMovePattern::FigureEight,
         BossAttackKind::FlipperJamPulse, BossAttackKind::ChargedBarrier,
         5.8f, 1.20f, 14, 0, 1
     },
     {
         BossId::TinWardenMega, "TIN WARDEN", "CRYPT MEGA BOSS",
-        true, 950, 220, 22.0f, 119.0f, 128.0f, 62.0f, 20.0f, 1.45f,
+        true, false, 950, 200, 22.0f, 119.0f, 128.0f, 62.0f, 20.0f, 1.45f,
         BossMovePattern::WardenPatrol,
         BossAttackKind::IronGateSweep, BossAttackKind::MinionWave,
         5.2f, 1.10f, 28, 3, 2
+    },
+    {
+        BossId::BrassLeviathanMega, "BRASS TITAN", "FOUNDRY MEGA BOSS",
+        true, false, 1150, 190, 23.0f, 119.0f, 126.0f, 58.0f, 18.0f, 1.35f,
+        BossMovePattern::PendulumSweep,
+        BossAttackKind::IronGateSweep, BossAttackKind::ChargedBarrier,
+        4.9f, 1.05f, 36, 4, 3
+    },
+    {
+        BossId::CroupierMega, "CROUPIER", "CASINO MEGA BOSS",
+        true, false, 1280, 180, 22.0f, 119.0f, 128.0f, 64.0f, 26.0f, 1.60f,
+        BossMovePattern::FigureEight,
+        BossAttackKind::FlipperJamPulse, BossAttackKind::MinionWave,
+        4.8f, 1.00f, 44, 5, 4
+    },
+    {
+        BossId::AstralWeaverMega, "ASTRAL WEAVER", "VOID MEGA BOSS",
+        true, false, 1420, 175, 22.0f, 64.0f, 118.0f, 55.0f, 18.0f, 1.50f,
+        BossMovePattern::WarpBlink,
+        BossAttackKind::ChargedBarrier, BossAttackKind::FlipperJamPulse,
+        4.6f, 0.98f, 52, 6, 5
+    },
+    {
+        BossId::CosmicCoreFinal, "COSMIC CORE", "3-STAGE FINAL BOSS",
+        true, true, 1850, 190, 24.0f, 119.0f, 122.0f, 56.0f, 22.0f, 1.55f,
+        BossMovePattern::FigureEight,
+        BossAttackKind::ChargedBarrier, BossAttackKind::IronGateSweep,
+        4.4f, 0.95f, 80, 12, 6
     }
 };
 
 inline const BossDef& getBossDef(BossId id) {
     const int idx = static_cast<int>(id);
     return (idx >= 0 && idx < kBossCatalogCount) ? kBossCatalog[idx] : kBossCatalog[0];
+}
+
+inline BossId megaBossForBiome(BiomeId biome) {
+    switch (biome) {
+        case BiomeId::ArcadeCrypt:      return BossId::TinWardenMega;
+        case BiomeId::ClockworkFoundry: return BossId::BrassLeviathanMega;
+        case BiomeId::NeonCasino:       return BossId::CroupierMega;
+        case BiomeId::VoidObservatory:  return BossId::AstralWeaverMega;
+        case BiomeId::CosmicCore:       return BossId::CosmicCoreFinal;
+        default:                        return BossId::TinWardenMega;
+    }
+}
+
+inline BossId bossIdForFloorAndBiome(int floorNum, BiomeId biome) {
+    if (floorNum >= 20 && (floorNum % 20) == 0) return BossId::CosmicCoreFinal;
+    if (floorNum > 0 && (floorNum % 4) == 0) return megaBossForBiome(biome);
+    return ((floorNum % 2) == 1) ? BossId::ClockworkMechBeast : BossId::VoltSentinel;
 }
 
 // Modular Floor Mutators used by the 2-Board Roulette & Hard/Infinite Modes

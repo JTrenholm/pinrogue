@@ -21,7 +21,7 @@ static_assert(std::is_trivially_copyable<SaveSlot>::value, "SaveSlot must stay t
 namespace {
 
 constexpr uint32_t kSaveMagic = 0x50525356u; // "PRSV"
-constexpr uint16_t kSaveVersion = 1;
+constexpr uint16_t kSaveVersion = 2;
 
 struct SaveFileHeader {
     uint32_t magic = kSaveMagic;

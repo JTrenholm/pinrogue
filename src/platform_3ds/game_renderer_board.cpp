@@ -149,14 +149,16 @@ void GameRenderer::drawTableHardware(const GfxEngine& gfx, const core::PinballWo
 
 void GameRenderer::drawOverheadWireformAndBalls(const GfxEngine& gfx, const core::PinballWorld& world,
                                                 float boardX, float boardY, float s) const {
-    const auto& ramp = world.table().ramp;
-    if (ramp.enabled && ramp.ptCount >= 2) {
+    const auto& table = world.table();
+    for (int r = 0; r < table.rampCount && r < data::kMaxRamps; ++r) {
+        const auto& ramp = table.ramps[r];
+        if (!ramp.enabled || ramp.ptCount < 2) continue;
         const float halfW = 5.4f * s;
         const float rampLen = data::wireformRampLengthPx(ramp);
         float activeRailU = -1.0f;
         for (int i = 0; i < world.maxBalls(); ++i) {
             const core::BallSnapshot& b = world.ball(i);
-            if (b.active && b.onRail) { activeRailU = b.railProgress; break; }
+            if (b.active && b.onRail && b.activeRampIdx == r) { activeRailU = b.railProgress; break; }
         }
 
         const float ex = boardX + ramp.entryCenterPx.x * s, ey = boardY + ramp.entryCenterPx.y * s;
@@ -264,7 +266,8 @@ void GameRenderer::drawTrailsAndWireframes(const GfxEngine& gfx, const core::Pin
         const auto k = static_cast<core::WireKind>(c.kind);
         const u32 col = (k == core::WireKind::Bumper) ? pal::kGoldHi
                       : ((k == core::WireKind::Ball) ? pal::kWhiteHi
-                      : ((k == core::WireKind::Hole) ? pal::kVioletHi : pal::kAmber));
+                      : ((k == core::WireKind::GearHazard) ? pal::kAmber
+                      : ((k == core::WireKind::Hole || k == core::WireKind::WarpPortal) ? pal::kVioletHi : pal::kAmber)));
         gfx.drawCircleOutline(boardX + c.x * scale, boardY + c.y * scale, c.radius * scale, 1.0f, 0.82f, col, 16);
     }
     int dropIdx = 0;
