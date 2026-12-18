@@ -21,7 +21,7 @@ static_assert(std::is_trivially_copyable<SaveSlot>::value, "SaveSlot must stay t
 namespace {
 
 constexpr uint32_t kSaveMagic = 0x50525356u; // "PRSV"
-constexpr uint16_t kSaveVersion = 3;
+constexpr uint16_t kSaveVersion = 4;
 
 struct SaveFileHeader {
     uint32_t magic = kSaveMagic;
@@ -132,6 +132,7 @@ SaveSlot defaultSaveSlot() {
     SaveSlot s{};
     s.unlockedBallsMask = 0x1u;
     s.unlockedCosmeticsMask = 0x1u;
+    s.freePlayBoardsMask = 0x1u;
     return s;
 }
 
@@ -184,13 +185,13 @@ void unlockBallIndex(SaveSlot& slot, int idx) {
 
 bool isItemUnlocked(const SaveSlot& slot, uint16_t itemId) {
     if (itemId < 32u && (slot.unlockedItemsMask & (1u << itemId)) != 0u) return true;
-    if (itemId >= 128u) return false;
+    if (itemId >= 256u) return false;
     const uint64_t word = slot.unlockedItemsExt[itemId >> 6];
     return (word & (1ull << (itemId & 63u))) != 0ull;
 }
 
 void unlockItem(SaveSlot& slot, uint16_t itemId) {
-    if (itemId >= 128u) return;
+    if (itemId >= 256u) return;
     if (itemId < 32u) slot.unlockedItemsMask |= (1u << itemId);
     slot.unlockedItemsExt[itemId >> 6] |= (1ull << (itemId & 63u));
 }
@@ -237,6 +238,46 @@ int countTotalBallMarks(const SaveSlot& slot) {
     return total;
 }
 
+int freePlayBoardCost(data::BiomeId biome) {
+    switch (biome) {
+        case data::BiomeId::ArcadeCrypt:      return 0;
+        case data::BiomeId::ClockworkFoundry: return 45;
+        case data::BiomeId::NeonCasino:       return 55;
+        case data::BiomeId::VoidObservatory:  return 65;
+        case data::BiomeId::CosmicCore:       return 95;
+        case data::BiomeId::SunkenReactor:    return 50;
+        case data::BiomeId::ObsidianVault:    return 60;
+        case data::BiomeId::PlagueWarren:     return 55;
+        case data::BiomeId::FrostSpire:       return 65;
+        case data::BiomeId::EmberFurnace:     return 75;
+        default:                              return 60;
+    }
+}
+
+bool isFreePlayBoardUnlocked(const SaveSlot& slot, data::BiomeId biome) {
+    const int idx = static_cast<int>(biome);
+    if (idx <= 0) return true;
+    if (idx >= kMaxFreePlayBoards) return false;
+    return (slot.freePlayBoardsMask & static_cast<uint16_t>(1u << idx)) != 0u;
+}
+
+void unlockFreePlayBoard(SaveSlot& slot, data::BiomeId biome) {
+    const int idx = static_cast<int>(biome);
+    if (idx >= 0 && idx < kMaxFreePlayBoards) {
+        slot.freePlayBoardsMask |= static_cast<uint16_t>(1u << idx);
+    }
+}
+
+bool recordFreePlayHighScore(SaveSlot& slot, data::BiomeId biome, int32_t score) {
+    const int idx = static_cast<int>(biome);
+    if (idx < 0 || idx >= kMaxFreePlayBoards) return false;
+    if (score > slot.freePlayHighScores[idx]) {
+        slot.freePlayHighScores[idx] = score;
+        return true;
+    }
+    return false;
+}
+
 void formatSlotPath(int slotIndex, char* outBuf, size_t outSize) {
     const int idx = clampi(slotIndex, 0, kMaxSaveSlots - 1);
     std::snprintf(outBuf, outSize, "%s/slot_%d.sav", kSaveDirPath, idx);
@@ -266,6 +307,7 @@ bool loadSaveSlot(int slotIndex, SaveSlot& out) {
     }
     loaded.unlockedBallsMask |= 0x1u;
     loaded.unlockedCosmeticsMask |= 0x1u;
+    loaded.freePlayBoardsMask |= 0x1u;
     loaded.unlockedItemsExt[0] |= static_cast<uint64_t>(loaded.unlockedItemsMask);
     loaded.playerName[kPlayerNameMax - 1] = '\0';
     out = loaded;

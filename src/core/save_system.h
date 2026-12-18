@@ -13,7 +13,9 @@ namespace core {
 inline constexpr int kMaxSaveSlots = 3;
 inline constexpr int kPlayerNameMax = 16;
 inline constexpr int kMetaUpgradeCount = 4;
-inline constexpr int kMaxBallMarkSlots = 16;
+inline constexpr int kMaxBallMarkSlots = 32;
+inline constexpr int kMaxFreePlayBoards = 16;
+inline constexpr int kFreePlayUnlockTokens = 120;
 inline constexpr const char* kSaveDirPath = "sdmc:/3ds/pinrogue";
 inline constexpr const char* kSettingsPath = "sdmc:/3ds/pinrogue/settings.cfg";
 
@@ -42,7 +44,8 @@ enum class RunPhase : uint8_t {
     BossBattle,
     BetweenShop,
     BoardRoulette,
-    RunSummary
+    RunSummary,
+    FreePlay
 };
 
 struct UserSettings {
@@ -59,7 +62,7 @@ struct UserSettings {
 struct ActiveRunSave {
     uint8_t active = 0;
     uint8_t phase = static_cast<uint8_t>(RunPhase::None);
-    uint8_t modeFlags = 0;          // bit0 = Hard, bit1 = Infinite
+    uint8_t modeFlags = 0;          // bit0 = Hard, bit1 = Infinite, bit2 = FreePlay
     uint8_t starterBallId = static_cast<uint8_t>(data::StarterBallId::Steel);
 
     uint8_t currentMutatorId = static_cast<uint8_t>(data::FloorMutatorId::StandardCrypt);
@@ -77,6 +80,7 @@ struct ActiveRunSave {
     uint8_t nextVariantB = 1;
 
     uint32_t runSeed = 0x50494E31u;
+    uint32_t foughtBossesMask = 0u; // tracks 8 randomized floor bosses so none repeat
     int32_t floorNum = 1;
     int32_t prepBallsLeft = 3;
     int32_t bossHullHearts = 3;
@@ -85,11 +89,16 @@ struct ActiveRunSave {
     int32_t runLegendEarned = 0;
     int32_t baseDamageBonus = 0;
     int32_t shopDmgBuys = 0;
+    int32_t shopRerollsThisFloor = 0;
     float dread01 = 0.0f;
 
     int32_t handCardCount = 0;
     uint16_t handCardIds[data::kMaxHandCards]{};
     uint8_t handCardDurations[data::kMaxHandCards]{};
+    uint8_t handCardUpgradedMask = 0u; // bit i = card i upgraded to MK II
+    uint8_t encounterKind = 0u;        // FloorEncounterKind
+    uint8_t runCardsCastInAct = 0u;    // for No-Card Purist trial
+    uint8_t runActNoCardCleared = 0u;
 
     int32_t relicCount = 0;
     uint16_t relicIds[data::kMaxRunRelics]{};
@@ -106,6 +115,7 @@ struct ActiveRunSave {
     int32_t runDivesUsed = 0;
     int32_t runMaxCombo = 0;
     int32_t runMultiballs = 0;
+    int32_t runEncountersCleared = 0;
     uint8_t runSynergyTier4Hit = 0;
     uint8_t runSecretVaults = 0;
     uint8_t runBossFlawless = 1;
@@ -123,16 +133,20 @@ struct SaveSlot {
     // Permanent meta-progression
     int32_t legendaryTokens = 0;
     int32_t cosmicShards = 0;
-    uint32_t unlockedBallsMask = 0x1u; // up to 32 starter balls (bit 0 = Steel)
-    uint32_t unlockedItemsMask = 0x0u; // legacy bits 0..31 (synced with unlockedItemsExt)
-    uint64_t unlockedItemsExt[2]{};    // 128 unlockable items/cards/relics/pieces
-    uint64_t challengesMask = 0ull;    // 64 RoR/Isaac trials
-    uint16_t clearedBiomesMask = 0u;   // 10 biome Mega-Boss first clears
+    uint32_t unlockedBallsMask = 0x1u;   // up to 32 starter balls (bit 0 = Steel)
+    uint32_t unlockedItemsMask = 0x0u;   // legacy bits 0..31 (synced with unlockedItemsExt[0])
+    uint64_t unlockedItemsExt[4]{};      // 256 unlockable items/cards/relics/pieces
+    uint64_t challengesMask = 0ull;      // 64 RoR/Isaac trials
+    uint16_t clearedBiomesMask = 0u;     // up to 16 biome Mega-Boss first clears
     uint16_t unlockedCosmeticsMask = 0x1u;
     uint8_t ballCosmeticId = 0;
     uint8_t metaLevels[kMetaUpgradeCount]{}; // 0=XP+, 1=Coins+, 2=Save+, 3=Dmg+
-    uint8_t ballMarks[kMaxBallMarkSlots]{};  // bit0=Act2(F8), bit1=Act4(F16), bit2=F20N, bit3=F20H
-    uint8_t savePad[3]{};
+    uint8_t freePlayUnlocked = 0;
+    uint16_t freePlayBoardsMask = 0x1u;  // bit 0 = Arcade Crypt included with Free Play
+    uint8_t ballMarks[kMaxBallMarkSlots]{}; // bit0=Act2(F8), bit1=Act4(F16), bit2=F20N, bit3=F20H
+
+    // Free Play per-board High Scores (10 biomes + 6 future slots)
+    int32_t freePlayHighScores[kMaxFreePlayBoards]{};
 
     // Lifetime milestone & logbook counters
     int32_t totalRuns = 0;
@@ -146,13 +160,18 @@ struct SaveSlot {
     int32_t totalRampsCleared = 0;
     int32_t totalMinionsKilled = 0;
     int32_t totalBumpersHit = 0;
-    int32_t fastestBossSec = 0;        // 0 = none recorded yet
+    int32_t fastestBossSec = 0;          // 0 = none recorded yet
     int32_t bestSingleHit = 0;
     int32_t flawlessBosses = 0;
     int32_t normalF20Clears = 0;
     int32_t hardF20Clears = 0;
     int32_t infiniteBestFloor = 0;
     int32_t secretVaultsTriggered = 0;
+    int32_t encountersClearedTotal = 0;
+    int32_t hardBestFloor = 0;
+
+    // Zero-wipe future update back door (new counters/flags drop in here)
+    uint8_t reservedFuture[64]{};
 
     // Launch-point mid-run checkpoint
     ActiveRunSave run{};
@@ -183,6 +202,11 @@ void setBallMark(SaveSlot& slot, int ballIdx, uint8_t markBit);
 int countTotalBallMarks(const SaveSlot& slot);
 int countSetBits32(uint32_t mask);
 int countSetBits64(uint64_t mask);
+
+int freePlayBoardCost(data::BiomeId biome);
+bool isFreePlayBoardUnlocked(const SaveSlot& slot, data::BiomeId biome);
+void unlockFreePlayBoard(SaveSlot& slot, data::BiomeId biome);
+bool recordFreePlayHighScore(SaveSlot& slot, data::BiomeId biome, int32_t score);
 
 void formatSlotPath(int slotIndex, char* outBuf, size_t outSize);
 bool loadSaveSlot(int slotIndex, SaveSlot& out);
