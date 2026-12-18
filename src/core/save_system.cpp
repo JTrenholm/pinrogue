@@ -1,0 +1,247 @@
+#include "core/save_system.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <type_traits>
+
+#if defined(_WIN32)
+#include <direct.h>
+#else
+#include <sys/stat.h>
+#include <sys/types.h>
+#endif
+
+namespace core {
+
+static_assert(std::is_trivially_copyable<SaveSlot>::value, "SaveSlot must stay trivially copyable");
+
+namespace {
+
+constexpr uint32_t kSaveMagic = 0x50525356u; // "PRSV"
+constexpr uint16_t kSaveVersion = 1;
+
+struct SaveFileHeader {
+    uint32_t magic = kSaveMagic;
+    uint16_t version = kSaveVersion;
+    uint16_t payloadBytes = static_cast<uint16_t>(sizeof(SaveSlot));
+    uint32_t checksum = 0;
+};
+
+uint32_t fnv1a32(const void* data, size_t len) {
+    const auto* bytes = static_cast<const uint8_t*>(data);
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < len; ++i) {
+        h ^= static_cast<uint32_t>(bytes[i]);
+        h *= 16777619u;
+    }
+    return h;
+}
+
+void ensureSaveDir() {
+#if defined(_WIN32)
+    _mkdir("sdmc:/3ds");
+    _mkdir(kSaveDirPath);
+#else
+    mkdir("sdmc:/3ds", 0777);
+    mkdir(kSaveDirPath, 0777);
+#endif
+}
+
+float clampf(float v, float lo, float hi) {
+    return std::max(lo, std::min(hi, v));
+}
+
+int clampi(int v, int lo, int hi) {
+    return std::max(lo, std::min(hi, v));
+}
+
+void trimLine(char* s) {
+    size_t len = std::strlen(s);
+    while (len > 0 && (s[len - 1] == '\n' || s[len - 1] == '\r' || s[len - 1] == ' ' || s[len - 1] == '\t')) {
+        s[--len] = '\0';
+    }
+}
+
+} // namespace
+
+UserSettings defaultSettings() {
+    return UserSettings{};
+}
+
+bool loadSettings(const char* path, UserSettings& out) {
+    out = defaultSettings();
+    if (!path) return false;
+    FILE* f = std::fopen(path, "r");
+    if (!f) return false;
+
+    char line[128]{};
+    while (std::fgets(line, sizeof(line), f)) {
+        trimLine(line);
+        if (line[0] == '\0' || line[0] == '#') continue;
+        char* eq = std::strchr(line, '=');
+        if (!eq) continue;
+        *eq = '\0';
+        const char* key = line;
+        const char* val = eq + 1;
+
+        if (std::strcmp(key, "sfxEnabled") == 0) {
+            out.sfxEnabled = (std::atoi(val) != 0);
+        } else if (std::strcmp(key, "sfxVolume01") == 0) {
+            out.sfxVolume01 = clampf(std::strtof(val, nullptr), 0.0f, 1.0f);
+        } else if (std::strcmp(key, "shakeScale") == 0) {
+            out.shakeScale = clampf(std::strtof(val, nullptr), 0.0f, 1.5f);
+        } else if (std::strcmp(key, "hitStopFlash") == 0) {
+            out.hitStopFlash = (std::atoi(val) != 0);
+        } else if (std::strcmp(key, "colorblind") == 0) {
+            out.colorblind = static_cast<ColorblindMode>(clampi(std::atoi(val), 0, 2));
+        } else if (std::strcmp(key, "defaultCameraMode") == 0) {
+            out.defaultCameraMode = static_cast<uint8_t>(clampi(std::atoi(val), 0, 1));
+        } else if (std::strcmp(key, "flipperMap") == 0) {
+            out.flipperMap = static_cast<FlipperMap>(clampi(std::atoi(val), 0, 1));
+        } else if (std::strcmp(key, "nudgeSens") == 0) {
+            out.nudgeSens = static_cast<NudgeSens>(clampi(std::atoi(val), 0, 2));
+        }
+    }
+    std::fclose(f);
+    return true;
+}
+
+bool saveSettings(const char* path, const UserSettings& in) {
+    if (!path) return false;
+    ensureSaveDir();
+    FILE* f = std::fopen(path, "w");
+    if (!f) return false;
+
+    std::fprintf(f, "# PINROGUE Settings\n");
+    std::fprintf(f, "sfxEnabled=%d\n", in.sfxEnabled ? 1 : 0);
+    std::fprintf(f, "sfxVolume01=%.2f\n", clampf(in.sfxVolume01, 0.0f, 1.0f));
+    std::fprintf(f, "shakeScale=%.2f\n", clampf(in.shakeScale, 0.0f, 1.5f));
+    std::fprintf(f, "hitStopFlash=%d\n", in.hitStopFlash ? 1 : 0);
+    std::fprintf(f, "colorblind=%d\n", static_cast<int>(in.colorblind));
+    std::fprintf(f, "defaultCameraMode=%d\n", static_cast<int>(in.defaultCameraMode));
+    std::fprintf(f, "flipperMap=%d\n", static_cast<int>(in.flipperMap));
+    std::fprintf(f, "nudgeSens=%d\n", static_cast<int>(in.nudgeSens));
+    std::fclose(f);
+    return true;
+}
+
+SaveSlot defaultSaveSlot() {
+    SaveSlot s{};
+    s.unlockedBallsMask = 0x1u;
+    return s;
+}
+
+void sanitizePlayerName(const char* src, char dst[kPlayerNameMax]) {
+    std::memset(dst, 0, kPlayerNameMax);
+    if (!src) {
+        std::snprintf(dst, kPlayerNameMax, "PLAYER");
+        return;
+    }
+    int outIdx = 0;
+    for (int i = 0; src[i] != '\0' && outIdx < kPlayerNameMax - 1; ++i) {
+        const unsigned char ch = static_cast<unsigned char>(src[i]);
+        if (std::isalnum(ch) || ch == ' ' || ch == '-' || ch == '_') {
+            dst[outIdx++] = static_cast<char>(std::toupper(ch));
+        }
+    }
+    while (outIdx > 0 && dst[outIdx - 1] == ' ') dst[--outIdx] = '\0';
+    if (outIdx == 0) std::snprintf(dst, kPlayerNameMax, "PLAYER");
+}
+
+void initNewProfile(SaveSlot& slot, const char* name) {
+    slot = defaultSaveSlot();
+    slot.occupied = 1;
+    sanitizePlayerName(name, slot.playerName);
+}
+
+void clearActiveRun(SaveSlot& slot) {
+    slot.run = ActiveRunSave{};
+}
+
+bool isBallUnlocked(const SaveSlot& slot, data::StarterBallId id) {
+    const int idx = static_cast<int>(id);
+    if (idx <= 0) return true;
+    if (idx >= data::kStarterBallCount || idx >= 32) return false;
+    return (slot.unlockedBallsMask & (1u << idx)) != 0u;
+}
+
+void unlockBall(SaveSlot& slot, data::StarterBallId id) {
+    const int idx = static_cast<int>(id);
+    if (idx >= 0 && idx < data::kStarterBallCount && idx < 32) {
+        slot.unlockedBallsMask |= (1u << idx);
+    }
+}
+
+void formatSlotPath(int slotIndex, char* outBuf, size_t outSize) {
+    const int idx = clampi(slotIndex, 0, kMaxSaveSlots - 1);
+    std::snprintf(outBuf, outSize, "%s/slot_%d.sav", kSaveDirPath, idx);
+}
+
+bool loadSaveSlot(int slotIndex, SaveSlot& out) {
+    out = defaultSaveSlot();
+    if (slotIndex < 0 || slotIndex >= kMaxSaveSlots) return false;
+
+    char path[96]{};
+    formatSlotPath(slotIndex, path, sizeof(path));
+    FILE* f = std::fopen(path, "rb");
+    if (!f) return false;
+
+    SaveFileHeader hdr{};
+    SaveSlot loaded{};
+    const bool okRead = (std::fread(&hdr, sizeof(hdr), 1, f) == 1) &&
+                        (std::fread(&loaded, sizeof(loaded), 1, f) == 1);
+    std::fclose(f);
+
+    if (!okRead || hdr.magic != kSaveMagic || hdr.version != kSaveVersion ||
+        hdr.payloadBytes != sizeof(SaveSlot)) {
+        return false;
+    }
+    if (fnv1a32(&loaded, sizeof(loaded)) != hdr.checksum) {
+        return false;
+    }
+    loaded.unlockedBallsMask |= 0x1u;
+    loaded.playerName[kPlayerNameMax - 1] = '\0';
+    out = loaded;
+    return true;
+}
+
+bool saveSaveSlot(int slotIndex, const SaveSlot& in) {
+    if (slotIndex < 0 || slotIndex >= kMaxSaveSlots) return false;
+    ensureSaveDir();
+
+    char path[96]{};
+    formatSlotPath(slotIndex, path, sizeof(path));
+    FILE* f = std::fopen(path, "wb");
+    if (!f) return false;
+
+    SaveFileHeader hdr{};
+    hdr.magic = kSaveMagic;
+    hdr.version = kSaveVersion;
+    hdr.payloadBytes = static_cast<uint16_t>(sizeof(SaveSlot));
+    hdr.checksum = fnv1a32(&in, sizeof(in));
+
+    const bool okWrite = (std::fwrite(&hdr, sizeof(hdr), 1, f) == 1) &&
+                         (std::fwrite(&in, sizeof(in), 1, f) == 1);
+    std::fclose(f);
+    return okWrite;
+}
+
+bool deleteSaveSlot(int slotIndex) {
+    if (slotIndex < 0 || slotIndex >= kMaxSaveSlots) return false;
+    char path[96]{};
+    formatSlotPath(slotIndex, path, sizeof(path));
+    return std::remove(path) == 0;
+}
+
+void loadAllSaveSlots(SaveSlot slots[kMaxSaveSlots]) {
+    for (int i = 0; i < kMaxSaveSlots; ++i) {
+        if (!loadSaveSlot(i, slots[i])) {
+            slots[i] = defaultSaveSlot();
+        }
+    }
+}
+
+} // namespace core
