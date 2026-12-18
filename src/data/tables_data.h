@@ -226,8 +226,8 @@ struct TableDef {
     Vec2 centerPostPosPx{119.0f, 346.0f};
     float centerPostRadiusPx = 4.5f;
     Vec2 kickbackCenterPx{17.5f, 302.0f};
-    float kickbackHalfW = 9.5f;
-    float kickbackHalfH = 5.0f;
+    float kickbackHalfW = 11.5f;
+    float kickbackHalfH = 14.0f;
 
     HoleDef holes[kMaxHoles]{};
     int holeCount = 0;

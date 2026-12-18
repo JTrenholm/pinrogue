@@ -24,14 +24,11 @@ void DeckUi::updateTitleAndName(bool touchDown, int tx, int ty, float dtSec,
                                 core::GameState& state, core::EventBus& bus, DeckActions& act) {
     if (screen_ == AppScreen::Title) {
         for (int i = 0; i < core::kMaxSaveSlots; ++i) {
-            menuBtns_[i].init(14.0f, 38.0f + static_cast<float>(i) * 50.0f, 292.0f, 44.0f,
-                              "", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-        }
-        for (int i = 0; i < core::kMaxSaveSlots; ++i) {
-            const bool hit = touchDown && tx >= 14 && tx < 306 &&
-                             ty >= (38 + i * 50) && ty < (82 + i * 50);
-            if (!touchDown && pressedKeyIdx_ == i) {
-                pressedKeyIdx_ = -1;
+            menuBtns_[i].x = 14.0f;
+            menuBtns_[i].y = 38.0f + static_cast<float>(i) * 50.0f;
+            menuBtns_[i].w = 292.0f;
+            menuBtns_[i].h = 44.0f;
+            if (menuBtns_[i].update(touchDown, tx, ty, dtSec)) {
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, i, 0});
                 if (slots_[i].occupied) {
                     activeSlotIdx_ = i;
@@ -48,9 +45,7 @@ void DeckUi::updateTitleAndName(bool touchDown, int tx, int ty, float dtSec,
                 }
                 return;
             }
-            if (hit && pressedKeyIdx_ < 0) pressedKeyIdx_ = i;
         }
-        if (!touchDown) pressedKeyIdx_ = -1;
 
         secondaryBtn_.x = 14.0f; secondaryBtn_.y = 190.0f; secondaryBtn_.w = 142.0f; secondaryBtn_.h = 34.0f;
         secondaryBtn_.label = "SETTINGS";
@@ -80,6 +75,7 @@ void DeckUi::updateTitleAndName(bool touchDown, int tx, int ty, float dtSec,
     }
     if (touchDown) {
         if (pressedKeyIdx_ < 0 && hitKey >= 0) pressedKeyIdx_ = hitKey;
+        else if (pressedKeyIdx_ >= 0 && hitKey != pressedKeyIdx_) pressedKeyIdx_ = -1;
     } else if (pressedKeyIdx_ >= 0) {
         const char ch = kNameKeys[pressedKeyIdx_];
         pressedKeyIdx_ = -1;

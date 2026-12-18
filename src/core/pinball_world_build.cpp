@@ -337,5 +337,4 @@ void PinballWorld::buildTableGeometry() {
     staticCircleCount_ = circleFixtures_.size();
     staticPolyCount_ = polygonFixtures_.size();
 }
-
 } // namespace core

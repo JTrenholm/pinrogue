@@ -17,30 +17,23 @@ constexpr float kFlipperPivotLocalX = static_cast<float>(asset_dims::kFlipperLW)
 constexpr float kFlipperPivotLocalY = static_cast<float>(asset_dims::kFlipperLH) * 0.5f - 7.5f;
 
 size_t ledSpriteForColor(core::LedColor c, core::ColorblindMode cb) {
-    if (cb == core::ColorblindMode::Deuteranopia && c == core::LedColor::Crimson) {
-        return sprites_led_amber_idx;
-    }
-    static constexpr size_t kTable[5] = {
-        sprites_led_off_idx, sprites_led_cyan_idx, sprites_led_amber_idx,
-        sprites_led_violet_idx, sprites_led_crimson_idx
-    };
+    if (cb == core::ColorblindMode::Deuteranopia && c == core::LedColor::Crimson) return sprites_led_amber_idx;
+    static constexpr size_t kTable[5] = { sprites_led_off_idx, sprites_led_cyan_idx, sprites_led_amber_idx,
+                                          sprites_led_violet_idx, sprites_led_crimson_idx };
     const int idx = static_cast<int>(c);
     return (idx >= 0 && idx < 5) ? kTable[idx] : sprites_led_off_idx;
 }
 
 size_t holeSpriteForKind(data::HoleKind k) {
-    static constexpr size_t kTable[5] = {
-        sprites_hole_shop_idx, sprites_hole_battle_idx, sprites_hole_multiball_idx,
-        sprites_hole_secret_idx, sprites_hole_dive_idx
-    };
+    static constexpr size_t kTable[5] = { sprites_hole_shop_idx, sprites_hole_battle_idx, sprites_hole_multiball_idx,
+                                          sprites_hole_secret_idx, sprites_hole_dive_idx };
     const int idx = static_cast<int>(k);
     return (idx >= 0 && idx < 5) ? kTable[idx] : sprites_hole_dive_idx;
 }
 
 size_t ballSpriteForType(core::BallType t) {
-    static constexpr size_t kTable[4] = {
-        sprites_ball_silver_idx, sprites_ball_volt_idx, sprites_ball_iron_idx, sprites_ball_mini_idx
-    };
+    static constexpr size_t kTable[4] = { sprites_ball_silver_idx, sprites_ball_volt_idx,
+                                          sprites_ball_iron_idx, sprites_ball_mini_idx };
     const int idx = static_cast<int>(t);
     return (idx >= 0 && idx < 4) ? kTable[idx] : sprites_ball_silver_idx;
 }
@@ -52,16 +45,12 @@ u32 withAlpha(u32 rgb, float a01) {
 
 core::LedState evalPurposefulLed(const core::PinballWorld& world, const core::LightShow& lightShow,
                                  int idx, float animTimeSec, bool attractMode) {
-    if (attractMode) {
-        return lightShow.sample(idx, world.table().ledCount);
-    }
+    if (attractMode) return lightShow.sample(idx, world.table().ledCount);
     if (world.isTilted()) {
-        const bool blink = (static_cast<int>(animTimeSec * 10.0f) & 1) == 0;
-        return blink ? core::LedState{core::LedColor::Crimson, 1.0f} : core::LedState{core::LedColor::Off, 0.0f};
+        return ((static_cast<int>(animTimeSec * 10.0f) & 1) == 0)
+            ? core::LedState{core::LedColor::Crimson, 1.0f} : core::LedState{core::LedColor::Off, 0.0f};
     }
-    if (lightShow.isFlashing()) {
-        return {lightShow.flashColor(), 1.0f};
-    }
+    if (lightShow.isFlashing()) return {lightShow.flashColor(), 1.0f};
     const data::TableDef& t = world.table();
     const float slowPulse = 0.5f + 0.5f * std::sin(animTimeSec * 5.0f);
     switch (t.ledRoles[idx]) {
@@ -72,74 +61,68 @@ core::LedState evalPurposefulLed(const core::PinballWorld& world, const core::Li
             return {core::LedColor::Off, 0.0f};
         case data::LedRole::ShopAlcove:
             if (world.alcoveUnlocked(0)) return {core::LedColor::Amber, 0.6f + 0.4f * slowPulse};
-            if (world.dropTargetsDownCount() > 0) return {core::LedColor::Amber, 0.35f};
-            return {core::LedColor::Off, 0.0f};
+            return world.dropTargetsDownCount() > 0 ? core::LedState{core::LedColor::Amber, 0.35f} : core::LedState{core::LedColor::Off, 0.0f};
         case data::LedRole::MultiballAlcove:
-            if (world.alcoveUnlocked(1)) return {core::LedColor::Violet, 0.6f + 0.4f * slowPulse};
-            return {core::LedColor::Off, 0.0f};
-        case data::LedRole::RampEntry:
-            return {core::LedColor::Cyan, 0.5f + 0.5f * slowPulse};
-        case data::LedRole::SpinnerLane:
-            return {core::LedColor::Cyan, 0.35f};
+            return world.alcoveUnlocked(1) ? core::LedState{core::LedColor::Violet, 0.6f + 0.4f * slowPulse} : core::LedState{core::LedColor::Off, 0.0f};
+        case data::LedRole::RampEntry:   return {core::LedColor::Cyan, 0.5f + 0.5f * slowPulse};
+        case data::LedRole::SpinnerLane: return {core::LedColor::Cyan, 0.35f};
         case data::LedRole::BallSaveShield: {
             const float bs = world.ballSaveTimer();
             if (bs <= 0.0f) return {core::LedColor::Off, 0.0f};
-            const float freq = (bs < 2.0f) ? 16.0f : 6.0f;
-            return (std::sin(animTimeSec * freq) > -0.2f)
+            return (std::sin(animTimeSec * ((bs < 2.0f) ? 16.0f : 6.0f)) > -0.2f)
                 ? core::LedState{core::LedColor::Cyan, 1.0f} : core::LedState{core::LedColor::Off, 0.0f};
         }
         case data::LedRole::DropProgress:
-            return world.dropTargetDown(t.ledArgs[idx])
-                ? core::LedState{core::LedColor::Amber, 0.9f} : core::LedState{core::LedColor::Off, 0.0f};
+            return world.dropTargetDown(t.ledArgs[idx]) ? core::LedState{core::LedColor::Amber, 0.9f} : core::LedState{core::LedColor::Off, 0.0f};
     }
     return {core::LedColor::Off, 0.0f};
 }
 
-void drawModSocketBay(const GfxEngine& gfx, float cx, float cy, float pulse01, bool buildPhaseActive) {
-    C2D_DrawCircleSolid(cx, cy, 0.20f, 11.2f, pal::kOutline);
-    C2D_DrawCircleSolid(cx, cy, 0.205f, 10.0f, pal::kBgDeep);
-    gfx.drawCircleOutline(cx, cy, 9.2f, 1.0f, 0.21f, pal::kSteelDark, 16);
-    gfx.drawSpriteCentered(sprites_socket_empty_idx, cx, cy, 0.215f);
+void drawModSocketBay(const GfxEngine& gfx, float cx, float cy, float pulse01, bool buildPhaseActive, float s) {
+    C2D_DrawCircleSolid(cx, cy, 0.20f, 11.2f * s, pal::kOutline);
+    C2D_DrawCircleSolid(cx, cy, 0.205f, 10.0f * s, pal::kBgDeep);
+    gfx.drawCircleOutline(cx, cy, 9.2f * s, std::max(1.0f, s), 0.21f, pal::kSteelDark, 16);
+    gfx.drawSpriteCentered(sprites_socket_empty_idx, cx, cy, 0.215f, s, s);
     for (int sx = -1; sx <= 1; sx += 2) {
         for (int sy = -1; sy <= 1; sy += 2) {
-            C2D_DrawCircleSolid(cx + sx * 6.5f, cy + sy * 6.5f, 0.22f, 1.0f, pal::kSteelMid);
+            C2D_DrawCircleSolid(cx + sx * 6.5f * s, cy + sy * 6.5f * s, 0.22f, std::max(0.7f, s), pal::kSteelMid);
         }
     }
     if (buildPhaseActive) {
-        gfx.drawCircleOutline(cx, cy, 12.8f + 1.4f * pulse01, 1.4f, 0.225f,
+        gfx.drawCircleOutline(cx, cy, (12.8f + 1.4f * pulse01) * s, std::max(1.0f, 1.4f * s), 0.225f,
                               withAlpha(pal::kCyanBright, 0.55f + 0.35f * pulse01), 20);
-        gfx.drawCircleOutline(cx, cy, 10.8f, 1.2f, 0.23f,
+        gfx.drawCircleOutline(cx, cy, 10.8f * s, std::max(1.0f, 1.2f * s), 0.23f,
                               withAlpha(pal::kGoldHi, 0.65f + 0.35f * pulse01), 20);
     }
 }
 
 void drawTableInserts(const GfxEngine& gfx, const PixelFont& font, const core::PinballWorld& world,
                       const core::LightShow& lightShow, const TopHudInfo& hud,
-                      float animTimeSec, float boardX, float boardY) {
+                      float animTimeSec, float boardX, float boardY, float s) {
     const data::TableDef& table = world.table();
     const float hcBoost = (hud.colorblind == core::ColorblindMode::HighContrast) ? 0.12f : 0.0f;
     for (int i = 0; i < table.ledCount; ++i) {
         const core::LedState st = evalPurposefulLed(world, lightShow, i, animTimeSec, hud.attractMode);
-        const float sc = (st.color == core::LedColor::Off) ? 0.90f : (1.0f + hcBoost + 0.14f * st.pulse);
+        const float sc = ((st.color == core::LedColor::Off) ? 0.90f : (1.0f + hcBoost + 0.14f * st.pulse)) * s;
         gfx.drawSpriteCentered(ledSpriteForColor(st.color, hud.colorblind),
-                               boardX + table.leds[i].x, boardY + table.leds[i].y, 0.20f, sc, sc);
+                               boardX + table.leds[i].x * s, boardY + table.leds[i].y * s, 0.20f, sc, sc);
     }
 
     const float sockPulse = 0.5f + 0.5f * std::sin(animTimeSec * 3.2f);
     for (int i = 0; i < table.socketCount; ++i) {
-        const float sx = boardX + table.sockets[i].x, sy = boardY + table.sockets[i].y;
-        drawModSocketBay(gfx, sx, sy, sockPulse, hud.buildPhaseActive);
+        const float sx = boardX + table.sockets[i].x * s, sy = boardY + table.sockets[i].y * s;
+        drawModSocketBay(gfx, sx, sy, sockPulse, hud.buildPhaseActive, s);
         if (hud.buildPhaseActive) {
-            font.drawf(sx, sy - 16.0f, 1, pal::kGoldHi, TextAlign::Center, 0.35f, "%d", i + 1);
+            font.drawf(sx, sy - 16.0f * s, 1, pal::kGoldHi, TextAlign::Center, 0.35f, "%d", i + 1);
         }
     }
 
     if (table.ramp.enabled) {
         const float wave = 0.5f + 0.5f * std::sin(animTimeSec * 5.0f);
         gfx.drawSpriteCentered(sprites_ramp_arrow_idx,
-                               boardX + table.ramp.entryCenterPx.x,
-                               boardY + table.ramp.entryCenterPx.y + 12.0f,
-                               0.22f, 1.0f, 1.0f, 0.0f,
+                               boardX + table.ramp.entryCenterPx.x * s,
+                               boardY + (table.ramp.entryCenterPx.y + 12.0f) * s,
+                               0.22f, s, s, 0.0f,
                                withAlpha(cbColor(pal::kCyanBright, hud.colorblind), 0.50f + 0.45f * wave), 0.0f);
     }
 
@@ -147,80 +130,84 @@ void drawTableInserts(const GfxEngine& gfx, const PixelFont& font, const core::P
     for (int i = 0; i < table.rolloverCount; ++i) {
         const auto& r = table.rollovers[i];
         const bool lit = world.rolloverLit(i);
-        const float sc = lit ? (1.05f + 0.12f * rollPulse) : 1.0f;
+        const float sc = (lit ? (1.05f + 0.12f * rollPulse) : 1.0f) * s;
         gfx.drawSpriteCentered(lit ? sprites_led_cyan_idx : sprites_led_off_idx,
-                               boardX + r.ledPosPx.x, boardY + r.ledPosPx.y, 0.23f, sc, sc);
-        gfx.drawLine(boardX + r.centerPx.x, boardY + r.centerPx.y - 5.0f,
-                     boardX + r.centerPx.x, boardY + r.centerPx.y + 5.0f,
-                     3.0f, 0.23f, lit ? pal::kCyanBright : pal::kBgEdge);
+                               boardX + r.ledPosPx.x * s, boardY + r.ledPosPx.y * s, 0.23f, sc, sc);
+        gfx.drawLine(boardX + r.centerPx.x * s, boardY + (r.centerPx.y - 5.0f) * s,
+                     boardX + r.centerPx.x * s, boardY + (r.centerPx.y + 5.0f) * s,
+                     std::max(1.0f, 3.0f * s), 0.23f, lit ? pal::kCyanBright : pal::kBgEdge);
     }
 
     for (int i = 0; i < table.holeCount; ++i) {
         const auto& h = table.holes[i];
-        const float hx = boardX + h.posPx.x, hy = boardY + h.posPx.y;
-        gfx.drawSpriteCentered(holeSpriteForKind(h.kind), hx, hy, 0.24f);
+        const float hx = boardX + h.posPx.x * s, hy = boardY + h.posPx.y * s;
+        gfx.drawSpriteCentered(holeSpriteForKind(h.kind), hx, hy, 0.24f, s, s);
         if (world.alcoveUnlocked(i)) {
             const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 7.5f + static_cast<float>(i));
             const u32 ringCol = withAlpha(cbColor((i == 0) ? pal::kGoldHi : pal::kVioletBright, hud.colorblind),
                                           0.55f + 0.45f * pulse);
-            gfx.drawCircleOutline(hx, hy, h.radiusPx + 2.5f + 1.5f * pulse, 1.5f, 0.25f, ringCol, 16);
+            gfx.drawCircleOutline(hx, hy, (h.radiusPx + 2.5f + 1.5f * pulse) * s,
+                                  std::max(1.0f, 1.5f * s), 0.25f, ringCol, 16);
         }
     }
 
     const float pipPulse = 0.5f + 0.5f * std::sin(animTimeSec * 8.0f);
     const bool lockOpen = world.alcoveUnlocked(1);
     const int locked = world.lockedBalls();
-    const float pipXs[2] = { boardX + 183.0f, boardX + 205.0f };
+    const float pipXs[2] = { boardX + 183.0f * s, boardX + 205.0f * s };
     for (int p = 0; p < 2; ++p) {
         const bool lit = (p == 0 && locked >= 1) || (world.activeBallCount() > 1 && pipPulse > 0.4f);
         const bool ready = lockOpen && !lit;
-        C2D_DrawCircleSolid(pipXs[p], boardY + 110.0f, 0.24f, 4.0f, pal::kOutline);
-        C2D_DrawCircleSolid(pipXs[p], boardY + 110.0f, 0.25f, 2.8f,
+        C2D_DrawCircleSolid(pipXs[p], boardY + 110.0f * s, 0.24f, 4.0f * s, pal::kOutline);
+        C2D_DrawCircleSolid(pipXs[p], boardY + 110.0f * s, 0.25f, 2.8f * s,
                             lit ? cbColor(pal::kVioletBright, hud.colorblind)
                                 : (ready ? pal::kVioletDark : pal::kBgDeep));
-        if (lit) C2D_DrawCircleSolid(pipXs[p] - 0.6f, boardY + 109.4f, 0.26f, 1.1f, pal::kWhiteHi);
+        if (lit) C2D_DrawCircleSolid(pipXs[p] - 0.6f * s, boardY + 109.4f * s, 0.26f, std::max(0.8f, 1.1f * s), pal::kWhiteHi);
         else if (ready) {
-            gfx.drawCircleOutline(pipXs[p], boardY + 110.0f, 3.4f, 1.0f, 0.26f,
+            gfx.drawCircleOutline(pipXs[p], boardY + 110.0f * s, 3.4f * s, std::max(1.0f, s), 0.26f,
                                   withAlpha(cbColor(pal::kVioletHi, hud.colorblind), 0.45f + 0.55f * pipPulse), 12);
         }
     }
 
     const float spinScaleY = 0.25f + 0.75f * std::fabs(std::cos(world.spinnerAngleRad()));
     gfx.drawSpriteCentered(sprites_spinner_gate_idx,
-                           boardX + table.spinner.centerPx.x, boardY + table.spinner.centerPx.y,
-                           0.26f, 1.0f, spinScaleY);
+                           boardX + table.spinner.centerPx.x * s, boardY + table.spinner.centerPx.y * s,
+                           0.26f, s, spinScaleY * s);
 
     if (hud.magnetActive) {
         const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 10.0f);
-        gfx.drawCircleOutline(boardX + table.centerlineX, boardY + 122.0f,
-                              18.0f + 4.0f * pulse, 1.5f, 0.26f, withAlpha(pal::kAmber, 0.45f + 0.45f * pulse), 20);
+        gfx.drawCircleOutline(boardX + table.centerlineX * s, boardY + 122.0f * s,
+                              (18.0f + 4.0f * pulse) * s, std::max(1.0f, 1.5f * s), 0.26f,
+                              withAlpha(pal::kAmber, 0.45f + 0.45f * pulse), 20);
     }
     if (world.isBallSaveRescuing()) {
         const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 14.0f);
-        gfx.drawCircleOutline(boardX + table.plungerSpawnPx.x, boardY + table.plungerSpawnPx.y,
-                              8.0f + 4.0f * pulse, 1.5f, 0.26f, withAlpha(pal::kCyanBright, 0.6f + 0.4f * pulse), 16);
+        gfx.drawCircleOutline(boardX + table.plungerSpawnPx.x * s, boardY + table.plungerSpawnPx.y * s,
+                              (8.0f + 4.0f * pulse) * s, std::max(1.0f, 1.5f * s), 0.26f,
+                              withAlpha(pal::kCyanBright, 0.6f + 0.4f * pulse), 16);
     }
 }
 
 void drawShadowsAndEntities(const GfxEngine& gfx, const core::PinballWorld& world,
-                            float animTimeSec, float boardX, float boardY) {
+                            float animTimeSec, float boardX, float boardY, float scale) {
     const data::TableDef& table = world.table();
     for (int i = 0; i < world.bumperCount(); ++i) {
         const core::BumperSnapshot& b = world.bumper(i);
-        gfx.drawSpriteCentered(sprites_shadow_circle_idx, boardX + b.xPx + 3.0f, boardY + b.yPx + 4.0f, 0.30f, 1.45f, 1.45f);
+        gfx.drawSpriteCentered(sprites_shadow_circle_idx, boardX + (b.xPx + 3.0f) * scale,
+                               boardY + (b.yPx + 4.0f) * scale, 0.30f, 1.45f * scale, 1.45f * scale);
         const bool lit = b.flashTimer > 0.0f;
         const size_t sprite = b.isAmber
             ? (lit ? sprites_bumper_amber_on_idx : sprites_bumper_amber_off_idx)
             : (lit ? sprites_bumper_cyan_on_idx : sprites_bumper_cyan_off_idx);
-        const float sc = 1.0f + 0.24f * core::clamp01(b.recoil01);
-        gfx.drawSpriteCentered(sprite, boardX + b.xPx, boardY + b.yPx, 0.48f, sc, sc);
+        const float sc = (1.0f + 0.24f * core::clamp01(b.recoil01)) * scale;
+        gfx.drawSpriteCentered(sprite, boardX + b.xPx * scale, boardY + b.yPx * scale, 0.48f, sc, sc);
     }
 
     const float ch = core::clamp01(world.plungerCharge01());
     gfx.drawSprite(sprites_plunger_idx,
-                   boardX + table.plungerSpawnPx.x - static_cast<float>(asset_dims::kPlungerW) * 0.5f,
-                   boardY + table.shooterFloorYPx - 2.0f + ch * 14.0f,
-                   0.42f, 1.0f, core::lerp(0.65f, 0.36f, ch), 0.0f, pal::kGoldHi, ch * 0.35f);
+                   boardX + (table.plungerSpawnPx.x - static_cast<float>(asset_dims::kPlungerW) * 0.5f) * scale,
+                   boardY + (table.shooterFloorYPx - 2.0f + ch * 14.0f) * scale,
+                   0.42f, scale, core::lerp(0.65f, 0.36f, ch) * scale, 0.0f, pal::kGoldHi, ch * 0.35f);
 
     for (int i = 0; i < world.slingshotCount(); ++i) {
         const core::SlingshotSnapshot& s = world.slingshot(i);
@@ -229,32 +216,36 @@ void drawShadowsAndEntities(const GfxEngine& gfx, const core::PinballWorld& worl
             : (s.vertsPx[0].x - 3.0f);
         const float flashBlend = (s.flashTimer > 0.0f) ? core::clamp01(s.flashTimer / 0.16f) * 0.85f : 0.0f;
         gfx.drawSprite(s.isRight ? sprites_slingshot_r_idx : sprites_slingshot_l_idx,
-                       boardX + topLeftX, boardY + s.vertsPx[0].y - 3.0f, 0.45f, 1.0f, 1.0f, 0.0f,
-                       s.isRight ? pal::kWhiteHi : pal::kCyanHi, flashBlend);
+                       boardX + topLeftX * scale, boardY + (s.vertsPx[0].y - 3.0f) * scale,
+                       0.45f, scale, scale, 0.0f, s.isRight ? pal::kWhiteHi : pal::kCyanHi, flashBlend);
     }
 
     for (int i = 0; i < 2; ++i) {
         const core::FlipperSnapshot& fl = world.flipper(i);
         const float localDx = fl.isRight ? -kFlipperPivotLocalX : kFlipperPivotLocalX;
-        const float c = std::cos(fl.angleRad), s = std::sin(fl.angleRad);
+        const float c = std::cos(fl.angleRad), sn = std::sin(fl.angleRad);
         gfx.drawSpriteCentered(fl.isRight ? sprites_flipper_r_idx : sprites_flipper_l_idx,
-                               boardX + fl.pivotXPx + localDx * c - kFlipperPivotLocalY * s,
-                               boardY + fl.pivotYPx + localDx * s + kFlipperPivotLocalY * c,
-                               0.50f, 1.0f, 1.0f, fl.angleRad);
+                               boardX + (fl.pivotXPx + localDx * c - kFlipperPivotLocalY * sn) * scale,
+                               boardY + (fl.pivotYPx + localDx * sn + kFlipperPivotLocalY * c) * scale,
+                               0.50f, scale, scale, fl.angleRad);
     }
 
     for (int i = 0; i < world.maxBalls(); ++i) {
         const core::BallSnapshot& b = world.ball(i);
         if (!b.active || b.captured || b.onRail) continue;
-        const float sc = (b.type == core::BallType::Mini) ? 0.65f : 0.88f;
-        gfx.drawSpriteCentered(sprites_shadow_circle_idx, boardX + b.xPx + 3.0f, boardY + b.yPx + 4.0f, 0.30f, sc, sc);
+        const float sc = ((b.type == core::BallType::Mini) ? 0.65f : 0.88f) * scale;
+        gfx.drawSpriteCentered(sprites_shadow_circle_idx, boardX + (b.xPx + 3.0f) * scale,
+                               boardY + (b.yPx + 4.0f) * scale, 0.30f, sc, sc);
         if (b.rescuing) {
             const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 18.0f);
-            gfx.drawCircleOutline(boardX + b.xPx, boardY + b.yPx, 10.0f + 3.0f * pulse, 2.0f, 0.66f, pal::kCyanBright, 16);
-            gfx.drawSpriteCentered(ballSpriteForType(b.type), boardX + b.xPx, boardY + b.yPx,
-                                   0.67f, 1.15f, 1.15f, 0.0f, pal::kCyanBright, 0.45f);
+            gfx.drawCircleOutline(boardX + b.xPx * scale, boardY + b.yPx * scale,
+                                  (10.0f + 3.0f * pulse) * scale, std::max(1.0f, 2.0f * scale),
+                                  0.66f, pal::kCyanBright, 16);
+            gfx.drawSpriteCentered(ballSpriteForType(b.type), boardX + b.xPx * scale, boardY + b.yPx * scale,
+                                   0.67f, 1.15f * scale, 1.15f * scale, 0.0f, pal::kCyanBright, 0.45f);
         } else {
-            gfx.drawSpriteCentered(ballSpriteForType(b.type), boardX + b.xPx, boardY + b.yPx, 0.54f);
+            gfx.drawSpriteCentered(ballSpriteForType(b.type), boardX + b.xPx * scale,
+                                   boardY + b.yPx * scale, 0.54f, scale, scale);
         }
     }
 }
@@ -323,24 +314,25 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
                              const core::BossSystem* boss, const core::GameState* state) const {
     float shakeX = 0.0f, shakeY = 0.0f;
     vfx.getShakeOffset(shakeX, shakeY);
-    const float boardX = static_cast<float>(cfg::kViewportXStartPx + cfg::kBoardOffsetInViewportPx) + shakeX;
-    const float boardY = -cameraY_ + shakeY;
+    const bool fullView = (mode_ == CameraMode::LowerLock) && !hud.attractMode;
+    const float s = fullView ? (static_cast<float>(cfg::kViewportHeightPx) / static_cast<float>(cfg::kBoardHeightPx)) : 1.0f;
+    const float boardX = fullView
+        ? (static_cast<float>(cfg::kViewportXStartPx) +
+           (static_cast<float>(cfg::kViewportWidthPx) - static_cast<float>(cfg::kBoardWidthPx) * s) * 0.5f + shakeX * s)
+        : (static_cast<float>(cfg::kViewportXStartPx + cfg::kBoardOffsetInViewportPx) + shakeX);
+    const float boardY = fullView ? (shakeY * s) : (-cameraY_ + shakeY);
 
-    gfx.drawSprite(sprites_bg_crypt_idx, boardX, boardY, 0.10f);
-    drawTableInserts(gfx, font, world, lightShow, hud, animTimeSec_, boardX, boardY);
-    drawMountedPieces(gfx, world, state, boardX, boardY);
-    drawTableHardware(gfx, world, hud.colorblind, boardX, boardY);
-    drawShadowsAndEntities(gfx, world, animTimeSec_, boardX, boardY);
-    drawBossLayer(gfx, font, boss, hud, boardX, boardY);
-    drawTrailsAndWireframes(gfx, world, tuning.showWireframes, hud.colorblind, boardX, boardY);
-    drawOverheadWireformAndBalls(gfx, world, boardX, boardY);
-    vfx.drawWorld(gfx, font, boardX, boardY);
+    gfx.drawSprite(sprites_bg_crypt_idx, boardX, boardY, 0.10f, s, s);
+    drawTableInserts(gfx, font, world, lightShow, hud, animTimeSec_, boardX, boardY, s);
+    drawMountedPieces(gfx, world, state, boardX, boardY, s);
+    drawTableHardware(gfx, world, hud.colorblind, boardX, boardY, s);
+    drawShadowsAndEntities(gfx, world, animTimeSec_, boardX, boardY, s);
+    drawBossLayer(gfx, font, boss, hud, boardX, boardY, s);
+    drawTrailsAndWireframes(gfx, world, tuning.showWireframes, hud.colorblind, boardX, boardY, s);
+    drawOverheadWireformAndBalls(gfx, world, boardX, boardY, s);
+    vfx.drawWorld(gfx, font, boardX, boardY, s);
     drawBezelsAndHud(gfx, font, world, tuning, hud, boss);
-    if (hud.attractMode) {
-        drawAttractOverlay(gfx, font, hud);
-    }
-    drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kTopScreenWidthPx),
-                    static_cast<float>(cfg::kTopScreenHeightPx));
+    if (hud.attractMode) drawAttractOverlay(gfx, font, hud);
+    drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kTopScreenWidthPx), static_cast<float>(cfg::kTopScreenHeightPx));
 }
-
 } // namespace plat

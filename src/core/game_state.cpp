@@ -78,6 +78,33 @@ void GameState::persistCheckpoint() {
     saveSaveSlot(slotIndex_, *slot_);
 }
 
+void GameState::snapshotLaunchCheckpoint() {
+    launchCheckpoint_ = slot_ ? slot_->run : fallbackRun_;
+    hasLaunchCheckpoint_ = (launchCheckpoint_.active != 0);
+    persistCheckpoint();
+}
+
+bool GameState::saveLaunchCheckpointToSlot() {
+    if (!slot_) return false;
+    if (hasLaunchCheckpoint_ && launchCheckpoint_.active) {
+        slot_->run = launchCheckpoint_;
+    }
+    return saveSaveSlot(slotIndex_, *slot_);
+}
+
+void GameState::abandonRun() {
+    pendingSocket_ = {};
+    hasLaunchCheckpoint_ = false;
+    launchCheckpoint_ = {};
+    summaryCache_ = {};
+    if (slot_) {
+        clearActiveRun(*slot_);
+        saveSaveSlot(slotIndex_, *slot_);
+    } else {
+        fallbackRun_ = {};
+    }
+}
+
 void GameState::beginNewRun(Rng& rng, data::StarterBallId ballId) {
     ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
     r = ActiveRunSave{};
@@ -92,16 +119,15 @@ void GameState::beginNewRun(Rng& rng, data::StarterBallId ballId) {
     r.handCardIds[0] = 1;
     r.handCardDurations[0] = static_cast<uint8_t>(data::ItemDuration::FullRun);
 
-    summaryCache_ = {};
-    pendingSocket_ = {};
+    summaryCache_ = {}; pendingSocket_ = {};
     for (int i = 0; i < data::kMaxHandCards; ++i) handCharge01_[i] = 0.0f;
     for (int i = 0; i < cfg::kMaxSockets; ++i) { socketCooldowns_[i] = 0.0f; socketFlash_[i] = 0.0f; }
     voltTimer_ = magnetTimer_ = debtTaxTimer_ = gildedHoldTimer_ = skillChainTimer_ = 0.0f;
     overclockActive_ = twinCompanionSpawned_ = false;
     skillChainStage_ = cardShards_ = voltHitCounter_ = voltCoreHitCounter_ = 0;
-
     rollOffers(false, true, rng);
     setStatus("PICK A STARTER BONUS");
+    snapshotLaunchCheckpoint();
 }
 
 void GameState::resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng) {
@@ -109,6 +135,8 @@ void GameState::resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng) 
         beginNewRun(rng);
         return;
     }
+    launchCheckpoint_ = slot_->run;
+    hasLaunchCheckpoint_ = (slot_->run.active != 0);
     const RunPhase p = static_cast<RunPhase>(slot_->run.phase);
     pendingSocket_ = {};
     for (int i = 0; i < data::kMaxHandCards; ++i) handCharge01_[i] = 0.0f;
@@ -146,9 +174,9 @@ void GameState::resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng) 
 
 void GameState::prepareFloorLaunch(PinballWorld& world, data::FloorMutatorId mutatorId) {
     world.reset();
-    const auto& mut = data::getFloorMutatorDef(mutatorId);
-    world.setKickbackArmed(mut.armBothKickbacks || true);
+    (void)mutatorId;
     world.spawnBallInShooter(primaryBallType());
+    world.setKickbackArmed(true);
     twinCompanionSpawned_ = false;
 }
 
@@ -214,7 +242,7 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
     boss.startEncounter(bid, r.floorNum, enragedBarrier, oneHit);
     setStatus(enragedBarrier ? "DREAD MAX! ENRAGED %s!" : "BOSS: %s!", boss.def().name);
     bus.push({EventType::CardCast, 119.0f, 130.0f, 1.3f, 0, 2});
-    persistCheckpoint();
+    snapshotLaunchCheckpoint();
 }
 
 void GameState::debugJumpToBoss(PinballWorld& world, BossSystem& boss, EventBus& bus) {
@@ -233,9 +261,7 @@ void GameState::completeBossVictory(BossSystem& boss, EventBus& bus, Rng& rng) {
     r.runLegendEarned += tokens;
 
     if (slot_) {
-        slot_->legendaryTokens += tokens;
-        slot_->cosmicShards += shards;
-        slot_->bossesDefeated += 1;
+        slot_->legendaryTokens += tokens; slot_->cosmicShards += shards; slot_->bossesDefeated += 1;
         slot_->bestFloor = std::max<int32_t>(slot_->bestFloor, r.floorNum);
         slot_->maxComboEver = std::max<int32_t>(slot_->maxComboEver, r.runMaxCombo);
         slot_->maxCoinsHeld = std::max<int32_t>(slot_->maxCoinsHeld, r.coins);
@@ -245,17 +271,18 @@ void GameState::completeBossVictory(BossSystem& boss, EventBus& bus, Rng& rng) {
         if (slot_->maxCoinsHeld >= 250) unlockBall(*slot_, data::StarterBallId::Gilded);
         if (slot_->multiballsTriggered >= 3) unlockBall(*slot_, data::StarterBallId::TwinSplit);
     }
-
     tickDurations(data::ItemDuration::OneBoard);
     r.phase = static_cast<uint8_t>(RunPhase::BetweenShop);
     rollOffers(true, false, rng);
     setStatus("VICTORY! +%d LEGEND TOKENS", tokens);
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, tokens, 0});
-    persistCheckpoint();
+    snapshotLaunchCheckpoint();
 }
 
 void GameState::handleRunDefeat() {
     pendingSocket_ = {};
+    hasLaunchCheckpoint_ = false;
+    launchCheckpoint_ = {};
     if (slot_) {
         ActiveRunSave& r = slot_->run;
         const int consol = std::max<int>(0, static_cast<int>(r.runBossDamage) / 100);
@@ -284,9 +311,7 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
     float relicMult = 1.0f;
     if (hasRelicOp(data::EffectOp::LeadCoreHeavy)) relicMult *= 2.80f;
     if (hasRelicOp(data::EffectOp::LastStandDmg) && r.prepBallsLeft <= 1) relicMult *= 1.80f;
-    if (hasRelicOp(data::EffectOp::DebtCollectorTax)) {
-        relicMult *= (1.0f + static_cast<float>(r.coins / 50));
-    }
+    if (hasRelicOp(data::EffectOp::DebtCollectorTax)) relicMult *= (1.0f + static_cast<float>(r.coins / 50));
     if (syn.kinetic >= 2) relicMult *= 1.25f;
     if (syn.greed >= 2) relicMult *= (1.0f + 0.01f * static_cast<float>(r.coins / 5));
 

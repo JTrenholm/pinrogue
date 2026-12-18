@@ -79,10 +79,23 @@ void drawBtnPanel(const GfxEngine& gfx, const PixelFont& font, float x, float y,
 
 void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
                               const core::GameState& state, const char* title,
-                              const char* subLine, bool isCoins, bool isFree) const {
+                              const char* subLine, bool isCoins, bool isFree, bool showDeckBtn) const {
     const auto& r = state.run();
-    font.draw(title, 160.0f, 12.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
-    font.draw(subLine, 160.0f, 26.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+    if (showDeckBtn) {
+        font.draw(title, 16.0f, 11.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
+        font.draw(subLine, 16.0f, 25.0f, 1, pal::kCyanHi, TextAlign::Left, 0.85f);
+        char deckLbl[16]{};
+        std::snprintf(deckLbl, sizeof(deckLbl), "DECK %d/%d",
+                      static_cast<int>(r.handCardCount), data::kMaxHandCards);
+        drawNineSlice(gfx, sprites_panel_gold_9slice_idx,
+                      deckPeekBtn_.x, deckPeekBtn_.y, deckPeekBtn_.w, deckPeekBtn_.h, 6, 0.50f);
+        font.draw(deckLbl, deckPeekBtn_.x + deckPeekBtn_.w * 0.5f,
+                  deckPeekBtn_.y + (deckPeekBtn_.h - 8.0f) * 0.5f,
+                  1, pal::kGoldHi, TextAlign::Center, 0.85f);
+    } else {
+        font.draw(title, 160.0f, 12.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+        font.draw(subLine, 160.0f, 26.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+    }
 
     for (int i = 0; i < 3; ++i) {
         const core::OfferSlot& off = state.offer(i);
@@ -97,12 +110,18 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
         const data::ItemDef* def = data::findItemById(off.itemId);
         if (!def) continue;
         const u32 archCol = colorForArchetype(def->archetype);
-        gfx.drawSpriteCentered(spriteForItem(*def), cx, b.y + 28.0f, 0.55f, 1.35f, 1.35f);
-        font.draw(def->cardTag, cx, b.y + 54.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
-        font.draw(archShort(def->archetype), cx, b.y + 68.0f, 1, archCol, TextAlign::Center, 0.85f);
+        const size_t sprIdx = spriteForItem(*def);
+        float sprW = 24.0f, sprH = 24.0f;
+        gfx.getSpriteSize(sprIdx, sprW, sprH);
+        const float iconScale = (sprH > 40.0f)
+            ? std::min(44.0f / std::max(1.0f, sprW), 42.0f / std::max(1.0f, sprH))
+            : std::min(1.35f, std::min(36.0f / std::max(1.0f, sprW), 36.0f / std::max(1.0f, sprH)));
+        gfx.drawSpriteCentered(sprIdx, cx, b.y + 29.0f, 0.55f, iconScale, iconScale);
+        font.draw(def->cardTag, cx, b.y + 55.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
+        font.draw(archShort(def->archetype), cx, b.y + 69.0f, 1, archCol, TextAlign::Center, 0.85f);
         font.draw((def->kind == data::ItemKind::TablePiece) ? "SOCKET"
                 : ((def->kind == data::ItemKind::ActiveCard) ? "CARD" : "RELIC"),
-                  cx, b.y + 82.0f, 1, pal::kSteelLight, TextAlign::Center, 0.85f);
+                  cx, b.y + 83.0f, 1, pal::kSteelLight, TextAlign::Center, 0.85f);
 
         if (off.sold) {
             font.draw("OWNED", cx, b.y + 102.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f);

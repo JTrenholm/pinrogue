@@ -31,21 +31,11 @@ void VfxEngine::spawnParticle(float x, float y, float vx, float vy, float life,
                               float drag, float gravity, u32 color) {
     Particle& p = particles_[nextParticle_];
     nextParticle_ = (nextParticle_ + 1) % cfg::kMaxParticles;
-
-    p.x = x;
-    p.y = y;
-    p.vx = vx;
-    p.vy = vy;
-    p.age = 0.0f;
-    p.life = std::max(0.05f, life);
-    p.startScale = startScale;
-    p.endScale = endScale;
-    p.rotRad = 0.0f;
-    p.rotVel = rotVel;
-    p.drag = drag;
-    p.gravity = gravity;
-    p.color = color;
-    p.active = true;
+    p.x = x; p.y = y; p.vx = vx; p.vy = vy;
+    p.age = 0.0f; p.life = std::max(0.05f, life);
+    p.startScale = startScale; p.endScale = endScale;
+    p.rotRad = 0.0f; p.rotVel = rotVel; p.drag = drag; p.gravity = gravity;
+    p.color = color; p.active = true;
 }
 
 void VfxEngine::spawnBurst(core::Rng& rng, float x, float y, int count,
@@ -68,35 +58,20 @@ void VfxEngine::spawnShockwave(float x, float y, float startScale, float endScal
                                float life, u32 color) {
     Shockwave& s = shockwaves_[nextShockwave_];
     nextShockwave_ = (nextShockwave_ + 1) % cfg::kMaxShockwaves;
-
-    s.x = x;
-    s.y = y;
-    s.age = 0.0f;
-    s.life = std::max(0.05f, life);
-    s.startScale = startScale;
-    s.endScale = endScale;
-    s.color = color;
-    s.active = true;
+    s.x = x; s.y = y; s.age = 0.0f; s.life = std::max(0.05f, life);
+    s.startScale = startScale; s.endScale = endScale; s.color = color; s.active = true;
 }
 
 void VfxEngine::spawnText(float x, float y, float vy, float life, int scale,
                           u32 color, const char* fmt, ...) {
     FloatingText& t = floatTexts_[nextFloatText_];
     nextFloatText_ = (nextFloatText_ + 1) % cfg::kMaxFloatingTexts;
-
-    t.x = x;
-    t.y = y;
-    t.vy = vy;
-    t.age = 0.0f;
-    t.life = std::max(0.1f, life);
-    t.color = color;
-    t.scale = (scale < 1) ? 1 : scale;
-
+    t.x = x; t.y = y; t.vy = vy; t.age = 0.0f;
+    t.life = std::max(0.1f, life); t.color = color; t.scale = (scale < 1) ? 1 : scale;
     va_list args;
     va_start(args, fmt);
     std::vsnprintf(t.text, sizeof(t.text), fmt, args);
     va_end(args);
-
     t.active = true;
 }
 
@@ -313,31 +288,32 @@ void VfxEngine::update(float dtSec) {
 }
 
 void VfxEngine::drawWorld(const GfxEngine& gfx, const PixelFont& font,
-                          float camOffsetX, float camOffsetY) const {
+                          float camOffsetX, float camOffsetY, float scale) const {
     for (int i = 0; i < cfg::kMaxShockwaves; ++i) {
         const Shockwave& s = shockwaves_[i];
         if (!s.active) continue;
-        float t = core::clamp01(s.age / s.life);
-        float sc = core::lerp(s.startScale, s.endScale, core::easeOutCubic(t));
-        float alpha = std::pow(1.0f - t, 1.5f);
-        gfx.drawSpriteCentered(sprites_ring_shockwave_idx, camOffsetX + s.x, camOffsetY + s.y,
+        const float t = core::clamp01(s.age / s.life);
+        const float sc = core::lerp(s.startScale, s.endScale, core::easeOutCubic(t)) * scale;
+        const float alpha = std::pow(1.0f - t, 1.5f);
+        gfx.drawSpriteCentered(sprites_ring_shockwave_idx, camOffsetX + s.x * scale, camOffsetY + s.y * scale,
                                0.65f, sc, sc, 0.0f, withAlpha(s.color, alpha), 1.0f);
     }
     for (int i = 0; i < cfg::kMaxParticles; ++i) {
         const Particle& p = particles_[i];
         if (!p.active) continue;
-        float t = core::clamp01(p.age / p.life);
-        float sc = core::lerp(p.startScale, p.endScale, t);
-        gfx.drawSpriteCentered(sprites_spark_idx, camOffsetX + p.x, camOffsetY + p.y,
+        const float t = core::clamp01(p.age / p.life);
+        const float sc = core::lerp(p.startScale, p.endScale, t) * scale;
+        gfx.drawSpriteCentered(sprites_spark_idx, camOffsetX + p.x * scale, camOffsetY + p.y * scale,
                                0.70f, sc, sc, p.rotRad, withAlpha(p.color, 1.0f - t * t), 1.0f);
     }
     for (int i = 0; i < cfg::kMaxFloatingTexts; ++i) {
         const FloatingText& t = floatTexts_[i];
         if (!t.active) continue;
-        float u = core::clamp01(t.age / t.life);
-        float alpha = (u < 0.65f) ? 1.0f : (1.0f - (u - 0.65f) / 0.35f);
-        font.draw(t.text, camOffsetX + t.x, camOffsetY + t.y,
-                  t.scale, withAlpha(t.color, alpha), TextAlign::Center, 0.78f, true);
+        const float u = core::clamp01(t.age / t.life);
+        const float alpha = (u < 0.65f) ? 1.0f : (1.0f - (u - 0.65f) / 0.35f);
+        const int txtScale = (scale < 0.85f && t.scale > 1) ? 1 : t.scale;
+        font.draw(t.text, camOffsetX + t.x * scale, camOffsetY + t.y * scale,
+                  txtScale, withAlpha(t.color, alpha), TextAlign::Center, 0.78f, true);
     }
 }
 

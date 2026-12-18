@@ -234,7 +234,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
                 r.phase = static_cast<uint8_t>(RunPhase::LevelUpDraft);
                 rollOffers(false, false, rng);
                 setStatus("LEVEL UP DRAFT! (%d LEFT)", static_cast<int>(r.prepBallsLeft));
-                persistCheckpoint();
+                snapshotLaunchCheckpoint();
             } else {
                 enterBossBattle(world, boss, false, bus);
             }
@@ -245,7 +245,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
             if (r.bossHullHearts > 0) {
                 world.spawnBallInShooter(primaryBallType());
                 setStatus("HULL BREACHED! %d/3 LEFT", static_cast<int>(r.bossHullHearts));
-                persistCheckpoint();
+                snapshotLaunchCheckpoint();
             } else {
                 boss.reset();
                 handleRunDefeat();

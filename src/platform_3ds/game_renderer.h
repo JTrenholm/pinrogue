@@ -80,17 +80,17 @@ public:
 
 private:
     void drawTableHardware(const GfxEngine& gfx, const core::PinballWorld& world,
-                           core::ColorblindMode cb, float boardX, float boardY) const;
+                           core::ColorblindMode cb, float boardX, float boardY, float scale) const;
     void drawOverheadWireformAndBalls(const GfxEngine& gfx, const core::PinballWorld& world,
-                                      float boardX, float boardY) const;
+                                      float boardX, float boardY, float scale) const;
     void drawTrailsAndWireframes(const GfxEngine& gfx, const core::PinballWorld& world,
                                  bool showWireframes, core::ColorblindMode cb,
-                                 float boardX, float boardY) const;
+                                 float boardX, float boardY, float scale) const;
     void drawMountedPieces(const GfxEngine& gfx, const core::PinballWorld& world,
-                           const core::GameState* state, float boardX, float boardY) const;
+                           const core::GameState* state, float boardX, float boardY, float scale) const;
     void drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
                        const core::BossSystem* boss, const TopHudInfo& hud,
-                       float boardX, float boardY) const;
+                       float boardX, float boardY, float scale) const;
     void drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
                           const core::PinballWorld& world, const cfg::TuningConfig& tuning,
                           const TopHudInfo& hud, const core::BossSystem* boss) const;

@@ -91,34 +91,34 @@ void DeckUi::updateMetaShop(bool touchDown, int tx, int ty, float dtSec, core::E
     const int poolCount = collectPoolUnlocks(poolIdx);
     const int rowCount = (metaTab_ == 0) ? core::kMetaUpgradeCount : poolCount;
     for (int r = 0; r < rowCount; ++r) {
-        const bool hit = touchDown && tx >= 14 && tx < 306 && ty >= (64 + r * 30) && ty < (90 + r * 30);
-        if (!touchDown && pressedKeyIdx_ == r) {
-            pressedKeyIdx_ = -1;
-            if (metaTab_ == 0) {
-                const uint8_t lv = slot.metaLevels[r];
-                const int cost = 10 + static_cast<int>(lv) * 10;
-                if (lv < 5 && slot.legendaryTokens >= cost) {
-                    slot.legendaryTokens -= cost;
-                    slot.metaLevels[r] = lv + 1;
-                    core::saveSaveSlot(activeSlotIdx_, slot);
-                    bus.push({core::EventType::CardCast, 119.0f, 150.0f, 1.0f, r, 5});
-                }
-            } else {
-                const int catIdx = poolIdx[r];
-                const auto& item = data::kItemCatalog[catIdx];
-                const bool owned = (catIdx < 32) && ((slot.unlockedItemsMask & (1u << catIdx)) != 0u);
-                if (!owned && catIdx < 32 && slot.legendaryTokens >= item.metaTokenCost) {
-                    slot.legendaryTokens -= item.metaTokenCost;
-                    slot.unlockedItemsMask |= (1u << catIdx);
-                    core::saveSaveSlot(activeSlotIdx_, slot);
-                    bus.push({core::EventType::CardCast, 119.0f, 150.0f, 1.0f, r, 0});
-                }
+        TouchButton& rowBtn = menuBtns_[2 + r];
+        rowBtn.x = 14.0f;
+        rowBtn.y = 64.0f + static_cast<float>(r) * 30.0f;
+        rowBtn.w = 292.0f;
+        rowBtn.h = 26.0f;
+        if (!rowBtn.update(touchDown, tx, ty, dtSec)) continue;
+        if (metaTab_ == 0) {
+            const uint8_t lv = slot.metaLevels[r];
+            const int cost = 10 + static_cast<int>(lv) * 10;
+            if (lv < 5 && slot.legendaryTokens >= cost) {
+                slot.legendaryTokens -= cost;
+                slot.metaLevels[r] = lv + 1;
+                core::saveSaveSlot(activeSlotIdx_, slot);
+                bus.push({core::EventType::CardCast, 119.0f, 150.0f, 1.0f, r, 5});
             }
-            return;
+        } else {
+            const int catIdx = poolIdx[r];
+            const auto& item = data::kItemCatalog[catIdx];
+            const bool owned = (catIdx < 32) && ((slot.unlockedItemsMask & (1u << catIdx)) != 0u);
+            if (!owned && catIdx < 32 && slot.legendaryTokens >= item.metaTokenCost) {
+                slot.legendaryTokens -= item.metaTokenCost;
+                slot.unlockedItemsMask |= (1u << catIdx);
+                core::saveSaveSlot(activeSlotIdx_, slot);
+                bus.push({core::EventType::CardCast, 119.0f, 150.0f, 1.0f, r, 0});
+            }
         }
-        if (hit && pressedKeyIdx_ < 0) pressedKeyIdx_ = r;
+        return;
     }
-    if (!touchDown) pressedKeyIdx_ = -1;
 
     backBtn_.x = 14.0f; backBtn_.y = 188.0f; backBtn_.w = 292.0f; backBtn_.h = 34.0f; backBtn_.label = "BACK";
     if (backBtn_.update(touchDown, tx, ty, dtSec)) {
@@ -141,10 +141,12 @@ void DeckUi::drawBallSelectScreen(const GfxEngine& gfx, const PixelFont& font) c
     gfx.drawSpriteCentered(spriteForStarterBall(def), 160.0f, 62.0f, 0.56f, 2.0f, 2.0f);
     font.draw(def.name, 160.0f, 82.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
     font.draw(def.tagLine, 160.0f, 98.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
-    font.drawf(160.0f, 118.0f, 1, pal::kAmber, TextAlign::Center, 0.85f,
-               "GRV:%.2f  DMG:%.2f  COIN:%.1fX", def.gravityScale, def.bossDmgMult, def.coinYieldMult);
+    font.drawf(160.0f, 113.0f, 1, pal::kAmber, TextAlign::Center, 0.85f,
+               "GRV %.2f   DMG %.2fX", def.gravityScale, def.bossDmgMult);
+    font.drawf(160.0f, 126.0f, 1, pal::kAmber, TextAlign::Center, 0.85f,
+               "COIN %.1fX  CMBO %.2fX", def.coinYieldMult, def.comboWindowScale);
     font.draw(unlocked ? (selectedBall_ == def.id ? "STATUS: EQUIPPED" : "STATUS: UNLOCKED") : def.unlockHint,
-              160.0f, 142.0f, 1, unlocked ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
+              160.0f, 146.0f, 1, unlocked ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
 
     drawMetaBox(gfx, font, 14.0f, 184.0f, 88.0f, 38.0f, "BACK", sprites_panel_9slice_idx, pal::kSteelLight);
     char actLbl[24]{};

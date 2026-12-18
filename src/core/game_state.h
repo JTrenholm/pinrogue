@@ -36,6 +36,8 @@ public:
     void bindSlot(SaveSlot* slot, int slotIndex);
     void beginNewRun(Rng& rng, data::StarterBallId ballId = data::StarterBallId::Steel);
     void resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng);
+    bool saveLaunchCheckpointToSlot();
+    void abandonRun();
 
     bool pickStarterOption(int offerIdx, PinballWorld& world, EventBus& bus, Rng& rng);
     bool buyDraftOption(int offerIdx, PinballWorld& world, EventBus& bus, Rng& rng);
@@ -84,6 +86,7 @@ public:
 
 private:
     void persistCheckpoint();
+    void snapshotLaunchCheckpoint();
     void setStatus(const char* fmt, ...);
     void rollOffers(bool isShop, bool isStarter, Rng& rng);
     void rollRouletteOptions(Rng& rng);
@@ -122,6 +125,8 @@ private:
     int slotIndex_ = 0;
     ActiveRunSave fallbackRun_{};
     ActiveRunSave summaryCache_{};
+    ActiveRunSave launchCheckpoint_{};
+    bool hasLaunchCheckpoint_ = false;
 
     OfferSlot offers_[3]{};
     PendingSocketPlacement pendingSocket_{};

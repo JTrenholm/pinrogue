@@ -1,0 +1,199 @@
+#include "core/pinball_world.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace core {
+
+void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
+    for (int i = 0; i < cfg::kMaxBalls; ++i) {
+        BallSlot& bs = balls_[i];
+        if (!bs.active || !bs.body) continue;
+        bs.holeCooldown = std::max(0.0f, bs.holeCooldown - dtSec);
+        bs.railCooldown = std::max(0.0f, bs.railCooldown - dtSec);
+
+        if (bs.rescuing) {
+            bs.rescueTimer -= dtSec;
+            const float rawT = std::max(0.0f, std::min(1.0f, 1.0f - (bs.rescueTimer / kRescueDurationSec)));
+            const float easeT = rawT * rawT * (3.0f - 2.0f * rawT);
+            const data::CubicBezier arc{
+                bs.rescueStartPx, {bs.rescueStartPx.x + 28.0f, 286.0f},
+                {table_->plungerSpawnPx.x, 264.0f}, table_->plungerSpawnPx, 1
+            };
+            const data::Vec2 p = data::evalCubicBezier(arc, easeT);
+            bs.body->SetTransform(b2Vec2(cfg::pxToM(p.x), cfg::pxToM(p.y)), 0.0f);
+            if (bs.rescueTimer <= 0.0f) {
+                bs.rescuing = false;
+                bs.inPlayfield = false;
+                bs.holeCooldown = 0.60f;
+                bs.stuckSec = 0.0f;
+                bs.body->SetTransform(b2Vec2(cfg::pxToM(table_->plungerSpawnPx.x),
+                                             cfg::pxToM(table_->plungerSpawnPx.y)), 0.0f);
+                bs.body->SetLinearVelocity(b2Vec2_zero);
+                bs.body->SetAngularVelocity(0.0f);
+                bs.body->SetEnabled(true);
+                bs.body->SetAwake(true);
+                bus.push({EventType::UiClick, table_->plungerSpawnPx.x, table_->plungerSpawnPx.y, 0.9f, i, 4});
+            }
+            continue;
+        }
+
+        if (bs.onRail) {
+            bs.railProgress += bs.railSpeedU * dtSec;
+            const int stepIdx = static_cast<int>(bs.railProgress * 4.0f);
+            const data::Vec2 p = data::evalWireformRamp(table_->ramp, std::min(1.0f, bs.railProgress));
+            bs.body->SetTransform(b2Vec2(cfg::pxToM(p.x), cfg::pxToM(p.y)), 0.0f);
+            if (stepIdx > bs.railTickStep && stepIdx < 4) {
+                bs.railTickStep = stepIdx;
+                bus.push({EventType::SpinnerTick, p.x, p.y, 0.55f, 1, 1});
+            }
+            if (bs.railProgress >= 1.0f) {
+                bs.onRail = false;
+                bs.railProgress = 0.0f;
+                bs.railCooldown = 0.85f;
+                bs.stuckSec = 0.0f;
+                bs.body->SetEnabled(true);
+                bs.body->SetAwake(true);
+                bs.body->SetLinearVelocity(b2Vec2(table_->ramp.exitVxMps, table_->ramp.exitVyMps));
+                ++rampClearedCount_;
+                ++comboCount_;
+                comboDecayTimer_ = 4.5f;
+                if (comboCount_ >= 5 && inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
+                lightShow_.triggerFlash(LedColor::Cyan, 0.28f);
+                bus.push({EventType::RampCleared, p.x, p.y, 1.0f, comboCount_, 0});
+            }
+            continue;
+        }
+
+        if (bs.captured) {
+            bs.captureTimer -= dtSec;
+            if (bs.captureTimer <= 0.0f) {
+                const int holeIdx = bs.capturedHoleIdx;
+                const auto& hole = table_->holes[holeIdx];
+                if (hole.kind == data::HoleKind::Multiball && inPlayfieldBallCount() <= 1) {
+                    if (lockedBalls_ == 0) {
+                        lockedBalls_ = 1;
+                        destroyBallSlot(i);
+                        if (!hasBallInShooter()) spawnBallInShooter(BallType::Silver);
+                        lightShow_.triggerFlash(LedColor::Violet, 0.38f);
+                        bus.push({EventType::HoleEjected, hole.posPx.x, hole.posPx.y, 1.1f,
+                                  1, static_cast<uint8_t>(hole.kind)});
+                    } else {
+                        lockedBalls_ = 0;
+                        alcoveUnlocked_[holeIdx] = false;
+                        updateAlcoveGate(holeIdx);
+                        bs.captured = false;
+                        bs.capturedHoleIdx = -1;
+                        bs.holeCooldown = 0.70f;
+                        bs.stuckSec = 0.0f;
+                        bs.body->SetEnabled(true);
+                        bs.body->SetAwake(true);
+                        bs.body->SetLinearVelocity(b2Vec2(hole.ejectVxMps, hole.ejectVyMps));
+                        if (activeBallCount() < cfg::kMaxBalls) {
+                            spawnPlayfieldBall(hole.posPx.x, hole.posPx.y + 25.0f, -3.4f, 9.6f, BallType::Volt, false);
+                        }
+                        if (activeBallCount() < cfg::kMaxBalls) {
+                            spawnPlayfieldBall(table_->kickoutSpawnPx.x, table_->kickoutSpawnPx.y,
+                                               2.6f, 7.8f, BallType::Volt, false);
+                        }
+                        lightShow_.triggerFlash(LedColor::Violet, 0.55f);
+                        bus.push({EventType::HoleEjected, hole.posPx.x, hole.posPx.y, 1.3f,
+                                  2, static_cast<uint8_t>(hole.kind)});
+                    }
+                    continue;
+                }
+                if (hole.kind == data::HoleKind::Multiball) {
+                    alcoveUnlocked_[holeIdx] = false;
+                    updateAlcoveGate(holeIdx);
+                }
+                bs.captured = false;
+                bs.capturedHoleIdx = -1;
+                bs.holeCooldown = 0.60f;
+                bs.stuckSec = 0.0f;
+                bs.body->SetEnabled(true);
+                bs.body->SetAwake(true);
+                bs.body->SetLinearVelocity(b2Vec2(hole.ejectVxMps + rng.rangeFloat(-0.30f, 0.30f),
+                                                  hole.ejectVyMps + rng.rangeFloat(-0.20f, 0.20f)));
+                bus.push({EventType::HoleEjected, hole.posPx.x, hole.posPx.y, 1.0f,
+                          0, static_cast<uint8_t>(hole.kind)});
+            }
+            continue;
+        }
+
+        const float xPx = cfg::mToPx(bs.body->GetPosition().x);
+        const float yPx = cfg::mToPx(bs.body->GetPosition().y);
+        if (!bs.inPlayfield && xPx < table_->shooterExitXPx) {
+            bs.inPlayfield = true;
+            bs.stuckSec = 0.0f;
+            if (ballSaveArmed_ && tuning_.ballSaveSec > 0.0f) {
+                ballSaveTimer_ = std::max(ballSaveTimer_, tuning_.ballSaveSec);
+                ballSaveArmed_ = false;
+            }
+        }
+
+        if (bs.inPlayfield && kickbackArmed_ && !tilted_ && kickbackCooldown_ <= 0.0f) {
+            const float vyMps = bs.body->GetLinearVelocity().y;
+            if (xPx >= 6.0f && xPx <= 29.0f && yPx >= 286.0f && yPx <= 324.0f && vyMps >= -1.0f) {
+                fireKickback(bs, bus);
+            }
+        }
+
+        if (bs.inPlayfield) {
+            if (bs.body->GetLinearVelocity().Length() < 0.25f) {
+                bs.stuckSec += dtSec;
+                if (bs.stuckSec > 1.2f) {
+                    const float dx = table_->centerlineX - xPx, dy = 260.0f - yPx;
+                    const float len = std::max(1.0f, std::hypot(dx, dy));
+                    bs.body->SetAwake(true);
+                    bs.body->SetLinearVelocity(b2Vec2((dx / len) * 6.0f, (dy / len) * 6.0f));
+                    bs.stuckSec = 0.0f;
+                }
+            } else {
+                bs.stuckSec = 0.0f;
+            }
+        }
+
+        if (yPx > table_->drainYPx) {
+            int inPlayfieldRemaining = 0;
+            for (int j = 0; j < cfg::kMaxBalls; ++j) {
+                if (j != i && balls_[j].active && balls_[j].inPlayfield) ++inPlayfieldRemaining;
+            }
+            const bool canSave = tuning_.godModeNoDrain ||
+                                 (bs.canBallSave && inPlayfieldRemaining == 0 && ballSaveTimer_ > 0.0f && !tilted_);
+            if (canSave && !hasBallInShooter()) {
+                bs.rescuing = true;
+                bs.rescueTimer = kRescueDurationSec;
+                bs.rescueStartPx = {xPx, table_->drainYPx - 6.0f};
+                bs.inPlayfield = false;
+                bs.onRail = false;
+                bs.stuckSec = 0.0f;
+                bs.body->SetLinearVelocity(b2Vec2_zero);
+                bs.body->SetAngularVelocity(0.0f);
+                bs.body->SetEnabled(false);
+                lightShow_.triggerFlash(LedColor::Cyan, 0.35f);
+                bus.push({EventType::BallSaved, xPx, table_->drainYPx - 16.0f, 1.0f, i, 0});
+            } else if (canSave) {
+                bs.body->SetTransform(b2Vec2(cfg::pxToM(table_->kickoutSpawnPx.x),
+                                             cfg::pxToM(table_->kickoutSpawnPx.y)), 0.0f);
+                bs.body->SetLinearVelocity(b2Vec2(rng.rangeFloat(-2.4f, 2.4f), 4.5f));
+                bs.body->SetAngularVelocity(0.0f);
+                bs.inPlayfield = true;
+                bs.holeCooldown = 0.60f;
+                lightShow_.triggerFlash(LedColor::Cyan, 0.25f);
+                bus.push({EventType::BallSaved, table_->kickoutSpawnPx.x, table_->kickoutSpawnPx.y, 1.0f, i, 0});
+            } else {
+                destroyBallSlot(i);
+                bus.push({EventType::BallDrained, xPx, table_->drainYPx, 1.0f, i, 0});
+                if (activeBallCount() == 0) {
+                    tilted_ = false;
+                    nudgeHeat_ = comboDecayTimer_ = ballSaveTimer_ = 0.0f;
+                    ballSaveArmed_ = false;
+                    comboCount_ = 0;
+                    lockedBalls_ = 0;
+                }
+            }
+        }
+    }
+}
+
+} // namespace core

@@ -65,7 +65,7 @@ public:
     void getShakeOffset(float& outX, float& outY) const { outX = shakeX_; outY = shakeY_; }
 
     void drawWorld(const GfxEngine& gfx, const PixelFont& font,
-                   float camOffsetX, float camOffsetY) const;
+                   float camOffsetX, float camOffsetY, float scale = 1.0f) const;
 
 private:
     void spawnParticle(float x, float y, float vx, float vy, float life,

@@ -50,7 +50,8 @@ void DeckUi::init(bool showWireframes, const core::UserSettings& settings) {
     prevBtn_.init(6.0f, 86.0f, 24.0f, 34.0f, "<", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     nextBtn_.init(290.0f, 86.0f, 24.0f, 34.0f, ">", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     wireBtn_.init(14.0f, 186.0f, 92.0f, 34.0f, "WIRE", sprites_panel_9slice_idx, 1, pal::kCyanHi);
-    setIconBtn_.init(114.0f, 186.0f, 92.0f, 34.0f, "SET", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    pauseBtn_.init(114.0f, 186.0f, 92.0f, 34.0f, "PAUSE", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    deckPeekBtn_.init(222.0f, 10.0f, 84.0f, 24.0f, "DECK", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     devBtn_.init(214.0f, 186.0f, 92.0f, 34.0f, "DEV", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     devBtn_.pressedTint = pal::kAmber;
 
@@ -89,11 +90,12 @@ void DeckUi::resetAllButtonStates() {
     for (auto& b : rouletteBtns_) resetBtn(b);
     for (auto& b : socketBtns_) resetBtn(b);
     resetBtn(prevBtn_); resetBtn(nextBtn_); resetBtn(wireBtn_);
-    resetBtn(setIconBtn_); resetBtn(devBtn_); resetBtn(primaryBtn_);
+    resetBtn(pauseBtn_); resetBtn(deckPeekBtn_); resetBtn(devBtn_); resetBtn(primaryBtn_);
     resetBtn(secondaryBtn_); resetBtn(backBtn_); resetBtn(deleteBtn_);
     resetBtn(cancelSocketBtn_);
     pressedKeyIdx_ = -1;
     draggingCarousel_ = false;
+    confirmAbandon_ = false;
     deleteHoldSec_ = 0.0f;
 }
 
@@ -132,6 +134,7 @@ void DeckUi::startNewRunFlow(core::GameState& state, core::PinballWorld& world,
     state.beginNewRun(rng, selectedBall_);
     focusedCard_ = lastSnappedCard_ = 0;
     carouselScroll_.value = carouselScroll_.target = carouselScroll_.velocity = 0.0f;
+    inspectingDeck_ = false;
     enterScreen(AppScreen::InRun);
 }
 
@@ -191,7 +194,7 @@ void DeckUi::updateSettings(bool touchDown, int tx, int ty, float dtSec,
         return;
     }
 
-    if (activeSlotIdx_ >= 0 && touchDown && tx >= 12 && tx < 212 && ty >= 174 && ty < 208) {
+    if (activeSlotIdx_ >= 0 && touchDown && tx >= 12 && tx < 212 && ty >= 174 && ty < 212) {
         deleteHoldSec_ += dtSec;
         if (deleteHoldSec_ >= 2.0f) {
             deleteHoldSec_ = 0.0f;
@@ -219,23 +222,34 @@ void DeckUi::updateSettings(bool touchDown, int tx, int ty, float dtSec,
 void DeckUi::updatePause(bool touchDown, int tx, int ty, float dtSec,
                          core::GameState& state, core::PinballWorld& world,
                          core::BossSystem& boss, core::EventBus& bus, DeckActions& act) {
-    static constexpr const char* kLabels[4] = { "RESUME RUN", "SETTINGS", "SAVE & MAIN HUB", "EXIT GAME" };
+    (void)act;
+    static constexpr const char* kLabels[4] = { "RESUME", "SETTINGS", "SAVE & QUIT", "ABANDON RUN" };
     for (int i = 0; i < 4; ++i) {
         menuBtns_[i].x = 40.0f; menuBtns_[i].y = 48.0f + static_cast<float>(i) * 42.0f;
         menuBtns_[i].w = 240.0f; menuBtns_[i].h = 34.0f; menuBtns_[i].label = kLabels[i];
         if (!menuBtns_[i].update(touchDown, tx, ty, dtSec)) continue;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, i, 0});
-        if (i == 0) enterScreen(AppScreen::InRun);
-        else if (i == 1) { settingsReturn_ = AppScreen::Pause; enterScreen(AppScreen::Settings); }
-        else if (i == 2) {
-            if (activeSlotIdx_ >= 0) core::saveSaveSlot(activeSlotIdx_, slots_[activeSlotIdx_]);
+        if (i == 0) {
+            confirmAbandon_ = false;
+            enterScreen(AppScreen::InRun);
+        } else if (i == 1) {
+            confirmAbandon_ = false;
+            settingsReturn_ = AppScreen::Pause;
+            enterScreen(AppScreen::Settings);
+        } else if (i == 2) {
+            confirmAbandon_ = false;
+            state.saveLaunchCheckpointToSlot();
             boss.reset();
             world.reset();
-            (void)state;
             enterScreen(activeSlotIdx_ >= 0 ? AppScreen::MainHub : AppScreen::Title);
+        } else if (!confirmAbandon_) {
+            confirmAbandon_ = true;
         } else {
-            if (activeSlotIdx_ >= 0) core::saveSaveSlot(activeSlotIdx_, slots_[activeSlotIdx_]);
-            act.exitApp = true;
+            confirmAbandon_ = false;
+            state.abandonRun();
+            boss.reset();
+            world.reset();
+            enterScreen(activeSlotIdx_ >= 0 ? AppScreen::MainHub : AppScreen::Title);
         }
         return;
     }
@@ -251,7 +265,7 @@ void DeckUi::drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
     std::snprintf(lbls[3], 24, "HITSTOP: %s", s.hitStopFlash ? "ON" : "OFF");
     std::snprintf(lbls[4], 24, "COLOR: %s", s.colorblind == core::ColorblindMode::Deuteranopia ? "DEUTER"
                                           : (s.colorblind == core::ColorblindMode::HighContrast ? "HICONT" : "DEF"));
-    std::snprintf(lbls[5], 24, "CAM: %s", s.defaultCameraMode ? "LOCK" : "FOLLOW");
+    std::snprintf(lbls[5], 24, "CAM: %s", s.defaultCameraMode ? "FULL" : "FOLLOW");
     std::snprintf(lbls[6], 24, "FLIP: %s", (s.flipperMap == core::FlipperMap::DpadAndFace) ? "DPAD+A" : "L+R");
     std::snprintf(lbls[7], 24, "NUDGE: %s", s.nudgeSens == core::NudgeSens::Low ? "LOW"
                                           : (s.nudgeSens == core::NudgeSens::High ? "HIGH" : "MED"));
@@ -268,66 +282,21 @@ void DeckUi::drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
 }
 
 void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font) const {
-    font.draw("PAUSED", 160.0f, 18.0f, 2, pal::kGoldHi, TextAlign::Center, 0.85f);
-    static constexpr const char* kLabels[4] = { "RESUME RUN", "SETTINGS", "SAVE & MAIN HUB", "EXIT GAME" };
-    static constexpr u32 kCols[4] = { pal::kGoldHi, pal::kCyanHi, pal::kWhiteHi, pal::kCrimsonHi };
+    font.draw("PAUSED", 160.0f, 12.0f, 2, pal::kGoldHi, TextAlign::Center, 0.85f);
+    font.draw("SAVES AT LAST LAUNCH POINT", 160.0f, 33.0f, 1, pal::kSteelLight, TextAlign::Center, 0.85f);
+    const char* labels[4] = {
+        "RESUME", "SETTINGS", "SAVE & QUIT",
+        confirmAbandon_ ? "CONFIRM ABANDON?" : "ABANDON RUN"
+    };
+    const u32 cols[4] = {
+        pal::kGoldHi, pal::kCyanHi, pal::kWhiteHi,
+        confirmAbandon_ ? pal::kGoldHi : pal::kCrimsonHi
+    };
     for (int i = 0; i < 4; ++i) {
         drawBox(gfx, font, 40.0f, 48.0f + static_cast<float>(i) * 42.0f, 240.0f, 34.0f,
-                kLabels[i], (i == 0) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx, kCols[i]);
+                labels[i], (i == 0 || (i == 3 && confirmAbandon_)) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
+                cols[i]);
     }
-}
-
-void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameState& state,
-                  const core::UserSettings& settings, float fadeAlpha) const {
-    drawNineSlice(gfx, sprites_panel_9slice_idx, 4.0f, 4.0f, 312.0f, 232.0f, 8, 0.20f);
-    switch (screen_) {
-        case AppScreen::Title:      drawTitleScreen(gfx, font); break;
-        case AppScreen::NamePicker: drawNamePickerScreen(gfx, font); break;
-        case AppScreen::MainHub:    drawMainHubScreen(gfx, font); break;
-        case AppScreen::BallSelect: drawBallSelectScreen(gfx, font); break;
-        case AppScreen::MetaShop:   drawMetaShopScreen(gfx, font); break;
-        case AppScreen::Tutorial:   drawTutorialScreen(gfx, font); break;
-        case AppScreen::Settings:   drawSettingsScreen(gfx, font, settings); break;
-        case AppScreen::Pause:      drawPauseScreen(gfx, font); break;
-        case AppScreen::InRun: {
-            if (state.isPlacingSocketPiece()) {
-                drawSocketBlueprintScreen(gfx, font, state);
-                break;
-            }
-            const core::RunPhase ph = state.phase();
-            const auto& r = state.run();
-            char sub[48]{};
-            if (ph == core::RunPhase::PrepBalls || ph == core::RunPhase::BossBattle) {
-                drawPlayDeck(gfx, font, state, settings);
-            } else if (ph == core::RunPhase::StarterPick) {
-                drawOffersScreen(gfx, font, state, "CHOOSE STARTER BONUS", "INCLUDES VOLT BOLT + PICK 1", false, true);
-            } else if (ph == core::RunPhase::LevelUpDraft) {
-                std::snprintf(sub, sizeof(sub), "XP: %d   COINS: %d   BALLS: %d",
-                              static_cast<int>(r.xp), static_cast<int>(r.coins), static_cast<int>(r.prepBallsLeft));
-                drawOffersScreen(gfx, font, state, "LEVEL UP DRAFT (PICK 1)", sub, false, false);
-                drawBox(gfx, font, 14.0f, 182.0f, 132.0f, 38.0f, "REROLL (15C)",
-                        (r.coins >= 15) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
-                        (r.coins >= 15) ? pal::kGoldHi : pal::kSteelMid);
-                drawBox(gfx, font, 154.0f, 182.0f, 152.0f, 38.0f, "SKIP / LAUNCH",
-                        sprites_panel_gold_9slice_idx, pal::kGoldHi);
-            } else if (ph == core::RunPhase::BetweenShop) {
-                const int leg = state.slot() ? static_cast<int>(state.slot()->legendaryTokens) : 0;
-                std::snprintf(sub, sizeof(sub), "COINS: %d  LEGEND: %d  DMG+: %d",
-                              static_cast<int>(r.coins), leg, static_cast<int>(r.baseDamageBonus));
-                drawOffersScreen(gfx, font, state, "CRYPT SHOP", sub, true, false);
-                drawBox(gfx, font, 14.0f, 182.0f, 140.0f, 38.0f, "+6 DMG (25C)", sprites_panel_9slice_idx, pal::kAmber);
-                drawBox(gfx, font, 166.0f, 182.0f, 140.0f, 38.0f, "NEXT: ROULETTE",
-                        sprites_panel_gold_9slice_idx, pal::kGoldHi);
-            } else if (ph == core::RunPhase::BoardRoulette) {
-                drawRouletteScreen(gfx, font, state);
-            } else if (ph == core::RunPhase::RunSummary) {
-                drawSummaryScreen(gfx, font, state);
-            }
-            break;
-        }
-    }
-    drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kBottomScreenWidthPx),
-                    static_cast<float>(cfg::kBottomScreenHeightPx));
 }
 
 } // namespace plat

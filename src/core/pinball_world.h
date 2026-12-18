@@ -277,6 +277,7 @@ private:
     void updatePlunger(const PinballInput& input);
     void updateNudge(float dtSec, const PinballInput& input, EventBus& bus);
     void processPendingHits(EventBus& bus, Rng& rng);
+    void fireKickback(BallSlot& bs, EventBus& bus);
     void updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng);
     void syncSnapshotsAndWireframes();
     void pushTrailSample(BallSnapshot& snap, float xPx, float yPx);
@@ -284,11 +285,9 @@ private:
 
     const data::TableDef* table_ = nullptr;
     cfg::TuningConfig tuning_{};
-
     ContactListener contactListener_{this};
     std::unique_ptr<b2World> world_;
     b2Body* groundBody_ = nullptr;
-
     BallSlot balls_[cfg::kMaxBalls]{};
     BallSnapshot ballSnaps_[cfg::kMaxBalls]{};
     FlipperSlot flippers_[2]{};
@@ -297,7 +296,6 @@ private:
     float bumperCooldowns_[data::kMaxBumpers]{};
     SlingshotSnapshot slingshotSnaps_[data::kMaxSlingshots]{};
     float slingCooldowns_[data::kMaxSlingshots]{};
-
     bool rolloverLit_[data::kMaxRollovers]{};
     float rolloverCooldowns_[data::kMaxRollovers]{};
     bool dropTargetDown_[data::kMaxDropTargets]{};
@@ -307,7 +305,6 @@ private:
     b2Fixture* alcoveGateFixtures_[data::kMaxHoles]{};
     b2Fixture* centerPostFixture_ = nullptr;
     b2Fixture* kickbackFixture_ = nullptr;
-
     PendingHit pendingHits_[kMaxPendingHits]{};
     int pendingHitCount_ = 0;
 
@@ -317,7 +314,6 @@ private:
     float spinnerVelRadPerSec_ = 0.0f;
     float spinnerTickAccum_ = 0.0f;
     float spinnerCooldown_ = 0.0f;
-
     float ballSaveTimer_ = 0.0f;
     bool ballSaveArmed_ = false;
     float nudgeHeat_ = 0.0f;
@@ -334,10 +330,8 @@ private:
     float kickbackCooldown_ = 0.0f;
     float kickbackFlashTimer_ = 0.0f;
     int lockedBalls_ = 0;
-
     LightShow lightShow_{};
     LedState ledStates_[data::kMaxLeds]{};
-
     std::vector<WireSegment> wallSegments_;
     std::vector<WireCircle> circleFixtures_;
     std::vector<WirePoly> polygonFixtures_;

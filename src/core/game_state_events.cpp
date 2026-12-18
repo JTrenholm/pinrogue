@@ -231,6 +231,65 @@ void GameState::devFillAndChargeDeck(EventBus& bus) {
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
 }
 
+void GameState::grantCardShardReward(EventBus& bus, Rng& rng) {
+    if (cardShards_ < 3) return;
+    cardShards_ -= 3;
+    const ActiveRunSave& r = run();
+    for (int i = 0; i < data::kItemCatalogCount; ++i) {
+        const auto& def = data::kItemCatalog[i];
+        if (!isItemPoolUnlocked(i)) continue;
+        if (def.kind == data::ItemKind::ActiveCard && r.handCardCount < data::kMaxHandCards) {
+            bool owned = false;
+            for (int c = 0; c < r.handCardCount; ++c) if (r.handCardIds[c] == def.id) owned = true;
+            if (!owned && grantItem(def.id)) {
+                setStatus("3 SHARDS: %s!", def.name);
+                bus.push({EventType::CardCast, 119.0f, 150.0f, 1.2f, 0, 1});
+                return;
+            }
+        }
+    }
+    static constexpr uint16_t kRelics[5] = {30, 31, 32, 33, 34};
+    grantItem(kRelics[rng.rangeInt(0, 4)]);
+    setStatus("3 SHARDS: BONUS RELIC!");
+    bus.push({EventType::CardCast, 119.0f, 150.0f, 1.2f, 0, 1});
+}
+
+void GameState::tickDurations(data::ItemDuration target) {
+    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    const uint8_t t = static_cast<uint8_t>(target);
+    int writeCard = 0;
+    for (int i = 0; i < r.handCardCount; ++i) {
+        if (r.handCardDurations[i] == t) continue;
+        r.handCardIds[writeCard] = r.handCardIds[i];
+        r.handCardDurations[writeCard] = r.handCardDurations[i];
+        handCharge01_[writeCard] = handCharge01_[i];
+        ++writeCard;
+    }
+    for (int i = writeCard; i < data::kMaxHandCards; ++i) {
+        r.handCardIds[i] = 0; r.handCardDurations[i] = 0; handCharge01_[i] = 0.0f;
+    }
+    r.handCardCount = writeCard;
+
+    int writeRelic = 0;
+    for (int i = 0; i < r.relicCount; ++i) {
+        if (r.relicDurations[i] == t) continue;
+        r.relicIds[writeRelic] = r.relicIds[i];
+        r.relicDurations[writeRelic] = r.relicDurations[i];
+        ++writeRelic;
+    }
+    for (int i = writeRelic; i < data::kMaxRunRelics; ++i) {
+        r.relicIds[i] = 0; r.relicDurations[i] = 0;
+    }
+    r.relicCount = writeRelic;
+
+    for (int s = 0; s < cfg::kMaxSockets; ++s) {
+        if (r.socketPieces[s] != 0 && r.socketDurations[s] == t) {
+            r.socketPieces[s] = 0;
+            r.socketDurations[s] = 0;
+        }
+    }
+}
+
 void GameState::handleDiveSacrifice(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
     ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
     r.runDivesUsed += 1;
@@ -250,7 +309,7 @@ void GameState::handleDiveSacrifice(PinballWorld& world, BossSystem& boss, Event
         r.phase = static_cast<uint8_t>(RunPhase::LevelUpDraft);
         rollOffers(false, false, rng);
         setStatus("DIVE! +%d XP (KEEP %dX)!", bonusXp, std::max(1, keepCombo));
-        persistCheckpoint();
+        snapshotLaunchCheckpoint();
     } else {
         enterBossBattle(world, boss, false, bus);
     }

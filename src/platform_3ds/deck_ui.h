@@ -92,7 +92,8 @@ private:
                      core::EventBus& bus, core::Rng& rng, DeckActions& act);
     void updateCarousel(bool touchDown, int tx, int ty, float dtSec,
                         core::GameState& state, core::PinballWorld& world,
-                        core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
+                        core::BossSystem& boss, core::EventBus& bus, core::Rng& rng,
+                        bool allowCast = true);
 
     void drawTitleScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawNamePickerScreen(const GfxEngine& gfx, const PixelFont& font) const;
@@ -105,10 +106,10 @@ private:
     void drawPauseScreen(const GfxEngine& gfx, const PixelFont& font) const;
 
     void drawPlayDeck(const GfxEngine& gfx, const PixelFont& font, const core::GameState& state,
-                      const core::UserSettings& settings) const;
+                      const core::UserSettings& settings, bool inspectMode = false) const;
     void drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
                           const core::GameState& state, const char* title,
-                          const char* subLine, bool isCoins, bool isFree) const;
+                          const char* subLine, bool isCoins, bool isFree, bool showDeckBtn = false) const;
     void drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
                             const core::GameState& state) const;
     void drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
@@ -126,6 +127,8 @@ private:
     core::RunPhase lastPhase_ = core::RunPhase::None;
     bool lastPlacingSocket_ = false;
     bool waitTouchRelease_ = false;
+    bool confirmAbandon_ = false;
+    bool inspectingDeck_ = false;
 
     char nameBuf_[13]{};
     int nameLen_ = 0;
@@ -145,6 +148,7 @@ private:
     bool dragMoved_ = false;
     int dragStartX_ = 0;
     int dragLastX_ = 0;
+    int dragLastY_ = 0;
     float dragStartScroll_ = 0.0f;
     float dragVelIdx_ = 0.0f;
 
@@ -153,7 +157,8 @@ private:
     TouchButton prevBtn_{};
     TouchButton nextBtn_{};
     TouchButton wireBtn_{};
-    TouchButton setIconBtn_{};
+    TouchButton pauseBtn_{};
+    TouchButton deckPeekBtn_{};
     TouchButton devBtn_{};
     TouchButton primaryBtn_{};
     TouchButton secondaryBtn_{};
