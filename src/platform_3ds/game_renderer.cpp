@@ -550,10 +550,22 @@ void drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
     font.draw(sfxOn ? "ON" : "OFF", rightCx, 198.0f, 1, sfxOn ? pal::kCyanHi : pal::kAmber, TextAlign::Center, 0.95f);
 
     if (hud.diveHold01 > 0.01f) {
-        drawNineSlice(gfx, sprites_panel_9slice_idx, 84.0f, 204.0f, 232.0f, 30.0f, 8, 0.94f);
-        font.draw("HOLD A: SACRIFICE BALL", 200.0f, 209.0f, 1, pal::kGoldHi, TextAlign::Center, 0.95f);
+        drawNineSlice(gfx, sprites_panel_9slice_idx, 84.0f, 202.0f, 232.0f, 32.0f, 8, 0.94f);
+        auto drawSkull = [&](float sx, float sy) {
+            gfx.drawRectSolid(sx + 1.0f, sy,        7.0f, 5.0f, 0.95f, pal::kWhiteHi);
+            gfx.drawRectSolid(sx,        sy + 1.0f, 9.0f, 4.0f, 0.95f, pal::kWhiteHi);
+            gfx.drawRectSolid(sx + 2.0f, sy + 5.0f, 5.0f, 3.0f, 0.95f, pal::kSteelLight);
+            gfx.drawRectSolid(sx + 2.0f, sy + 2.0f, 2.0f, 2.0f, 0.96f, pal::kOutline);
+            gfx.drawRectSolid(sx + 5.0f, sy + 2.0f, 2.0f, 2.0f, 0.96f, pal::kOutline);
+            gfx.drawRectSolid(sx + 3.0f, sy + 6.0f, 1.0f, 2.0f, 0.96f, pal::kOutline);
+            gfx.drawRectSolid(sx + 5.0f, sy + 6.0f, 1.0f, 2.0f, 0.96f, pal::kOutline);
+        };
+        drawSkull(95.0f, 207.0f);
+        drawSkull(296.0f, 207.0f);
+        font.draw("SACRIFICE", 200.0f, 208.0f, 1,
+                  (hud.diveHold01 > 0.80f) ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.95f);
         drawChargeBar(gfx, 94.0f, 221.0f, 212.0f, 8.0f, hud.diveHold01,
-                      (hud.diveHold01 > 0.80f) ? pal::kGoldHi : pal::kVioletBright, pal::kBgDeep, 0.95f);
+                      (hud.diveHold01 > 0.80f) ? pal::kGoldHi : pal::kCrimsonHi, pal::kBgDeep, 0.95f);
     }
 }
 
@@ -625,3 +637,4 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
 }
 
 } // namespace plat
+

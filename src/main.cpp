@@ -39,7 +39,7 @@ struct CardMeta {
 
 CardMeta cardMeta(CardId id) {
     switch (id) {
-        case CardId::Volt:   return {"VOLT",   "VOLT SURGE", sprites_card_volt_idx,   plat::pal::kCyanBright};
+        case CardId::Volt:   return {"VOLT",   "VOLT BOLT", sprites_card_volt_idx,   plat::pal::kCyanBright};
         case CardId::Split:  return {"SPLIT",  "MINI SPLIT", sprites_card_split_idx,  plat::pal::kVioletBright};
         case CardId::Magnet: return {"MAGNET", "MAG FIELD",  sprites_card_magnet_idx, plat::pal::kAmber};
         default:             return {"EMPTY",  "LOCKED",     0,                       plat::pal::kSteelMid};
@@ -171,11 +171,7 @@ void processBusFeedback(const core::EventBus& bus, core::LightShow& lightShow,
             case core::EventType::RampCleared:
                 xpCounter.target += 60;
                 hand.addChargeAll(0.28f);
-                if (world.rampClearedCount() >= 2 && hand.unlockCard(CardId::Magnet)) {
-                    std::snprintf(statusLine, statusSize, "RAMP +1X! UNLOCKED MAGNET!");
-                } else {
-                    std::snprintf(statusLine, statusSize, "RAMP +1X! +60 XP");
-                }
+                std::snprintf(statusLine, statusSize, "RAMP +1X! +60 XP");
                 break;
             case core::EventType::BarrierHit:
                 hand.addChargeAll(0.10f);
@@ -210,11 +206,7 @@ void processBusFeedback(const core::EventBus& bus, core::LightShow& lightShow,
                     } else if (e.valueInt == 2) {
                         xpCounter.target += 75;
                         hand.addChargeAll(0.30f);
-                        if (hand.unlockCard(CardId::Split)) {
-                            std::snprintf(statusLine, statusSize, "MULTIBALL UNLEASHED! +SPLIT");
-                        } else {
-                            std::snprintf(statusLine, statusSize, "MULTIBALL UNLEASHED!");
-                        }
+                        std::snprintf(statusLine, statusSize, "MULTIBALL UNLEASHED!");
                     }
                 }
                 break;
@@ -450,7 +442,7 @@ int main() {
                 world->sacrificeActiveBalls(bus);
                 const int bonusXp = std::max(15, (xpCounter.target * 15 + 50) / 100);
                 xpCounter.target += bonusXp;
-                std::snprintf(statusLine, sizeof(statusLine), "TACTICAL DIVE! +%d XP", bonusXp);
+                std::snprintf(statusLine, sizeof(statusLine), "SOUL SACRIFICED! +%d XP", bonusXp);
             }
         } else {
             diveHold01 = 0.0f;
@@ -509,4 +501,5 @@ int main() {
     gfx.shutdown();
     return 0;
 }
+
 

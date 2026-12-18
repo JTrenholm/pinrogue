@@ -12,13 +12,26 @@ void PinballWorld::ContactListener::PreSolve(b2Contact* contact, const b2Manifol
 
     const FixtureKind kA = unpackFixtureKind(fA->GetUserData().pointer);
     const FixtureKind kB = unpackFixtureKind(fB->GetUserData().pointer);
-    b2Fixture* ballFix = (kA == FixtureKind::Ball && kB == FixtureKind::OneWayGate) ? fA
-                       : ((kB == FixtureKind::Ball && kA == FixtureKind::OneWayGate) ? fB : nullptr);
-    if (!ballFix) return;
+    b2Fixture* ballFix = (kA == FixtureKind::Ball) ? fA : ((kB == FixtureKind::Ball) ? fB : nullptr);
+    b2Fixture* otherFix = (ballFix == fA) ? fB : fA;
+    if (!ballFix || !otherFix) return;
 
-    const int ballIdx = unpackFixtureIndex(ballFix->GetUserData().pointer);
-    if (ballIdx >= 0 && ballIdx < cfg::kMaxBalls && !owner_->balls_[ballIdx].inPlayfield) {
-        contact->SetEnabled(false);
+    const FixtureKind otherKind = unpackFixtureKind(otherFix->GetUserData().pointer);
+    if (otherKind == FixtureKind::OneWayGate) {
+        const int ballIdx = unpackFixtureIndex(ballFix->GetUserData().pointer);
+        if (ballIdx >= 0 && ballIdx < cfg::kMaxBalls && !owner_->balls_[ballIdx].inPlayfield) {
+            contact->SetEnabled(false);
+        }
+    } else if (otherKind == FixtureKind::AlcoveGate) {
+        const int holeIdx = unpackFixtureIndex(otherFix->GetUserData().pointer);
+        if (holeIdx >= 0 && holeIdx < owner_->table_->holeCount) {
+            const auto& h = owner_->table_->holes[holeIdx];
+            const float ballYPx = cfg::mToPx(ballFix->GetBody()->GetPosition().y);
+            const float gateMidY = 0.5f * (h.gateA.y + h.gateB.y);
+            if (ballYPx < gateMidY && ballFix->GetBody()->GetLinearVelocity().y >= -0.5f) {
+                contact->SetEnabled(false);
+            }
+        }
     }
 }
 
@@ -176,10 +189,16 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
                 dx += ((dx >= 0.0f) ? 0.34f : -0.34f) * len;
                 len = std::hypot(dx, dy);
             }
-            bs.body->ApplyLinearImpulseToCenter(
-                b2Vec2((dx / len + rng.rangeFloat(-0.04f, 0.04f)) * tuning_.bumperImpulseNs,
-                       (dy / len + rng.rangeFloat(-0.04f, 0.04f)) * tuning_.bumperImpulseNs), true);
-            bumperCooldowns_[hit.targetIndex] = 0.06f;
+            const bool frenzy = (comboCount_ >= 4);
+            const float imp = tuning_.bumperImpulseNs * (frenzy ? 0.78f : 1.0f);
+            float ix = dx / len + rng.rangeFloat(-0.04f, 0.04f);
+            float iy = dy / len + rng.rangeFloat(-0.04f, 0.04f);
+            if (frenzy) {
+                ix += (dx >= 0.0f) ? 0.10f : -0.10f;
+                iy += 0.12f;
+            }
+            bs.body->ApplyLinearImpulseToCenter(b2Vec2(ix * imp, iy * imp), true);
+            bumperCooldowns_[hit.targetIndex] = 0.075f;
             bumperSnaps_[hit.targetIndex].flashTimer = 0.18f;
             bumperSnaps_[hit.targetIndex].recoil01 = 1.0f;
             ++comboCount_;
@@ -188,7 +207,7 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             const uint8_t tag = b.isAmber ? 1 : 0;
             bus.push({EventType::BumperHit, b.posPx.x, b.posPx.y, 1.0f, comboCount_, tag});
             bus.push({EventType::ComboStep, b.posPx.x, b.posPx.y, 1.0f, comboCount_, tag});
-            if (comboCount_ >= 5) unlockAlcove(1, bus);
+            if (comboCount_ >= 5 && inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
         } else if (hit.kind == HitKind::Slingshot && hit.targetIndex >= 0 && hit.targetIndex < table_->slingshotCount) {
             if (tilted_ || slingCooldowns_[hit.targetIndex] > 0.0f) continue;
             const auto& s = table_->slingshots[hit.targetIndex];
@@ -239,7 +258,7 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
                 comboDecayTimer_ = 4.5f;
                 lightShow_.triggerFlash(LedColor::Cyan, 0.30f);
                 bus.push({EventType::ComboStep, table_->centerlineX, 66.0f, 1.1f, comboCount_, 2});
-                unlockAlcove(1, bus);
+                if (inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
                 raiseCenterPost(12.0f, bus);
                 kickbackArmed_ = true;
             }
@@ -251,7 +270,7 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             bs.body->ApplyLinearImpulseToCenter(b2Vec2(dt.normal.x * 1.6f, dt.normal.y * 1.6f), true);
             ++comboCount_;
             comboDecayTimer_ = 3.5f;
-            if (comboCount_ >= 5) unlockAlcove(1, bus);
+            if (comboCount_ >= 5 && inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
             const int downCount = dropTargetsDownCount();
             bus.push({EventType::BarrierHit, dt.centerPx.x, dt.centerPx.y, 1.0f, downCount, 1});
             bus.push({EventType::UiClick, dt.centerPx.x, dt.centerPx.y, 0.9f, hit.targetIndex, 1});
@@ -302,10 +321,8 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
             const float rawT = std::max(0.0f, std::min(1.0f, 1.0f - (bs.rescueTimer / kRescueDurationSec)));
             const float easeT = rawT * rawT * (3.0f - 2.0f * rawT);
             const data::CubicBezier arc{
-                bs.rescueStartPx,
-                {bs.rescueStartPx.x + 28.0f, 286.0f},
-                {table_->plungerSpawnPx.x, 264.0f},
-                table_->plungerSpawnPx, 1
+                bs.rescueStartPx, {bs.rescueStartPx.x + 28.0f, 286.0f},
+                {table_->plungerSpawnPx.x, 264.0f}, table_->plungerSpawnPx, 1
             };
             const data::Vec2 p = data::evalCubicBezier(arc, easeT);
             bs.body->SetTransform(b2Vec2(cfg::pxToM(p.x), cfg::pxToM(p.y)), 0.0f);
@@ -344,7 +361,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                 ++rampClearedCount_;
                 ++comboCount_;
                 comboDecayTimer_ = 4.5f;
-                if (comboCount_ >= 5) unlockAlcove(1, bus);
+                if (comboCount_ >= 5 && inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
                 lightShow_.triggerFlash(LedColor::Cyan, 0.28f);
                 bus.push({EventType::RampCleared, p.x, p.y, 1.0f, comboCount_, 0});
             }
@@ -356,7 +373,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
             if (bs.captureTimer <= 0.0f) {
                 const int holeIdx = bs.capturedHoleIdx;
                 const auto& hole = table_->holes[holeIdx];
-                if (hole.kind == data::HoleKind::Multiball) {
+                if (hole.kind == data::HoleKind::Multiball && inPlayfieldBallCount() <= 1) {
                     if (lockedBalls_ == 0) {
                         lockedBalls_ = 1;
                         destroyBallSlot(i);
@@ -366,6 +383,8 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                                   1, static_cast<uint8_t>(hole.kind)});
                     } else {
                         lockedBalls_ = 0;
+                        alcoveUnlocked_[holeIdx] = false;
+                        updateAlcoveGate(holeIdx);
                         bs.captured = false;
                         bs.capturedHoleIdx = -1;
                         bs.holeCooldown = 0.70f;
@@ -385,6 +404,10 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                                   2, static_cast<uint8_t>(hole.kind)});
                     }
                     continue;
+                }
+                if (hole.kind == data::HoleKind::Multiball) {
+                    alcoveUnlocked_[holeIdx] = false;
+                    updateAlcoveGate(holeIdx);
                 }
                 bs.captured = false;
                 bs.capturedHoleIdx = -1;
@@ -468,3 +491,4 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
 }
 
 } // namespace core
+
