@@ -16,6 +16,8 @@ struct RunChallengeSnapshot {
     int32_t runSacrifices = 0;
     int32_t runCursedRelics = 0;
     int32_t runSynergyTier4 = 0;
+    int32_t runNoCardActCleared = 0;
+    int32_t runHardBossWith3Curses = 0;
 };
 
 struct ChallengeToast {
@@ -47,11 +49,8 @@ bool isChallengeMet(const SaveSlot& slot, const RunChallengeSnapshot& run, int i
 int countChallengesCompleted(const SaveSlot& slot);
 int countChallengesRevealed(const SaveSlot& slot);
 
-// Evaluates all 40 trials, unlocks any newly completed rewards onto `slot`,
-// queues celebratory toasts, and returns true if `slot` changed.
 bool evaluateChallenges(SaveSlot& slot, const RunChallengeSnapshot& run, ChallengeToastQueue& toasts);
 
-// Stamps an Isaac-style Completion Mark on a Starter Ball (bit0=Act2, bit1=Act4, bit2=F20N, bit3=F20H).
 bool awardBallCompletionMark(SaveSlot& slot, data::StarterBallId ball, uint8_t markBit,
                              ChallengeToastQueue& toasts);
 

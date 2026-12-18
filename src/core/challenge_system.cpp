@@ -80,6 +80,10 @@ int32_t getChallengeProgress(const SaveSlot& slot, const RunChallengeSnapshot& r
         case data::ChallengeMetric::InfiniteBestFloor:     return slot.infiniteBestFloor;
         case data::ChallengeMetric::TotalMarksEarned:      return countTotalBallMarks(slot);
         case data::ChallengeMetric::SecretVaultsTriggered: return slot.secretVaultsTriggered;
+        case data::ChallengeMetric::EncountersCleared:     return slot.encountersClearedTotal;
+        case data::ChallengeMetric::HardBestFloor:         return slot.hardBestFloor;
+        case data::ChallengeMetric::RunNoCardActCleared:   return run.runNoCardActCleared;
+        case data::ChallengeMetric::HardBoss3Curses:       return run.runHardBossWith3Curses;
     }
     return 0;
 }
@@ -87,6 +91,7 @@ int32_t getChallengeProgress(const SaveSlot& slot, const RunChallengeSnapshot& r
 bool isChallengeMet(const SaveSlot& slot, const RunChallengeSnapshot& run, int id) {
     if (id < 0 || id >= data::kChallengeCount) return false;
     const data::ChallengeDef& def = data::kChallenges[id];
+    if (def.requiresHard && !slot.hardModeUnlocked) return false;
     const int32_t val = getChallengeProgress(slot, run, id);
     if (def.metric == data::ChallengeMetric::FastestBossSec) {
         return val > 0 && val <= def.target;
@@ -112,7 +117,6 @@ int countChallengesRevealed(const SaveSlot& slot) {
 
 bool evaluateChallenges(SaveSlot& slot, const RunChallengeSnapshot& run, ChallengeToastQueue& toasts) {
     bool changed = false;
-    // Two passes so chained unlocks (e.g., unlocking 6th ball) can trigger immediately.
     for (int pass = 0; pass < 2; ++pass) {
         bool passUnlocked = false;
         for (int i = 0; i < data::kChallengeCount; ++i) {
@@ -161,6 +165,14 @@ bool awardBallCompletionMark(SaveSlot& slot, data::StarterBallId ball, uint8_t m
     if (hasBallMark(slot, idx, markBit)) return false;
 
     setBallMark(slot, idx, markBit);
+
+    // Every ball mark unlocks a signature pool item on Hard/Normal tracks
+    static constexpr uint16_t kMarkItemRewards[4] = { 60, 68, 148, 189 };
+    const uint16_t rewardId = kMarkItemRewards[markBit];
+    if (markBit < 3u || slot.hardModeUnlocked) {
+        unlockItem(slot, rewardId);
+    }
+
     static constexpr const char* kMarkLabels[4] = {
         "ACT II MARK", "ACT IV MARK", "F20 NORMAL MARK", "F20 HARD MARK"
     };
