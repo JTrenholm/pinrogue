@@ -111,7 +111,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                     }
                 }
                 if (starter.gimmick == data::BallGimmick::RicochetComboDouble) world.addCombo(1, 3.2f);
-                addXp(1 * std::min(combo, 3) + teslaCount, world);
+                addXp(1 + teslaCount, world);
                 addChargeAll(0.05f, world);
                 fireRelicTriggers(data::TriggerKind::OnBumper, e.xPx, e.yPx, ctx);
                 if (syn.volt >= 4 && (++voltHitCounter_ % 3) == 0 && phase() == RunPhase::BossBattle) {
@@ -156,8 +156,8 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                     slot_->totalRampsCleared += 1;
                     if (slot_->totalRampsCleared == 40 || slot_->totalRampsCleared == 120) checkChallengesAndPersist();
                 }
-                addXp(20, world);
-                addCoins(3, world);
+                addXp(8, world);
+                addCoins(2, world);
                 addChargeAll(0.14f, world);
                 fireRelicTriggers(data::TriggerKind::OnRamp, e.xPx, e.yPx, ctx);
                 {
@@ -166,30 +166,30 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                         skillChainStage_ = 2;
                         skillChainTimer_ = isVoidwalker ? 14.0f : 9.0f;
                         setStatus(isVoidwalker ? "VOID CHAIN 2/3! HIT DROP!" : "CHAIN 2/3! HIT DROP!");
-                    } else setStatus("RAMP! +20XP +3C (2=KICK)");
+                    } else setStatus("RAMP! +8XP +2C (2=KICK)");
                 }
                 break;
             case EventType::ComboStep:
                 if (e.tag == 1) {
-                    addCoins(3, world);
+                    addCoins(2, world);
                     if (activeEncounterKind() == data::FloorEncounterKind::VaultHeist && phase() == RunPhase::BossBattle) {
                         encDropsDone_ += 1;
                     }
-                    setStatus("DROP BANK! +3C");
+                    setStatus("DROP BANK! +2C");
                 } else if (e.tag == 3) {
-                    addCoins(6, world);
-                    addXp(15, world);
-                    setStatus("LANE JACKPOT! +6C +15XP");
+                    addCoins(3, world);
+                    addXp(8, world);
+                    setStatus("LANE JACKPOT! +3C +8XP");
                 } else if (e.tag == 4) {
-                    cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.30f);
-                    addXp(15, world);
-                    setStatus("LANE SURGE! +30%% PWR +15XP");
+                    if (run().handCardCount > 0) cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.30f);
+                    addXp(8, world);
+                    setStatus("LANE SURGE! +8XP +PWR");
                 }
                 break;
             case EventType::BarrierHit:
                 addChargeAll(0.045f, world);
                 if (e.tag == 1) {
-                    addXp(5, world);
+                    addXp(3, world);
                     fireRelicTriggers(data::TriggerKind::OnDropTarget, e.xPx, e.yPx, ctx);
                     if (skillChainStage_ == 2 && skillChainTimer_ > 0.0f) {
                         skillChainStage_ = 0; skillChainTimer_ = 0.0f;
@@ -212,7 +212,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                         }
                     } else setStatus("DROP TARGETS %d/3", e.valueInt);
                 } else if (e.tag == 2) {
-                    addXp(4, world);
+                    addXp(2, world);
                     fireRelicTriggers(data::TriggerKind::OnRollover, e.xPx, e.yPx, ctx);
                 }
                 break;
@@ -220,22 +220,22 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 addChargeAll(0.10f, world);
                 if (e.tag == static_cast<uint8_t>(data::HoleKind::Shop) ||
                     e.tag == static_cast<uint8_t>(data::HoleKind::Battle)) {
-                    addXp(16, world); addCoins(5, world);
-                    setStatus("ALCOVE +16XP +5C!");
+                    addXp(8, world); addCoins(3, world);
+                    setStatus("ALCOVE +8XP +3C!");
                 } else if (e.tag == static_cast<uint8_t>(data::HoleKind::Secret)) {
                     const int vMult = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 2 : 1;
-                    addXp(20 * vMult, world); addCoins(10 * vMult, world);
+                    addXp(12 * vMult, world); addCoins(5 * vMult, world);
                     r.runSecretVaults += 1;
                     if (slot_) slot_->secretVaultsTriggered += 1;
                     checkChallengesAndPersist();
-                    setStatus("VAULT +%dXP +%dC!", 20 * vMult, 10 * vMult);
+                    setStatus("VAULT +%dXP +%dC!", 12 * vMult, 5 * vMult);
                 }
                 break;
             case EventType::HoleEjected:
                 if (e.tag == static_cast<uint8_t>(data::HoleKind::Multiball)) {
-                    if (e.valueInt == 1) { addXp(18, world); setStatus("BALL LOCKED! (1/2)"); }
+                    if (e.valueInt == 1) { addXp(8, world); setStatus("BALL LOCKED! (1/2)"); }
                     else if (e.valueInt == 2) {
-                        addXp(20, world); addChargeAll(0.15f, world);
+                        addXp(12, world); addChargeAll(0.15f, world);
                         r.runMultiballs += 1;
                         if (slot_) slot_->multiballsTriggered += 1;
                         checkChallengesAndPersist();
@@ -403,6 +403,9 @@ void GameState::grantCardShardReward(EventBus& bus, Rng& rng) {
 }
 
 } // namespace core
+
+
+
 
 
 

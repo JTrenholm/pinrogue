@@ -247,11 +247,11 @@ TableDef buildClockworkFoundryTable() {
 
     // 28-deg mid-left workshop divider rail feeding balls across toward the right upper flipper
     t.walls[t.wallCount].count = 2;
-    t.walls[t.wallCount].pts[0] = {52.0f, 232.0f}; t.walls[t.wallCount].pts[1] = {112.0f, 264.0f};
+    t.walls[t.wallCount].pts[0] = {54.0f, 224.0f}; t.walls[t.wallCount].pts[1] = {96.0f, 248.0f};
     t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
-    t.posts[t.postCount++] = { {52.0f, 232.0f}, 3.0f, true };
-    t.posts[t.postCount++] = { {112.0f, 264.0f}, 3.0f, true };
+    t.posts[t.postCount++] = { {54.0f, 224.0f}, 3.0f, true };
+    t.posts[t.postCount++] = { {96.0f, 248.0f}, 3.0f, true };
 
     detail::addUpperFlipperWithGuide(t, true, 276.0f, 34.0f);
 
@@ -270,7 +270,7 @@ TableDef buildClockworkFoundryTable() {
 
     // Steep diagonal foundry piston sweeping across the upper-mid gear shaft
     t.movingObstacleCount = 1;
-    t.movingObstacles[0] = { {112.0f, 176.0f}, {158.0f, 234.0f}, 11.0f, 2.1f, 0.0f, 3.2f, true };
+    t.movingObstacles[0] = { {110.0f, 166.0f}, {152.0f, 218.0f}, 11.0f, 1.9f, 0.0f, 2.8f, true };
 
     t.spinner = { {218.0f, 110.0f}, 10.0f, 5.0f };
     t.rampCount = 1;
@@ -299,15 +299,15 @@ TableDef buildNeonCasinoTable() {
 
     // Twin 31-deg casino wing rails funneling into a fast center chute above the slingshots
     t.walls[t.wallCount].count = 2;
-    t.walls[t.wallCount].pts[0] = {64.0f, 196.0f}; t.walls[t.wallCount].pts[1] = {94.0f, 214.0f};
+    t.walls[t.wallCount].pts[0] = {50.0f, 186.0f}; t.walls[t.wallCount].pts[1] = {74.0f, 200.0f};
     t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
     t.walls[t.wallCount].count = 2;
-    t.walls[t.wallCount].pts[0] = {174.0f, 196.0f}; t.walls[t.wallCount].pts[1] = {144.0f, 214.0f};
+    t.walls[t.wallCount].pts[0] = {188.0f, 186.0f}; t.walls[t.wallCount].pts[1] = {164.0f, 200.0f};
     t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
-    t.posts[t.postCount++] = { {64.0f, 196.0f}, 3.0f, true };
-    t.posts[t.postCount++] = { {174.0f, 196.0f}, 3.0f, true };
+    t.posts[t.postCount++] = { {50.0f, 186.0f}, 3.0f, true };
+    t.posts[t.postCount++] = { {188.0f, 186.0f}, 3.0f, true };
 
     t.dropTargetCount = 3;
     t.dropTargets[0] = { {214.0f, 152.0f}, 3.5f, 7.5f, 0.10f, {-0.995f, -0.10f} };
@@ -414,3 +414,10 @@ TableDef buildVoidObservatoryTable() {
 
 } // namespace detail
 } // namespace data
+
+
+
+
+
+
+

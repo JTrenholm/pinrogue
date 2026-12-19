@@ -49,30 +49,30 @@ const char* GameState::shopMerchantTitle() const {
 
 const char* GameState::shopMerchantBanter() const {
     static constexpr const char* kDual[6] = {
-        "FLIP: MY SIDE HAS BETTER LOOT!",
-        "FLOP: DONT LISTEN TO LEFTY!",
-        "FLIP: IM THE SMART FLIPPER!",
-        "FLOP: WHO SAVED YOUR LAST RUN?",
-        "FLIP: BUY MINE! FLOP CHEATS!",
+        "FLIP: MY LOOT IS BETTER!",
+        "FLOP: DONT TRUST LEFTY!",
+        "FLIP: IM THE SMART BRO!",
+        "FLOP: I SAVED YOUR RUN!",
+        "FLIP: FLOP RIGS PRICES!",
         "FLOP: TWO BROS, ONE TAB!"
     };
     static constexpr const char* kFlip[4] = {
-        "SHH! DONT TELL FLOP IM HERE!",
-        "SECRET PIECE STASH. CASH ONLY!",
-        "FLOP THINKS IM POLISHING RAILS",
-        "PIECES ONLY! KEEP IT QUIET!"
+        "SHH! DONT TELL FLOP!",
+        "PIECE STASH. CASH ONLY!",
+        "FLOP THINKS IM ON BREAK!",
+        "PIECES ONLY! KEEP QUIET!"
     };
     static constexpr const char* kFlop[4] = {
-        "FLIP IS NAPPING. WANT RELICS?",
-        "DONT TELL FLIP! RELIC DEALS!",
-        "MY SOLO HUSTLE. PURE RELICS!",
-        "SHH! WAY BETTER THAN FLIPS JUNK"
+        "FLIPS NAPPING. RELICS?",
+        "DONT TELL FLIP! DEALS!",
+        "MY SOLO RELIC HUSTLE!",
+        "WAY BETTER THAN FLIP!"
     };
     static constexpr const char* kDevil[4] = {
-        "HEH... ONE CURSE WONT HURT!",
-        "DIABALLO DEALS: 20% OFF SOUL!",
-        "SIGN IN BLOOD, HIT LIKE A GOD",
-        "FLIP & FLOP FEAR MY SHELVES!"
+        "ONE CURSE WONT HURT...",
+        "DIABALLO: 20% OFF SOUL!",
+        "SIGN IN BLOOD, HIT HARD!",
+        "FLIP & FLOP FEAR ME!"
     };
     switch (shopMerchant_) {
         case ShopMerchantKind::SoloFlipPieces: return kFlip[shopBanterIdx_ % 4];
@@ -171,7 +171,7 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
     const int n = std::min(isShop ? 4 : 3, poolCount);
     const int fOff = std::max<int>(0, static_cast<int>(r.floorNum) - 1);
     const int actIdx = fOff / 4;
-    const float draftScale = 1.0f + 0.35f * static_cast<float>(fOff);
+    const float draftScale = 1.45f + 0.45f * static_cast<float>(fOff);
     float shopDisc = 0.0f;
     for (int rl = 0; rl < r.relicCount; ++rl) {
         if (const auto* rd = data::findItemById(r.relicIds[rl])) {
@@ -181,7 +181,7 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
     }
     shopDisc = std::min(0.55f, shopDisc);
     const float devilDisc = (isShop && shopMerchant_ == ShopMerchantKind::DevilCursed) ? 0.80f : 1.0f;
-    const float shopScale = (1.0f + 0.25f * static_cast<float>(actIdx)) * (1.0f - shopDisc) * devilDisc;
+    const float shopScale = (1.15f + 0.30f * static_cast<float>(actIdx)) * (1.0f - shopDisc) * devilDisc;
 
     for (int i = 0; i < n; ++i) {
         const auto& def = data::kItemCatalog[pool[i]];
@@ -189,9 +189,9 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
         if (isStarter || (isShop && i == 0 && freeShopPickAvailable_)) {
             offers_[i].cost = 0;
         } else if (isShop) {
-            offers_[i].cost = std::max(10, static_cast<int>(std::lround(static_cast<float>(def.coinCost) * shopScale)));
+            offers_[i].cost = std::max(14, static_cast<int>(std::lround(static_cast<float>(def.coinCost) * shopScale)));
         } else {
-            offers_[i].cost = std::max(20, static_cast<int>(std::lround(static_cast<float>(def.xpCost) * draftScale)));
+            offers_[i].cost = std::max(35, static_cast<int>(std::lround(static_cast<float>(def.xpCost) * draftScale)));
         }
         offers_[i].sold = false;
         if (slot_ && !freePlayActive_ && !isItemEncountered(*slot_, def.id)) {
@@ -277,7 +277,7 @@ bool GameState::buyDraftOption(int offerIdx, PinballWorld& world, EventBus& bus,
     if (!def) return false;
     if (def->kind == data::ItemKind::TablePiece) {
         r.xp -= off.cost; off.sold = true;
-        pendingSocket_ = {true, off.itemId, offerIdx, off.cost, false, RunPhase::LevelUpDraft, true};
+        pendingSocket_ = {true, off.itemId, offerIdx, off.cost, false, RunPhase::LevelUpDraft, false};
         setStatus("TAP A SOCKET FOR %s", def->name);
         bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         return true;
@@ -285,8 +285,15 @@ bool GameState::buyDraftOption(int offerIdx, PinballWorld& world, EventBus& bus,
     if (!grantItem(off.itemId)) return false;
     r.xp -= off.cost; off.sold = true;
     bus.push({EventType::CardCast, 119.0f, 200.0f, 1.0f, 0, 0});
-    finishDraftAndLaunch(world, bus, rng);
-    setStatus("GOT %s! BALLS: %d", def->name, static_cast<int>(r.prepBallsLeft));
+    bool anyLeft = false;
+    for (int k = 0; k < 3; ++k) { if (!offers_[k].sold && offers_[k].itemId != 0) anyLeft = true; }
+    if (!anyLeft) {
+        finishDraftAndLaunch(world, bus, rng);
+        setStatus("GOT %s! BALLS: %d", def->name, static_cast<int>(r.prepBallsLeft));
+    } else {
+        setStatus("GOT %s! BUY MORE OR LAUNCH", def->cardTag);
+        snapshotLaunchCheckpoint();
+    }
     return true;
 }
 
@@ -327,10 +334,15 @@ bool GameState::buyShopOption(int offerIdx, EventBus& bus) {
     if (!def) return false;
     if (offerIdx == 0 && off.cost == 0 && freeShopPickAvailable_) freeShopPickAvailable_ = false;
     if (def->kind == data::ItemKind::TablePiece) {
+        bool hadEmpty = false;
+        for (int s = 0; s < cfg::kMaxSockets; ++s) { if (r.socketPieces[s] == 0) { hadEmpty = true; break; } }
+        if (!grantItem(off.itemId)) return false;
         r.coins -= off.cost; off.sold = true;
-        pendingSocket_ = {true, off.itemId, offerIdx, off.cost, true, RunPhase::BetweenShop, false};
-        setStatus("TAP A SOCKET FOR %s", def->name);
-        bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        if (!hadEmpty) r.coins += 10;
+        shopBanterIdx_ += 1;
+        setStatus("STASHED %s! PLACE NEXT FLR", def->cardTag);
+        bus.push({EventType::CardCast, 119.0f, 200.0f, 1.0f, 0, 3});
+        snapshotLaunchCheckpoint();
         return true;
     }
     if (!grantItem(off.itemId)) return false;
@@ -521,6 +533,10 @@ bool GameState::buyShopBonusUpgrade(EventBus& bus) {
 }
 
 } // namespace core
+
+
+
+
 
 
 

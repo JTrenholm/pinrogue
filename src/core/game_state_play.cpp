@@ -38,16 +38,17 @@ void GameState::checkChallengesAndPersist() {
 
 void GameState::addChargeAll(float delta, const PinballWorld& world) {
     if (delta <= 0.0f) return;
+    const int count = std::min<int>(run().handCardCount, data::kMaxHandCards);
+    if (count <= 0) { cardPowerBonus01_ = 0.0f; return; }
     const RunComputedStats st = computeStats(world);
     cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + delta * 0.25f * st.chargeRateMult);
-    const int count = std::min<int>(run().handCardCount, data::kMaxHandCards);
     for (int i = 0; i < count; ++i) handCharge01_[i] = 1.0f;
 }
 
 void GameState::addXp(int rawXp, const PinballWorld& world) {
     if (rawXp <= 0) return;
     ActiveRunSave& r = mutRun();
-    const float comboXp = 1.0f + 0.05f * static_cast<float>(std::min(20, std::max(0, world.comboCount())));
+    const float comboXp = 1.0f + 0.04f * static_cast<float>(std::min(15, std::max(0, world.comboCount())));
     float mult = computeStats(world).xpMult * comboXp;
     if (phase() == RunPhase::PrepBalls && r.dread01 >= 0.50f) mult *= 0.70f;
     if (overclockActive_) mult *= 2.0f;
@@ -228,17 +229,17 @@ void GameState::stepPrepDrones(float dtSec, PinballWorld& world, BossSystem& bos
             if (dist > d.radiusPx + ball.radiusPx + 2.0f) continue;
 
             if (d.kind == 0u) {
-                addCoins(5, world);
-                addXp(14, world);
-                setStatus("LOOT DRONE! +5C +14XP");
+                addCoins(3, world);
+                addXp(6, world);
+                setStatus("LOOT DRONE! +3C +6XP");
             } else if (d.kind == 1u) {
-                cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.20f);
-                addXp(18, world);
-                setStatus("VOLT DRONE! +20%% EMP +18XP");
+                if (run().handCardCount > 0) cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.20f);
+                addXp(8, world);
+                setStatus("VOLT DRONE! +8XP +PWR");
             } else {
-                addXp(30, world);
-                addCoins(2, world);
-                setStatus("DATA DRONE! +30XP +2C");
+                addXp(12, world);
+                addCoins(1, world);
+                setStatus("DATA DRONE! +12XP +1C");
             }
 
             world.addCombo(1, 3.2f);
@@ -357,8 +358,8 @@ void GameState::stepSecretPortalAndBonusRoom(float dtSec, PinballWorld& world, E
                 if (!ball.active || !ball.inPlayfield || ball.captured || ball.onRail || ball.rescuing) continue;
                 if (std::hypot(ball.xPx - tgt.xPx, ball.yPx - tgt.yPx) <= tgt.radiusPx + ball.radiusPx + 2.0f) {
                     tgt.active = false;
-                    awardBonusCoins(6);
-                    awardBonusXp(12);
+                    awardBonusCoins(3);
+                    awardBonusXp(5);
                     world.addCombo(1, 3.2f);
                     bus.push({EventType::BumperHit, tgt.xPx, tgt.yPx, 1.0f, world.comboCount(), 1});
                     bus.push({EventType::MinionKilled, tgt.xPx, tgt.yPx, 1.0f, 0, 0});
@@ -369,7 +370,7 @@ void GameState::stepSecretPortalAndBonusRoom(float dtSec, PinballWorld& world, E
             if (!hit && tgt.active) ++remaining;
         }
         if (remaining == 0) {
-            awardBonusCoins(15);
+            awardBonusCoins(8);
             cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.25f);
             cardShards_ += 1;
             if (cardShards_ >= 3) grantCardShardReward(bus, rng);
@@ -397,14 +398,14 @@ void GameState::stepSecretPortalAndBonusRoom(float dtSec, PinballWorld& world, E
                 const float safeDist = std::max(1.0f, dist);
                 world.applyBallImpulse(b, (dx / safeDist) * 1.8f, (dy / safeDist) * 1.8f);
                 tgt.hp -= 1;
-                awardBonusCoins(4);
-                awardBonusXp(15);
+                awardBonusCoins(2);
+                awardBonusXp(5);
                 bus.push({EventType::BossDamaged, tgt.xPx, tgt.yPx, 1.05f, 25,
                           static_cast<uint8_t>(static_cast<uint8_t>(ball.type) & 0x3u)});
                 if (tgt.hp <= 0) {
                     tgt.active = false;
-                    awardBonusCoins(20);
-                    awardBonusXp(40);
+                    awardBonusCoins(10);
+                    awardBonusXp(15);
                     cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.25f);
                     cardShards_ += 1;
                     if (cardShards_ >= 3) grantCardShardReward(bus, rng);
@@ -642,6 +643,11 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 }
 
 } // namespace core
+
+
+
+
+
 
 
 

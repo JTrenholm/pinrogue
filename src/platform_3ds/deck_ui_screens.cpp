@@ -214,10 +214,10 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
                   deckPeekBtn_.y + (deckPeekBtn_.h - 8.0f) * 0.5f,
                   1, pal::kGoldHi, TextAlign::Center, 0.85f);
 
-        // Merchant banter bubble across full right strip
-        gfx.drawRectSolid(textX - 2.0f, 29.0f, 310.0f - textX, 12.0f, 0.44f, pal::kBgDeep);
-        drawFittedText(font, state.shopMerchantBanter(), textX, 31.0f, 306.0f - textX, 1,
-                       isDevil ? pal::kCrimsonHi : pal::kAmber, TextAlign::Left, 0.85f);
+        // Full-width merchant banter strip so dialogue never clips
+        gfx.drawRectSolid(10.0f, 31.0f, 300.0f, 12.0f, 0.44f, pal::kBgDeep);
+        drawFittedText(font, state.shopMerchantBanter(), 160.0f, 33.0f, 292.0f, 1,
+                       isDevil ? pal::kCrimsonHi : pal::kAmber, TextAlign::Center, 0.85f);
     } else if (showDeckBtn) {
         font.draw(title, 16.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
         font.draw(subLine, 16.0f, 22.0f, 1, pal::kCyanHi, TextAlign::Left, 0.85f);
@@ -470,8 +470,8 @@ void DeckUi::drawBoardOverviewScreen(const GfxEngine& gfx, const PixelFont& font
 
     // Clarity Strip
     gfx.drawRectSolid(14.0f, 148.0f, 292.0f, 26.0f, 0.44f, pal::kBgDeep);
-    font.draw("COMBO: +5% XP & +14% BOSS DMG", 160.0f, 152.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
-    font.draw("2 RAMPS OR DROP BANK RE-ARMS KICK", 160.0f, 163.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+    font.draw("SURVIVE TIMER: SPARE BALLS = +HULL & DMG", 160.0f, 152.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+    font.draw("PAUSE ANYTIME TO VIEW RELICS & SYNERGIES", 160.0f, 163.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
 
     const char* goLbl = state.isRelocatingSockets() ? "A: MOVE PIECES" : "A: START FLOOR";
     drawBtnPanel(gfx, font, 14.0f, 184.0f, 138.0f, 36.0f, "B: SAVE & QUIT", sprites_panel_9slice_idx, ui::kActionUtil);
@@ -517,6 +517,8 @@ void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+
+
 
 
 

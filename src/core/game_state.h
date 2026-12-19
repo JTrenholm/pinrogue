@@ -312,6 +312,7 @@ private:
     int runBossKillsForVampire_ = 0;
     int32_t runHardBossWith3Curses_ = 0;
     float bossFightSec_ = 0.0f;
+    float prepSurvivorDmgBonus_ = 0.0f;
 
     PrepLootDrone prepDrones_[kMaxPrepDrones]{};
     float prepDroneSpawnTimer_ = 3.5f;
@@ -338,6 +339,7 @@ private:
 };
 
 } // namespace core
+
 
 
 

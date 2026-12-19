@@ -65,21 +65,7 @@ def gen_bg_crypt():
     draw.arc((10, 8, 232, 186), start=180, end=360, fill=PAL["BG_EDGE"], width=3)
     draw.arc((12, 10, 230, 184), start=180, end=360, fill=PAL["BRASS_DARK"], width=1)
 
-    draw.line((119, 36, 119, 344), fill=PAL["BG_DEEP"], width=4)
-    draw.line((119, 40, 119, 340), fill=PAL["BRASS_DARK"], width=2)
-    for lx in (74, 164):
-        draw.line((lx, 128, lx, 260), fill=PAL["BRASS_DARK"], width=1)
-    draw.line((44, 188, 194, 188), fill=PAL["BRASS_DARK"], width=1)
-    draw.line((74, 128, 119, 98), fill=PAL["BRASS_DARK"], width=1)
-    draw.line((164, 128, 119, 98), fill=PAL["BRASS_DARK"], width=1)
-
-    for cy in (122, 138, 154):
-        draw.line((110, cy + 5, 119, cy), fill=PAL["STEEL_DARK"], width=2)
-        draw.line((128, cy + 5, 119, cy), fill=PAL["STEEL_DARK"], width=2)
-    for cx_arr in (38, 200):
-        for cy in (152, 166):
-            draw.line((cx_arr - 5, cy + 4, cx_arr, cy), fill=PAL["BG_EDGE"], width=1)
-            draw.line((cx_arr + 5, cy + 4, cx_arr, cy), fill=PAL["BG_EDGE"], width=1)
+    # Clean crypt masonry floor (no fake painted hardware overlapping real sockets/bumpers)
 
     draw.rectangle((237, 48, 255, h - 1), fill=PAL["BG_DEEP"])
     for sy in range(304, 372, 6):
@@ -486,6 +472,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
 

@@ -417,7 +417,7 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
         case AppScreen::Codex:      drawCodexScreen(gfx, font); break;
         case AppScreen::Tutorial:   drawTutorialScreen(gfx, font); break;
         case AppScreen::Settings:   drawSettingsScreen(gfx, font, settings); break;
-        case AppScreen::Pause:      drawPauseScreen(gfx, font); break;
+        case AppScreen::Pause:      drawPauseScreen(gfx, font, state); break;
         case AppScreen::InRun: {
             if (state.isBoardIntroActive()) { drawBoardOverviewScreen(gfx, font, state); break; }
             if (state.isSocketOverlayActive()) { drawSocketBlueprintScreen(gfx, font, state); break; }
@@ -438,7 +438,7 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
                     drawRunBox(gfx, font, 14.0f, 182.0f, 132.0f, 38.0f, "REROLL (15C)",
                                (r.coins >= 15) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                                (r.coins >= 15) ? pal::kGoldHi : pal::kSteelMid);
-                    drawRunBox(gfx, font, 154.0f, 182.0f, 152.0f, 38.0f, "SKIP / LAUNCH",
+                    drawRunBox(gfx, font, 154.0f, 182.0f, 152.0f, 38.0f, "LAUNCH BALL",
                                sprites_panel_gold_9slice_idx, pal::kGoldHi);
                     if (menuCursor_ == 3) drawFocusOutline(gfx, 14.0f, 182.0f, 132.0f, 38.0f, 0.80f);
                     else if (menuCursor_ == 4) drawFocusOutline(gfx, 154.0f, 182.0f, 152.0f, 38.0f, 0.80f);
@@ -488,6 +488,8 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
 }
 
 } // namespace plat
+
+
 
 
 

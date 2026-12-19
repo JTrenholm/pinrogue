@@ -142,7 +142,7 @@ void GameState::resetRuntimeCounters() {
     }
     voltTimer_ = magnetTimer_ = bulletTimeTimer_ = floatTimer_ = 0.0f;
     plasmaAoeCd_ = flipProcCd_ = bossHitProcCd_ = 0.0f;
-    debtTaxTimer_ = gildedHoldTimer_ = skillChainTimer_ = bossFightSec_ = 0.0f;
+    debtTaxTimer_ = gildedHoldTimer_ = skillChainTimer_ = bossFightSec_ = prepSurvivorDmgBonus_ = 0.0f;
     overclockActive_ = twinCompanionSpawned_ = warpAnchorUsedFloor_ = phantomRescueUsedFloor_ = dreadCriticalWarned_ = false;
     antimatterPhaseReady_ = true;
     prevInPlayfieldBalls_ = 0;
@@ -400,7 +400,7 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
     mods.tableMult = 1.0f + 0.05f * static_cast<float>(std::max<int>(0, static_cast<int>(r.floorNum) - 1));
     mods.comboMult = 1.0f + 0.14f * static_cast<float>(std::min<int>(10, std::max<int>(0, world.comboCount())));
     mods.starterBallMult = starter.bossDmgMult;
-    mods.relicAndSynergyMult = std::min(4.5f, st.bossDmgMult);
+    mods.relicAndSynergyMult = std::min(4.8f, st.bossDmgMult * (1.0f + prepSurvivorDmgBonus_));
     mods.oneHitBarriers = (syn.kinetic >= 4) || (starter.id == data::StarterBallId::Ironclad);
     mods.piercesMinions = starter.piercesMinions;
     for (int i = 0; i < r.relicCount; ++i) {
@@ -416,6 +416,8 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
 }
 
 } // namespace core
+
+
 
 
 

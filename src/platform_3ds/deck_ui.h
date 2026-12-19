@@ -117,7 +117,7 @@ private:
     void drawTutorialScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
                             const core::UserSettings& settings) const;
-    void drawPauseScreen(const GfxEngine& gfx, const PixelFont& font) const;
+    void drawPauseScreen(const GfxEngine& gfx, const PixelFont& font, const core::GameState& state) const;
 
     void drawPlayDeck(const GfxEngine& gfx, const PixelFont& font, const core::GameState& state,
                       const core::UserSettings& settings, bool inspectMode = false) const;
@@ -221,6 +221,7 @@ void drawCardArt(const GfxEngine& gfx, const data::ItemDef& def, float cx, float
 void drawFocusOutline(const GfxEngine& gfx, float x, float y, float w, float h, float depth = 0.80f);
 
 } // namespace plat
+
 
 
 

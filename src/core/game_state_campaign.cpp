@@ -189,7 +189,7 @@ void GameState::handleDiveSacrifice(PinballWorld& world, BossSystem& boss, Event
     const int keepCombo = world.comboCount() / 2;
     world.sacrificeActiveBalls(bus);
     if (keepCombo > 0) world.addCombo(keepCombo, 6.0f);
-    const int bonusXp = 18 + 6 * static_cast<int>(r.floorNum);
+    const int bonusXp = 12 + 4 * static_cast<int>(r.floorNum);
     r.xp += bonusXp;
     tickDurations(data::ItemDuration::OneBall);
     overclockActive_ = false; twinCompanionSpawned_ = false;
@@ -244,7 +244,7 @@ void GameState::completeBossVictory(PinballWorld& world, BossSystem& boss, Event
     else if (boss.def().isMegaBoss || (r.floorNum % 4) == 0) tokens = 1 * hardMult;
     if (tokens > 0 && syn.greed >= 4) tokens += (boss.def().isFinalBoss ? 2 : 1);
     const int shards = boss.def().rewardCosmicShards;
-    const int bountyCoins = 10 + std::min<int>(8, static_cast<int>(r.floorNum) / 2);
+    const int bountyCoins = 8 + std::min<int>(10, static_cast<int>(r.floorNum));
     r.coins += bountyCoins;
     r.xp = 0;
     r.runLegendEarned += tokens;
@@ -343,6 +343,8 @@ void GameState::handleRunDefeat() {
 }
 
 } // namespace core
+
+
 
 
 

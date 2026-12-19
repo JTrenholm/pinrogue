@@ -45,17 +45,7 @@ def gen_bg_foundry():
             d.line((x + 1, y + 1, min(231, x + 26), y + 1), fill=PAL["BG_EDGE"])
             d.point((x + 3, y + 3), fill=PAL["BRASS_DARK"])
             d.point((min(230, x + 24), y + 3), fill=PAL["BRASS_DARK"])
-    for gx, gy, gr in ((76, 134, 24), (162, 134, 24), (119, 212, 30)):
-        d.ellipse((gx - gr, gy - gr, gx + gr, gy + gr), fill=PAL["BG_DEEP"], outline=PAL["BRASS_DARK"], width=2)
-        for i in range(8):
-            a = i * math.pi / 4.0
-            d.line((gx, gy, int(gx + math.cos(a) * gr), int(gy + math.sin(a) * gr)), fill=PAL["BG_SLATE"], width=2)
-        d.ellipse((gx - 7, gy - 7, gx + 7, gy + 7), fill=PAL["BRASS_DARK"])
-    for cx in (46, 192):
-        d.rectangle((cx - 8, 90, cx + 8, 250), fill=PAL["BG_DEEP"], outline=PAL["BRASS_DARK"])
-        for cy in range(98, 246, 12):
-            d.line((cx - 5, cy + 4, cx, cy), fill=PAL["BRASS_MID"], width=1)
-            d.line((cx + 5, cy + 4, cx, cy), fill=PAL["BRASS_MID"], width=1)
+    # Clean riveted steel foundry deck
     d.arc((10, 8, 232, 186), start=180, end=360, fill=PAL["BRASS_DARK"], width=3)
     return _apply_board_frame(img, PAL["AMBER"])
 
@@ -71,15 +61,7 @@ def gen_bg_casino():
             fill = PAL["BG_SLATE"] if ((x // 24 + y // 24) & 1) == 0 else PAL["BG_TILE"]
             d.polygon([(cx, cy - 11), (cx + 11, cy), (cx, cy + 11), (cx - 11, cy)], fill=fill)
             d.point((cx, cy), fill=PAL["VIOLET_DARK"])
-    d.ellipse((63, 122, 175, 234), fill=PAL["BG_DEEP"], outline=PAL["BRASS_MID"], width=2)
-    d.ellipse((74, 133, 164, 223), outline=PAL["VIOLET_MID"], width=2)
-    for i in range(12):
-        a = i * math.pi / 6.0
-        col = PAL["CRIMSON_DARK"] if (i & 1) else PAL["VIOLET_DARK"]
-        d.line((119, 178, int(119 + math.cos(a) * 53), int(178 + math.sin(a) * 53)), fill=col, width=2)
-    d.ellipse((106, 165, 132, 191), fill=PAL["BRASS_DARK"], outline=PAL["GOLD_HI"])
-    for x in (36, 202):
-        d.line((x, 60, x, 310), fill=PAL["VIOLET_DARK"], width=2)
+    # Clean casino diamond felt deck
     d.arc((12, 10, 230, 184), start=180, end=360, fill=PAL["VIOLET_MID"], width=2)
     return _apply_board_frame(img, PAL["VIOLET_HI"])
 
@@ -100,12 +82,7 @@ def gen_bg_void():
                 px[x, y] = PAL["CYAN_HI"] if (hsh & 1) else PAL["VIOLET_HI"]
             elif hsh < 68:
                 px[x, y] = PAL["STEEL_MID"]
-    for r, col in ((96, PAL["BG_EDGE"]), (68, PAL["VIOLET_DARK"]), (40, PAL["CYAN_DARK"])):
-        d.ellipse((119 - r, 165 - r, 119 + r, 165 + r), outline=col, width=1)
-    d.line((28, 165, 210, 165), fill=PAL["BG_TILE"], width=1)
-    d.line((119, 44, 119, 326), fill=PAL["BG_TILE"], width=1)
-    d.line((44, 90, 194, 240), fill=PAL["VIOLET_DARK"], width=1)
-    d.line((194, 90, 44, 240), fill=PAL["VIOLET_DARK"], width=1)
+    # Clean deep-space starfield deck
     return _apply_board_frame(img, PAL["CYAN_HI"])
 
 
@@ -121,12 +98,7 @@ def gen_bg_cosmic():
             pts = [(cx + int(math.cos(i * math.pi / 3) * 10),
                     cy + int(math.sin(i * math.pi / 3) * 10)) for i in range(6)]
             d.polygon(pts, fill=PAL["BG_SLATE"], outline=PAL["BG_TILE"])
-    for sx, sy in ((20, 60), (218, 60), (20, 290), (218, 290), (119, 40), (119, 330)):
-        d.line((sx, sy, 119, 170), fill=PAL["CRIMSON_DARK"], width=3)
-        d.line((sx, sy, 119, 170), fill=PAL["BRASS_DARK"], width=1)
-    d.ellipse((84, 135, 154, 205), fill=PAL["BG_DEEP"], outline=PAL["CRIMSON_DARK"], width=3)
-    d.ellipse((98, 149, 140, 191), outline=PAL["BRASS_MID"], width=2)
-    d.ellipse((111, 162, 127, 178), fill=PAL["CRIMSON_DARK"], outline=PAL["GOLD_HI"])
+    # Clean hexagonal cosmic armor plating
     return _apply_board_frame(img, PAL["CRIMSON_HI"])
 
 
@@ -360,4 +332,8 @@ def generate(manifest):
     )
     for r in relics:
         _save(manifest, f"item_{r}", gen_relic_icon(r))
+
+
+
+
 

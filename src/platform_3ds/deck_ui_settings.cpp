@@ -259,13 +259,14 @@ void DeckUi::updatePause(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         return;
     }
-    if (kDown & KEY_DUP)   { menuCursor_ = (menuCursor_ + 3) % 4; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
-    if (kDown & KEY_DDOWN) { menuCursor_ = (menuCursor_ + 1) % 4; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+    if (kDown & (KEY_DLEFT | KEY_DRIGHT)) { menuCursor_ ^= 1; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+    if (kDown & (KEY_DUP | KEY_DDOWN))    { menuCursor_ ^= 2; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
 
     const bool pressA = (kDown & KEY_A) != 0;
     for (int i = 0; i < 4; ++i) {
-        menuBtns_[i].x = 40.0f; menuBtns_[i].y = 48.0f + static_cast<float>(i) * 42.0f;
-        menuBtns_[i].w = 240.0f; menuBtns_[i].h = 34.0f;
+        menuBtns_[i].x = (i % 2 == 0) ? 14.0f : 164.0f;
+        menuBtns_[i].y = (i < 2) ? 144.0f : 184.0f;
+        menuBtns_[i].w = 142.0f; menuBtns_[i].h = 34.0f;
         if (!menuBtns_[i].update(touchDown, tx, ty, dtSec) && !(pressA && menuCursor_ == i)) continue;
         menuCursor_ = i;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, i, 0});
@@ -323,27 +324,101 @@ void DeckUi::drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
     if (menuCursor_ == 8) drawFocusOutline(gfx, 220.0f, 174.0f, 88.0f, 38.0f, 0.80f);
 }
 
-void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font) const {
-    font.draw("PAUSED", 160.0f, 12.0f, 2, pal::kGoldHi, TextAlign::Center, 0.85f);
-    font.draw("SAVES AT LAST LAUNCH POINT", 160.0f, 33.0f, 1, pal::kSteelLight, TextAlign::Center, 0.85f);
+void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font,
+                             const core::GameState& state) const {
+    const auto& r = state.run();
+    const auto syn = state.synergies();
+    const auto& bdef = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
+
+    font.draw("PAUSED - RUN LOADOUT", 160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+    drawNineSlice(gfx, sprites_panel_9slice_idx, 12.0f, 24.0f, 296.0f, 114.0f, 6, 0.45f);
+
+    char hdr[48]{};
+    std::snprintf(hdr, sizeof(hdr), "FLR %d  %s  BALL:%s",
+                  static_cast<int>(r.floorNum),
+                  data::biomeShortName(static_cast<data::BiomeId>(r.currentBiomeId)),
+                  bdef.name);
+    drawFittedText(font, hdr, 160.0f, 31.0f, 282.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+
+    font.drawf(20.0f,  44.0f, 1, syn.kinetic >= 2 ? pal::kAmber : pal::kSteelMid,        TextAlign::Left, 0.85f, "KIN:%d", syn.kinetic);
+    font.drawf(88.0f,  44.0f, 1, syn.swarm >= 2   ? pal::kVioletBright : pal::kSteelMid, TextAlign::Left, 0.85f, "SWM:%d", syn.swarm);
+    font.drawf(156.0f, 44.0f, 1, syn.volt >= 2    ? pal::kCyanBright : pal::kSteelMid,   TextAlign::Left, 0.85f, "VLT:%d", syn.volt);
+    font.drawf(224.0f, 44.0f, 1, syn.greed >= 2   ? pal::kGoldHi : pal::kSteelMid,       TextAlign::Left, 0.85f, "GRD:%d", syn.greed);
+
+    auto appendTag = [](char* buf, size_t cap, const char* tag) {
+        size_t len = 0;
+        while (len < cap && buf[len] != '\0') ++len;
+        if (len + 2 >= cap) return;
+        std::snprintf(buf + len, cap - len, "%s%s", (len > 0) ? " " : "", tag);
+    };
+
+    char cardsBuf[96] = {};
+    for (int i = 0; i < r.handCardCount && i < data::kMaxHandCards; ++i) {
+        if (const auto* d = data::findItemById(r.handCardIds[i])) appendTag(cardsBuf, sizeof(cardsBuf), d->cardTag);
+    }
+    char lineCards[112]{};
+    std::snprintf(lineCards, sizeof(lineCards), "CARDS(%d): %s",
+                  static_cast<int>(r.handCardCount), cardsBuf[0] ? cardsBuf : "NONE");
+    drawFittedText(font, lineCards, 20.0f, 59.0f, 280.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.85f);
+
+    char piecesBuf[96] = {};
+    int pieceCnt = 0;
+    for (int s = 0; s < cfg::kMaxSockets; ++s) {
+        const auto pk = static_cast<data::TablePieceKind>(r.socketPieces[s]);
+        if (pk == data::TablePieceKind::None) continue;
+        ++pieceCnt;
+        const auto* d = data::findItemByPieceKind(pk);
+        char slotTag[16]{};
+        std::snprintf(slotTag, sizeof(slotTag), "S%d:%s", s + 1, d ? d->cardTag : "PC");
+        appendTag(piecesBuf, sizeof(piecesBuf), slotTag);
+    }
+    char linePieces[112]{};
+    std::snprintf(linePieces, sizeof(linePieces), "PIECES(%d): %s",
+                  pieceCnt, piecesBuf[0] ? piecesBuf : "NONE");
+    drawFittedText(font, linePieces, 20.0f, 74.0f, 280.0f, 1, pal::kAmber, TextAlign::Left, 0.85f);
+
+    char rel1[96] = {}, rel2[96] = {};
+    for (int i = 0; i < r.relicCount && i < data::kMaxRunRelics; ++i) {
+        const auto* d = data::findItemById(r.relicIds[i]);
+        if (!d) continue;
+        if (i < 4) appendTag(rel1, sizeof(rel1), d->cardTag);
+        else if (i < 9) appendTag(rel2, sizeof(rel2), d->cardTag);
+    }
+    char lineRel1[112]{};
+    std::snprintf(lineRel1, sizeof(lineRel1), "RELICS(%d): %s",
+                  static_cast<int>(r.relicCount), rel1[0] ? rel1 : "NONE");
+    drawFittedText(font, lineRel1, 20.0f, 89.0f, 280.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
+    if (rel2[0]) {
+        drawFittedText(font, rel2, 20.0f, 102.0f, 280.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
+    } else {
+        font.draw("TIP: SURVIVE TIMER FOR +HULL & DMG", 20.0f, 102.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
+    }
+
+    font.drawf(160.0f, 121.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f,
+               "COINS:%d   XP:%d   BASE DMG:+%d",
+               static_cast<int>(r.coins), static_cast<int>(r.xp), static_cast<int>(r.baseDamageBonus));
+
     const char* labels[4] = {
         "RESUME", "SETTINGS", "SAVE & QUIT",
-        confirmAbandon_ ? "CONFIRM ABANDON?" : "ABANDON RUN"
+        confirmAbandon_ ? "CONFIRM?" : "ABANDON RUN"
     };
     const u32 cols[4] = {
         pal::kGoldHi, pal::kCyanHi, pal::kWhiteHi,
         confirmAbandon_ ? pal::kGoldHi : pal::kCrimsonHi
     };
     for (int i = 0; i < 4; ++i) {
-        const float y = 48.0f + static_cast<float>(i) * 42.0f;
-        drawBox(gfx, font, 40.0f, y, 240.0f, 34.0f, labels[i],
+        const float x = (i % 2 == 0) ? 14.0f : 164.0f;
+        const float y = (i < 2) ? 144.0f : 184.0f;
+        drawBox(gfx, font, x, y, 142.0f, 34.0f, labels[i],
                 (i == 0 || (i == 3 && confirmAbandon_)) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                 cols[i]);
-        if (menuCursor_ == i) drawFocusOutline(gfx, 40.0f, y, 240.0f, 34.0f, 0.80f);
+        if (menuCursor_ == i) drawFocusOutline(gfx, x, y, 142.0f, 34.0f, 0.80f);
     }
 }
 
 } // namespace plat
+
+
 
 
 

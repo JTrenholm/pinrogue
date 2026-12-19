@@ -42,23 +42,17 @@ TableDef buildCosmicCoreTable() {
     t.gearCount = 1;
     t.gears[0] = { {119.0f, 164.0f}, 13.0f, 4.2f, 2.8f, 2.2f };
 
-    // 4-post star diamond anchoring the lower cathedral chamber
-    t.posts[t.postCount++] = { {119.0f, 290.0f}, 4.0f, true };
-    t.posts[t.postCount++] = { {96.0f, 312.0f}, 3.5f, false };
-    t.posts[t.postCount++] = { {142.0f, 312.0f}, 3.5f, false };
-    t.posts[t.postCount++] = { {119.0f, 334.0f}, 4.0f, true };
-
+    // Open lower cathedral chamber for clean flipper sightlines
     t.hasWarpPair = true;
-    t.warpA = {119.0f, 248.0f};
-    t.warpB = {119.0f, 94.0f};
+    t.warpA = {50.0f, 184.0f};
+    t.warpB = {188.0f, 134.0f};
     t.warpRadiusPx = 11.5f;
 
     t.spinner = { {18.0f, 108.0f}, 10.0f, 5.0f };
-    t.rampCount = 2;
+    t.rampCount = 1;
     setCryptRightRamp(t.ramps[0], t.boardH);
     t.ramps[0].entryCenterPx = {218.0f, 126.0f};
     t.ramps[0].pts[0] = {218.0f, 124.0f};
-    setLeftOrbitRamp(t.ramps[1], 20.0f, 126.0f, -3.6f, t.boardH);
 
     t.socketCount = 6;
     t.sockets[0] = {72.0f, 168.0f};  t.sockets[1] = {166.0f, 168.0f};
@@ -105,13 +99,9 @@ TableDef buildSunkenReactorTable() {
     t.gearCount = 1;
     t.gears[0] = { {119.0f, 134.0f}, 12.5f, 3.8f, 2.4f, 2.2f };
 
-    // Vertical oscillating reactor core moving up and down the center shaft
+    // Vertical oscillating reactor core with clean lower exit to flippers
     t.movingObstacleCount = 1;
-    t.movingObstacles[0] = { {119.0f, 186.0f}, {119.0f, 250.0f}, 11.5f, 2.0f, 0.0f, 3.2f, false };
-
-    t.posts[t.postCount++] = { {119.0f, 294.0f}, 4.5f, true };
-    t.posts[t.postCount++] = { {94.0f, 316.0f}, 3.5f, false };
-    t.posts[t.postCount++] = { {144.0f, 316.0f}, 3.5f, false };
+    t.movingObstacles[0] = { {119.0f, 174.0f}, {119.0f, 226.0f}, 11.5f, 1.8f, 0.0f, 2.8f, false };
 
     t.spinner = { {18.0f, 108.0f}, 10.0f, 5.0f };
     t.rampCount = 1;
@@ -152,8 +142,7 @@ TableDef buildObsidianVaultTable() {
 
     t.posts[t.postCount++] = { {98.0f, 110.0f}, 2.0f, true };
     t.posts[t.postCount++] = { {140.0f, 110.0f}, 2.0f, true };
-    t.posts[t.postCount++] = { {46.0f, 232.0f}, 3.5f, false };
-    t.posts[t.postCount++] = { {192.0f, 232.0f}, 3.5f, false };
+    // Open lower bunker approach
 
     t.holes[t.holeCount++] = { {119.0f, 95.0f}, 8.5f, HoleKind::Shop, 3.2f, 12.2f,
                                {98.0f, 106.0f}, {140.0f, 120.0f}, true };
@@ -213,7 +202,7 @@ TableDef buildPlagueWarrenTable() {
     t.walls[t.wallCount].pts[0] = {186.0f, 212.0f}; t.walls[t.wallCount].pts[1] = {206.0f, 224.0f};
     t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
-    t.posts[t.postCount++] = { {144.0f, 268.0f}, 3.5f, true };
+    // Open right-flipper drop lane
 
     t.dropTargetCount = 3;
     t.dropTargets[0] = { {216.0f, 156.0f}, 3.5f, 7.5f, 0.72f, {-0.75f, -0.66f} };
@@ -225,7 +214,7 @@ TableDef buildPlagueWarrenTable() {
     t.bumpers[0] = { {122.0f, 106.0f}, 12.5f, true };
     t.bumpers[1] = { {164.0f, 138.0f}, 12.5f, false };
     t.bumpers[2] = { {112.0f, 158.0f}, 12.5f, true };
-    t.bumpers[3] = { {176.0f, 244.0f}, 13.0f, false };
+    t.bumpers[3] = { {180.0f, 232.0f}, 12.5f, false };
 
     t.spinner = { {18.0f, 108.0f}, 10.0f, 5.0f };
     t.rampCount = 1;
@@ -236,7 +225,7 @@ TableDef buildPlagueWarrenTable() {
     t.socketCount = 6;
     t.sockets[0] = {64.0f, 152.0f};  t.sockets[1] = {82.0f, 198.0f};
     t.sockets[2] = {119.0f, 206.0f}; t.sockets[3] = {156.0f, 196.0f};
-    t.sockets[4] = {114.0f, 246.0f}; t.sockets[5] = {119.0f, 272.0f};
+    t.sockets[4] = {78.0f, 236.0f};  t.sockets[5] = {144.0f, 228.0f};
     setStandardLeds(t, {220.0f, 142.0f}, {18.0f, 128.0f});
     return t;
 }
@@ -266,9 +255,9 @@ TableDef buildFrostSpireTable() {
 
     // Center lower glacial spire peak splitting shots between the two lower flippers
     t.walls[t.wallCount].count = 3;
-    t.walls[t.wallCount].pts[0] = {94.0f, 310.0f};
-    t.walls[t.wallCount].pts[1] = {119.0f, 294.0f};
-    t.walls[t.wallCount].pts[2] = {144.0f, 310.0f};
+    t.walls[t.wallCount].pts[0] = {106.0f, 214.0f};
+    t.walls[t.wallCount].pts[1] = {119.0f, 202.0f};
+    t.walls[t.wallCount].pts[2] = {132.0f, 214.0f};
     t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
 
@@ -293,16 +282,10 @@ TableDef buildFrostSpireTable() {
 
     t.spinner = { {18.0f, 128.0f}, 10.0f, 5.0f };
     t.rampCount = 1;
-    WireformRampDef& r = t.ramps[0];
-    r.enabled = true; r.entryCenterPx = {218.0f, 122.0f};
-    r.entryHalfW = 10.0f; r.entryHalfH = 6.0f;
-    r.minEntryVyMps = -3.5f; r.exitVxMps = 0.25f; r.exitVyMps = 6.2f;
-    r.ptCount = 10;
-    r.pts[0] = {218.0f, 120.0f}; r.pts[1] = {214.0f, 74.0f};
-    r.pts[2] = {174.0f, 40.0f};  r.pts[3] = {104.0f, 38.0f};
-    r.pts[4] = {46.0f, 64.0f};   r.pts[5] = {58.0f, 132.0f};
-    r.pts[6] = {132.0f, 194.0f}; r.pts[7] = {164.0f, 248.0f};
-    r.pts[8] = {82.0f, 298.0f};  r.pts[9] = {40.5f, 340.0f};
+    setCryptRightRamp(t.ramps[0], t.boardH);
+    t.ramps[0].entryCenterPx = {218.0f, 122.0f};
+    t.ramps[0].pts[0] = {218.0f, 120.0f};
+    t.ramps[0].minEntryVyMps = -3.5f;
 
     t.socketCount = 6;
     t.sockets[0] = {64.0f, 198.0f};  t.sockets[1] = {174.0f, 198.0f};
@@ -354,13 +337,10 @@ TableDef buildEmberFurnaceTable() {
     t.bumpers[1] = { {152.0f, 108.0f}, 12.5f, true };
     t.bumpers[2] = { {119.0f, 146.0f}, 12.5f, false };
 
-    // Twin lower counter-rotating ember gears replacing both lower slingshots
+    // Twin lower counter-rotating ember gears with smooth, unobstructed flipper feed lanes
     t.gearCount = 2;
-    t.gears[0] = { {64.0f, 246.0f}, 13.0f, 4.0f, 2.8f, 2.4f };
-    t.gears[1] = { {174.0f, 246.0f}, 13.0f, -4.0f, 2.8f, 2.4f };
-
-    t.posts[t.postCount++] = { {46.0f, 278.0f}, 3.0f, true };
-    t.posts[t.postCount++] = { {192.0f, 278.0f}, 3.0f, true };
+    t.gears[0] = { {62.0f, 228.0f}, 12.5f, 3.4f, 2.2f, 2.0f };
+    t.gears[1] = { {176.0f, 228.0f}, 12.5f, -3.4f, 2.2f, 2.0f };
 
     t.spinner = { {18.0f, 134.0f}, 10.0f, 5.0f };
     t.rampCount = 2;
@@ -382,3 +362,12 @@ TableDef buildEmberFurnaceTable() {
 
 } // namespace detail
 } // namespace data
+
+
+
+
+
+
+
+
+

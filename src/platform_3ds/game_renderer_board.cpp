@@ -380,12 +380,32 @@ void GameRenderer::drawTrailsAndWireframes(const GfxEngine& gfx, const core::Pin
         } else if (k == core::WireKind::MovingObstacle) {
             if (world.isMovingObstacleRetracting(movingWireIdx++) && arenaHidden) continue;
         }
+        const bool isPost = (k == core::WireKind::Post);
         const u32 col = (k == core::WireKind::Bumper) ? pal::kGoldHi
-                      : ((k == core::WireKind::Ball) ? pal::kWhiteHi
+                      : ((k == core::WireKind::Ball || isPost) ? pal::kWhiteHi
                       : ((k == core::WireKind::GearHazard) ? pal::kAmber
                       : ((k == core::WireKind::MovingObstacle) ? cbColor(pal::kCrimsonHi, cb)
                       : ((k == core::WireKind::Hole || k == core::WireKind::WarpPortal) ? pal::kVioletHi : pal::kAmber))));
-        gfx.drawCircleOutline(boardX + c.x * scale, boardY + c.y * scale, c.radius * scale, 1.0f, 0.82f, col, 16);
+        gfx.drawCircleOutline(boardX + c.x * scale, boardY + c.y * scale, c.radius * scale,
+                              isPost ? 1.5f : 1.0f, 0.82f, col, 16);
+    }
+    const data::TableDef& tbl = world.table();
+    for (int i = 0; i < world.movingObstacleCount(); ++i) {
+        if (world.isMovingObstacleRetracting(i) && arenaHidden) continue;
+        const auto& moDef = tbl.movingObstacles[i];
+        const auto& mo = world.movingObstacle(i);
+        gfx.drawLine(boardX + moDef.startPx.x * scale, boardY + moDef.startPx.y * scale,
+                     boardX + moDef.endPx.x * scale, boardY + moDef.endPx.y * scale,
+                     1.0f, 0.81f, cbColor(pal::kCrimson, cb));
+        gfx.drawCircleOutline(boardX + mo.xPx * scale, boardY + mo.yPx * scale,
+                              mo.radiusPx * scale, 1.4f, 0.83f, cbColor(pal::kCrimsonHi, cb), 16);
+    }
+    for (int i = 0; i < tbl.socketCount; ++i) {
+        const float sx = boardX + tbl.sockets[i].x * scale;
+        const float sy = boardY + tbl.sockets[i].y * scale;
+        gfx.drawCircleOutline(sx, sy, 11.0f * scale, 1.2f, 0.82f, pal::kCyanBright, 16);
+        gfx.drawLine(sx - 5.0f * scale, sy, sx + 5.0f * scale, sy, 1.0f, 0.82f, pal::kGoldHi);
+        gfx.drawLine(sx, sy - 5.0f * scale, sx, sy + 5.0f * scale, 1.0f, 0.82f, pal::kGoldHi);
     }
     int dropIdx = 0;
     for (const auto& poly : world.polygonFixtures()) {
@@ -402,7 +422,6 @@ void GameRenderer::drawTrailsAndWireframes(const GfxEngine& gfx, const core::Pin
                          boardX + b.x * scale, boardY + b.y * scale, 1.2f, 0.83f, col);
         }
     }
-    const data::TableDef& tbl = world.table();
     if (world.isCenterPostRaised()) {
         gfx.drawCircleOutline(boardX + tbl.centerPostPosPx.x * scale, boardY + tbl.centerPostPosPx.y * scale,
                               tbl.centerPostRadiusPx * scale, 1.2f, 0.83f, pal::kGoldHi, 16);
@@ -420,3 +439,5 @@ void GameRenderer::drawTrailsAndWireframes(const GfxEngine& gfx, const core::Pin
 }
 
 } // namespace plat
+
+

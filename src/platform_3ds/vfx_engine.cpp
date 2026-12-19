@@ -5,6 +5,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include "core/tween.h"
+#include "data/tables_data.h"
 #include "sprites.h"
 
 namespace plat {
@@ -182,6 +183,33 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 }
                 break;
             }
+            case core::EventType::HoleCaptured: {
+                const bool isMulti = (e.tag == static_cast<uint8_t>(data::HoleKind::Multiball));
+                const bool isSecret = (e.tag == static_cast<uint8_t>(data::HoleKind::Secret));
+                const u32 c0 = isMulti ? pal::kVioletBright : (isSecret ? pal::kGoldHi : pal::kAmber);
+                const u32 c1 = isMulti ? pal::kCyanHi : pal::kWhiteHi;
+                spawnBurst(rng, e.xPx, e.yPx, 14, 65.0f, 155.0f, 0.0f, kTwoPi,
+                           0.22f, 0.44f, 1.0f, c0, c1, 50.0f);
+                spawnShockwave(e.xPx, e.yPx, 0.30f, 1.65f, 0.26f, c0);
+                addTrauma(0.24f * intensity);
+                spawnText(e.xPx, e.yPx - 12.0f, -36.0f, 0.85f, 1, c1,
+                          isMulti ? "BALL LOCK!" : (isSecret ? "VAULT!" : "ALCOVE!"));
+                break;
+            }
+            case core::EventType::HoleEjected: {
+                if (e.tag == static_cast<uint8_t>(data::HoleKind::Multiball)) {
+                    const bool unleash = (e.valueInt >= 2);
+                    spawnBurst(rng, e.xPx, e.yPx, unleash ? 26 : 16, 85.0f, 210.0f, 0.0f, kTwoPi,
+                               0.25f, 0.55f, unleash ? 1.25f : 1.0f, pal::kVioletBright, pal::kCyanHi, 60.0f);
+                    spawnShockwave(e.xPx, e.yPx, 0.35f, unleash ? 2.8f : 1.9f, 0.34f, pal::kVioletHi);
+                    if (unleash) spawnShockwave(e.xPx, e.yPx, 0.45f, 2.3f, 0.28f, pal::kCyanBright);
+                    addTrauma(unleash ? 0.55f : 0.28f);
+                    spawnText(e.xPx, e.yPx - 16.0f, -42.0f, 1.05f, unleash ? 2 : 1,
+                              unleash ? pal::kCyanHi : pal::kVioletHi,
+                              unleash ? "MULTIBALL!!" : "LOCK 1/2!");
+                }
+                break;
+            }
             case core::EventType::PortalEntered: {
                 spawnBurst(rng, e.xPx, e.yPx, (e.tag == 3u) ? 14 : 24, 95.0f, 225.0f, 0.0f, kTwoPi,
                            0.24f, 0.50f, 1.15f, pal::kVioletBright, pal::kCyanHi, 50.0f);
@@ -322,3 +350,5 @@ void VfxEngine::drawWorld(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+
+

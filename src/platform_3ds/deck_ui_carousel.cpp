@@ -187,12 +187,18 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
                    syn.kinetic, syn.swarm, syn.volt, syn.greed, static_cast<int>(r.relicCount));
     } else {
         font.draw(state.statusLine(), 160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
-        const int empPct = static_cast<int>(std::lround(state.cardPowerBonus01() * 100.0f));
-        font.drawf(20.0f,  21.0f, 1, syn.kinetic >= 2 ? pal::kAmber : pal::kSteelLight,       TextAlign::Left, 0.85f, "KIN:%d", syn.kinetic);
-        font.drawf(72.0f,  21.0f, 1, syn.swarm >= 2   ? pal::kVioletBright : pal::kSteelLight, TextAlign::Left, 0.85f, "SWM:%d", syn.swarm);
-        font.drawf(124.0f, 21.0f, 1, syn.volt >= 2    ? pal::kCyanBright : pal::kSteelLight,   TextAlign::Left, 0.85f, "VLT:%d", syn.volt);
-        font.drawf(176.0f, 21.0f, 1, syn.greed >= 2   ? pal::kGoldHi : pal::kSteelLight,       TextAlign::Left, 0.85f, "GRD:%d", syn.greed);
-        font.drawf(302.0f, 21.0f, 1, empPct > 0 ? pal::kCyanBright : pal::kSteelMid,           TextAlign::Right,0.85f, "EMP:+%d%%", empPct);
+        int mountedPcs = 0;
+        for (int s = 0; s < cfg::kMaxSockets; ++s) { if (r.socketPieces[s] != 0) ++mountedPcs; }
+        const int boostPct = static_cast<int>(std::lround(state.cardPowerBonus01() * 100.0f));
+        if (count > 0) {
+            font.drawf(16.0f, 21.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f,
+                       "RELICS:%d  PIECES:%d", static_cast<int>(r.relicCount), mountedPcs);
+            font.drawf(304.0f, 21.0f, 1, boostPct > 0 ? pal::kCyanBright : pal::kSteelMid, TextAlign::Right, 0.85f,
+                       "CARD BOOST:+%d%%", boostPct);
+        } else {
+            font.drawf(160.0f, 21.0f, 1, pal::kSteelLight, TextAlign::Center, 0.85f,
+                       "RELICS:%d   PIECES:%d   START:LOADOUT", static_cast<int>(r.relicCount), mountedPcs);
+        }
     }
 
     int order[data::kMaxHandCards]{};
@@ -286,6 +292,7 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+
 
 
 
