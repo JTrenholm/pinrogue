@@ -6,12 +6,12 @@
 namespace core {
 namespace {
 
-void deflectAwayFromCenterDrain(float ballXPx, float ballYPx, float& dirX, float& dirY) {
+void deflectAwayFromCenterDrain(float ballXPx, float ballYPx, float flipperYPx, float& dirX, float& dirY) {
     const float len = std::hypot(dirX, dirY);
     if (len < 0.0001f) return;
     float nx = dirX / len, ny = dirY / len;
-    if (ny > 0.45f && ballYPx < 336.0f) {
-        const float projX = ballXPx + nx * ((336.0f - ballYPx) / ny);
+    if (ny > 0.45f && ballYPx < flipperYPx) {
+        const float projX = ballXPx + nx * ((flipperYPx - ballYPx) / ny);
         if (projX >= 96.0f && projX <= 142.0f) {
             const float side = (ballXPx < 119.0f) ? -1.0f
                              : ((ballXPx > 119.0f) ? 1.0f : ((nx >= 0.0f) ? 1.0f : -1.0f));
@@ -108,6 +108,7 @@ void PinballWorld::ContactListener::BeginContact(b2Contact* contact) {
     else if (kind == FixtureKind::RampEntry) hitKind = HitKind::RampEntry;
     else if (kind == FixtureKind::Kickback) hitKind = HitKind::Kickback;
     else if (kind == FixtureKind::GearHazard) hitKind = HitKind::GearHazard;
+    else if (kind == FixtureKind::MovingObstacle) hitKind = HitKind::MovingObstacle;
     else return;
     owner_->pendingHits_[owner_->pendingHitCount_++] = {hitKind, ballIdx, targetIdx};
 }
@@ -115,14 +116,12 @@ void PinballWorld::ContactListener::BeginContact(b2Contact* contact) {
 void PinballWorld::updateFlippers(const PinballInput& input, EventBus& bus) {
     const bool leftIn = !tilted_ && input.leftFlipper;
     const bool rightIn = !tilted_ && input.rightFlipper;
-    const data::FlipperDef fDefs[data::kMaxFlippers] = {
-        table_->leftFlipper, table_->rightFlipper, table_->upperFlipper
-    };
 
     for (int i = 0; i < flipperCount_; ++i) {
         FlipperSlot& fl = flippers_[i];
         if (!fl.joint || !fl.body) continue;
-        const bool isRight = fDefs[i].isRight;
+        const data::FlipperDef fd = flipperDefAt(i);
+        const bool isRight = fd.isRight;
         const bool held = isRight ? rightIn : leftIn;
         const float upMag = std::fabs(tuning_.flipperUpRadPerSec) * flipperSpeedScale_;
         const float downMag = std::fabs(tuning_.flipperDownRadPerSec);
@@ -141,7 +140,7 @@ void PinballWorld::updateFlippers(const PinballInput& input, EventBus& bus) {
                 }
             }
             bus.push({held ? EventType::FlipperUp : EventType::FlipperDown,
-                      fDefs[i].pivotPx.x, fDefs[i].pivotPx.y, 1.0f, 0, static_cast<uint8_t>(i)});
+                      fd.pivotPx.x, fd.pivotPx.y, 1.0f, 0, static_cast<uint8_t>(i)});
         }
         fl.prevPressed = held;
         flipperSnaps_[i].pressed = held;
@@ -223,7 +222,7 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
                 ix += (dx >= 0.0f) ? 0.12f : -0.12f;
                 iy += 0.14f;
             }
-            deflectAwayFromCenterDrain(bxPx, byPx, ix, iy);
+            deflectAwayFromCenterDrain(bxPx, byPx, table_->leftFlipper.pivotPx.y, ix, iy);
             if (bs.rapidBumperHits >= 6) {
                 const float side = (bxPx < table_->centerlineX) ? -1.0f : 1.0f;
                 bs.body->SetLinearVelocity(b2Vec2(side * 3.4f, 7.6f));
@@ -250,7 +249,7 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             bs.body->SetLinearVelocity(vel);
             float sx = s.kickerNormal.x, sy = s.kickerNormal.y;
             const b2Vec2 sPos = bs.body->GetPosition();
-            deflectAwayFromCenterDrain(cfg::mToPx(sPos.x), cfg::mToPx(sPos.y), sx, sy);
+            deflectAwayFromCenterDrain(cfg::mToPx(sPos.x), cfg::mToPx(sPos.y), table_->leftFlipper.pivotPx.y, sx, sy);
             const float mScale = 0.90f * massScaleForBall(bs, 0.65f, 2.8f) + 0.10f;
             bs.body->ApplyLinearImpulseToCenter(
                 b2Vec2(sx * tuning_.slingshotImpulseNs * mScale,
@@ -287,7 +286,7 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             const float tangImp = std::min(gr.tangentImpulseNs, 2.2f);
             float gx = nx * gr.radialImpulseNs - ny * spinDir * tangImp;
             float gy = ny * gr.radialImpulseNs + nx * spinDir * tangImp;
-            deflectAwayFromCenterDrain(cfg::mToPx(pos.x), cfg::mToPx(pos.y), gx, gy);
+            deflectAwayFromCenterDrain(cfg::mToPx(pos.x), cfg::mToPx(pos.y), table_->leftFlipper.pivotPx.y, gx, gy);
             const float mScale = 0.90f * massScaleForBall(bs, 0.65f, 2.8f) + 0.10f;
             bs.body->SetAwake(true);
             bs.body->ApplyLinearImpulseToCenter(b2Vec2(gx * mScale, gy * mScale), true);
@@ -295,6 +294,33 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             gearCooldowns_[hit.targetIndex] = 0.12f; gearSnaps_[hit.targetIndex].flashTimer = 0.18f;
             lightShow_.triggerFlash(LedColor::Amber, 0.14f);
             bus.push({EventType::SlingshotHit, gr.centerPx.x, gr.centerPx.y, 1.05f, hit.targetIndex, 3});
+        } else if (hit.kind == HitKind::MovingObstacle && hit.targetIndex >= 0 && hit.targetIndex < table_->movingObstacleCount) {
+            if (tilted_ || movingObstacleCooldowns_[hit.targetIndex] > 0.0f || !movingObstacleBodies_[hit.targetIndex]) continue;
+            const auto& mo = table_->movingObstacles[hit.targetIndex];
+            const b2Vec2 bPos = bs.body->GetPosition();
+            const b2Vec2 mPos = movingObstacleBodies_[hit.targetIndex]->GetPosition();
+            const float bxPx = cfg::mToPx(bPos.x), byPx = cfg::mToPx(bPos.y);
+            const float mxPx = cfg::mToPx(mPos.x), myPx = cfg::mToPx(mPos.y);
+            float dx = bxPx - mxPx, dy = byPx - myPx;
+            float len = std::hypot(dx, dy);
+            if (len < 0.001f) { dx = 0.0f; dy = -1.0f; len = 1.0f; }
+            float ix = dx / len, iy = dy / len;
+            if (std::fabs(iy) < 0.24f) iy += 0.26f;
+            deflectAwayFromCenterDrain(bxPx, byPx, table_->leftFlipper.pivotPx.y, ix, iy);
+            const float nlen = std::max(0.001f, std::hypot(ix, iy));
+            ix /= nlen; iy /= nlen;
+            const float mScale = 0.90f * massScaleForBall(bs, 0.65f, 2.8f) + 0.10f;
+            bs.body->SetAwake(true);
+            bs.body->ApplyLinearImpulseToCenter(b2Vec2(ix * mo.impulseNs * mScale, iy * mo.impulseNs * mScale), true);
+            clampBallVelocity(hit.ballIndex, tuning_.ballMaxSpeedMps);
+            movingObstacleCooldowns_[hit.targetIndex] = 0.09f;
+            movingObstacleSnaps_[hit.targetIndex].flashTimer = 0.20f;
+            movingObstacleSnaps_[hit.targetIndex].recoil01 = 1.0f;
+            ++comboCount_;
+            comboDecayTimer_ = 3.2f;
+            lightShow_.triggerFlash(mo.isAmber ? LedColor::Amber : LedColor::Cyan, 0.16f);
+            bus.push({EventType::BumperHit, mxPx, myPx, 1.05f, comboCount_, static_cast<uint8_t>(mo.isAmber ? 2 : 1)});
+            if (comboCount_ >= 5 && inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
         } else if (hit.kind == HitKind::Rollover && hit.targetIndex >= 0 && hit.targetIndex < table_->rolloverCount) {
             if (rolloverCooldowns_[hit.targetIndex] > 0.0f) continue;
             rolloverCooldowns_[hit.targetIndex] = 0.28f;
@@ -306,11 +332,37 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             }
             if (rolloverLitCount() == table_->rolloverCount) {
                 for (int rIdx = 0; rIdx < table_->rolloverCount; ++rIdx) rolloverLit_[rIdx] = false;
-                comboCount_ += 2; comboDecayTimer_ = 4.5f;
-                lightShow_.triggerFlash(LedColor::Cyan, 0.30f);
-                bus.push({EventType::ComboStep, table_->centerlineX, 66.0f, 1.1f, comboCount_, 2});
-                if (inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
-                raiseCenterPost(12.0f, bus); addKickbackCharge(1);
+                comboDecayTimer_ = 4.5f;
+                switch (table_->rolloverReward) {
+                    case data::RolloverRewardKind::CoinJackpot:
+                        comboCount_ += 2;
+                        lightShow_.triggerFlash(LedColor::Amber, 0.32f);
+                        bus.push({EventType::ComboStep, table_->centerlineX, 66.0f, 1.15f, comboCount_, 3});
+                        if (inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
+                        break;
+                    case data::RolloverRewardKind::EmpowerSurge:
+                        comboCount_ += 2;
+                        lightShow_.triggerFlash(LedColor::Violet, 0.32f);
+                        bus.push({EventType::ComboStep, table_->centerlineX, 66.0f, 1.15f, comboCount_, 4});
+                        if (inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
+                        break;
+                    case data::RolloverRewardKind::MultiballFastLock:
+                        comboCount_ += 3;
+                        lightShow_.triggerFlash(LedColor::Violet, 0.36f);
+                        bus.push({EventType::ComboStep, table_->centerlineX, 66.0f, 1.2f, comboCount_, 2});
+                        unlockAlcove(1, bus);
+                        addKickbackCharge(1);
+                        break;
+                    case data::RolloverRewardKind::DefensePostKick:
+                    default:
+                        comboCount_ += 2;
+                        lightShow_.triggerFlash(LedColor::Cyan, 0.30f);
+                        bus.push({EventType::ComboStep, table_->centerlineX, 66.0f, 1.1f, comboCount_, 2});
+                        if (inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
+                        raiseCenterPost(12.0f, bus);
+                        addKickbackCharge(1);
+                        break;
+                }
             }
         } else if (hit.kind == HitKind::DropTarget && hit.targetIndex >= 0 && hit.targetIndex < table_->dropTargetCount) {
             if (tilted_ || dropTargetDown_[hit.targetIndex]) continue;

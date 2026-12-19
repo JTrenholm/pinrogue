@@ -37,10 +37,22 @@ bool PinballWorld::init(const data::TableDef& table, const cfg::TuningConfig& tu
     return true;
 }
 
+data::FlipperDef PinballWorld::flipperDefAt(int i) const {
+    if (!table_) return {};
+    if (i == 0) return table_->leftFlipper;
+    if (i == 1) return table_->rightFlipper;
+    const int uIdx = i - 2;
+    if (uIdx >= 0 && uIdx < table_->upperFlipperCount && uIdx < 2) {
+        return table_->upperFlippers[uIdx];
+    }
+    return {};
+}
+
 void PinballWorld::shutdown() {
     clearBalls();
     for (int i = 0; i < data::kMaxFlippers; ++i) flippers_[i] = {};
     flipperCount_ = 2;
+    for (int i = 0; i < data::kMaxMovingObstacles; ++i) movingObstacleBodies_[i] = nullptr;
     for (int i = 0; i < data::kMaxDropTargets; ++i) dropTargetFixtures_[i] = nullptr;
     for (int i = 0; i < data::kMaxHoles; ++i) alcoveGateFixtures_[i] = nullptr;
     centerPostFixture_ = nullptr;
@@ -88,6 +100,20 @@ void PinballWorld::reset() {
     for (int i = 0; i < data::kMaxGears; ++i) {
         gearSnaps_[i].angleRad = gearSnaps_[i].flashTimer = gearCooldowns_[i] = 0.0f;
     }
+    simTimeSec_ = 0.0f;
+    for (int i = 0; i < data::kMaxMovingObstacles; ++i) {
+        movingObstacleSnaps_[i].flashTimer = movingObstacleSnaps_[i].recoil01 = movingObstacleCooldowns_[i] = 0.0f;
+        if (world_ && table_ && i < table_->movingObstacleCount && movingObstacleBodies_[i]) {
+            const auto& mo = table_->movingObstacles[i];
+            const float u = 0.5f - 0.5f * std::cos(mo.phaseOffset);
+            const float px = mo.startPx.x + (mo.endPx.x - mo.startPx.x) * u;
+            const float py = mo.startPx.y + (mo.endPx.y - mo.startPx.y) * u;
+            movingObstacleBodies_[i]->SetTransform(b2Vec2(cfg::pxToM(px), cfg::pxToM(py)), 0.0f);
+            movingObstacleBodies_[i]->SetLinearVelocity(b2Vec2_zero);
+            movingObstacleSnaps_[i].xPx = px;
+            movingObstacleSnaps_[i].yPx = py;
+        }
+    }
     for (int i = 0; i < data::kMaxRollovers; ++i) {
         rolloverLit_[i] = false;
         rolloverCooldowns_[i] = 0.0f;
@@ -102,14 +128,12 @@ void PinballWorld::reset() {
     }
     setCenterPostRaised(false);
     if (world_ && table_) {
-        const data::FlipperDef fDefs[data::kMaxFlippers] = {
-            table_->leftFlipper, table_->rightFlipper, table_->upperFlipper
-        };
         for (int i = 0; i < flipperCount_; ++i) {
             if (!flippers_[i].body) continue;
+            const data::FlipperDef fd = flipperDefAt(i);
             flippers_[i].body->SetTransform(
-                b2Vec2(cfg::pxToM(fDefs[i].pivotPx.x), cfg::pxToM(fDefs[i].pivotPx.y)),
-                fDefs[i].restAngleRad);
+                b2Vec2(cfg::pxToM(fd.pivotPx.x), cfg::pxToM(fd.pivotPx.y)),
+                fd.restAngleRad);
             flippers_[i].body->SetAngularVelocity(0.0f);
             flippers_[i].prevPressed = false;
         }
@@ -210,8 +234,9 @@ int PinballWorld::spawnBall(float xPx, float yPx, BallType type, float vxMps, fl
 
 int PinballWorld::spawnPlayfieldBall(float xPx, float yPx, float vxMps, float vyMps,
                                      BallType type, bool canBallSave) {
+    const float maxY = table_ ? (table_->funnelTopYPx - 16.0f) : 310.0f;
     return spawnBall(std::max(16.0f, std::min(222.0f, xPx)),
-                     std::max(24.0f, std::min(310.0f, yPx)), type, vxMps, vyMps, canBallSave);
+                     std::max(24.0f, std::min(maxY, yPx)), type, vxMps, vyMps, canBallSave);
 }
 
 int PinballWorld::spawnBallInShooter(BallType type) {
@@ -260,8 +285,9 @@ void PinballWorld::warpBallTo(int ballIdx, float xPx, float yPx, float vxMps, fl
     if (ballIdx < 0 || ballIdx >= cfg::kMaxBalls) return;
     BallSlot& bs = balls_[ballIdx];
     if (!bs.active || !bs.body || bs.captured || bs.onRail || bs.rescuing) return;
+    const float maxY = table_ ? (table_->funnelTopYPx - 36.0f) : 290.0f;
     const float cx = std::max(18.0f, std::min(220.0f, xPx));
-    const float cy = std::max(28.0f, std::min(290.0f, yPx));
+    const float cy = std::max(28.0f, std::min(maxY, yPx));
     bs.body->SetAwake(true);
     bs.body->SetTransform(b2Vec2(cfg::pxToM(cx), cfg::pxToM(cy)), 0.0f);
     bs.body->SetLinearVelocity(b2Vec2(vxMps, vyMps));

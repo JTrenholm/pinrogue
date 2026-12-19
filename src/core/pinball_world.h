@@ -84,9 +84,19 @@ struct GearSnapshot {
     float flashTimer = 0.0f;
 };
 
+struct MovingObstacleSnapshot {
+    float xPx = 0.0f;
+    float yPx = 0.0f;
+    float radiusPx = 11.0f;
+    bool isAmber = true;
+    float flashTimer = 0.0f;
+    float recoil01 = 0.0f;
+};
+
 enum class WireKind : uint8_t {
     Wall = 0, OneWayGate, Bumper, Slingshot, Flipper, Ball, Hole, Spinner,
-    Rollover, DropTarget, AlcoveGate, Post, RampEntry, GearHazard, WarpPortal
+    Rollover, DropTarget, AlcoveGate, Post, RampEntry, GearHazard, WarpPortal,
+    MovingObstacle
 };
 
 struct WireSegment { float x1 = 0.0f, y1 = 0.0f, x2 = 0.0f, y2 = 0.0f; uint8_t kind = 0; };
@@ -155,6 +165,8 @@ public:
 
     int gearCount() const { return table_ ? table_->gearCount : 0; }
     const GearSnapshot& gear(int i) const { return gearSnaps_[i]; }
+    int movingObstacleCount() const { return table_ ? table_->movingObstacleCount : 0; }
+    const MovingObstacleSnapshot& movingObstacle(int i) const { return movingObstacleSnaps_[i]; }
     float warpFlashTimer(int i) const { return (i >= 0 && i < 2) ? warpFlashTimer_[i] : 0.0f; }
 
     bool rolloverLit(int i) const;
@@ -188,7 +200,8 @@ public:
 
 private:
     enum class HitKind : uint8_t {
-        Bumper = 0, Slingshot, Spinner, Hole, Rollover, DropTarget, RampEntry, Kickback, GearHazard
+        Bumper = 0, Slingshot, Spinner, Hole, Rollover, DropTarget, RampEntry, Kickback, GearHazard,
+        MovingObstacle
     };
 
     struct PendingHit { HitKind kind = HitKind::Bumper; int ballIndex = -1; int targetIndex = -1; };
@@ -245,7 +258,7 @@ private:
     enum class FixtureKind : uint8_t {
         Wall = 0, OneWayGate, Bumper, Slingshot, Spinner, Hole,
         Flipper, Ball, Rollover, DropTarget, AlcoveGate, Post, RampEntry,
-        CenterPost, Kickback, GearHazard
+        CenterPost, Kickback, GearHazard, MovingObstacle
     };
 
     static constexpr uintptr_t packFixtureData(FixtureKind kind, int index) {
@@ -259,6 +272,8 @@ private:
     }
 
     void buildTableGeometry();
+    data::FlipperDef flipperDefAt(int i) const;
+    void updateMovingObstacles(float dtSec);
     void updateAlcoveGate(int idx);
     void setDropTargetActive(int idx, bool active);
     void setCenterPostRaised(bool raised);
@@ -292,6 +307,10 @@ private:
     float slingCooldowns_[data::kMaxSlingshots]{};
     GearSnapshot gearSnaps_[data::kMaxGears]{};
     float gearCooldowns_[data::kMaxGears]{};
+    b2Body* movingObstacleBodies_[data::kMaxMovingObstacles]{};
+    MovingObstacleSnapshot movingObstacleSnaps_[data::kMaxMovingObstacles]{};
+    float movingObstacleCooldowns_[data::kMaxMovingObstacles]{};
+    float simTimeSec_ = 0.0f;
     float warpFlashTimer_[2]{};
     bool rolloverLit_[data::kMaxRollovers]{};
     float rolloverCooldowns_[data::kMaxRollovers]{};

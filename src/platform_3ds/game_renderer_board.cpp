@@ -58,21 +58,24 @@ void GameRenderer::drawBiomeFloor(const GfxEngine& gfx, data::BiomeId b,
         biomes2_bg_reactor_idx, biomes2_bg_vault_idx, biomes2_bg_warren_idx,
         biomes2_bg_frost_idx, biomes2_bg_furnace_idx
     };
+    const int boardH = data::getTableForBiome(b).boardH;
+    const float sy = s * (static_cast<float>(boardH) / 380.0f);
     const int idx = static_cast<int>(b);
     if (idx >= 5 && idx < data::kBiomeCount) {
-        gfx.drawBiome2Sprite(kSprites2[idx - 5], boardX, boardY, 0.10f, s, s);
+        gfx.drawBiome2Sprite(kSprites2[idx - 5], boardX, boardY, 0.10f, s, sy);
     } else {
         const size_t spr = (idx >= 0 && idx < 5) ? kSprites1[idx] : sprites_bg_crypt_idx;
-        gfx.drawSprite(spr, boardX, boardY, 0.10f, s, s);
+        gfx.drawSprite(spr, boardX, boardY, 0.10f, s, sy);
     }
 }
 
 void GameRenderer::drawTableHardware(const GfxEngine& gfx, const core::PinballWorld& world,
                                      core::ColorblindMode cb, float boardX, float boardY, float s) const {
     const data::TableDef& table = world.table();
+    const float lowerGoldY = table.funnelTopYPx - 71.0f;
     for (const auto& seg : world.wallSegments()) {
         if (seg.kind != static_cast<uint8_t>(core::WireKind::Wall)) continue;
-        const bool hiGold = (seg.y1 < 57.0f && seg.y2 < 57.0f) || (seg.y1 > 255.0f && seg.y2 > 255.0f);
+        const bool hiGold = (seg.y1 < 57.0f && seg.y2 < 57.0f) || (seg.y1 > lowerGoldY && seg.y2 > lowerGoldY);
         drawMetallicRail(gfx, boardX + seg.x1 * s, boardY + seg.y1 * s,
                          boardX + seg.x2 * s, boardY + seg.y2 * s, 0.36f,
                          hiGold ? pal::kGoldHi : pal::kSteelLight, s);
@@ -129,12 +132,42 @@ void GameRenderer::drawTableHardware(const GfxEngine& gfx, const core::PinballWo
                          withAlphaBoard(pal::kCyanBright, 0.35f + 0.30f * p));
             gfx.drawLine(lx + 2.0f * s, ky, rx - 2.0f * s, ky, std::max(1.0f, 1.6f * s), 0.42f, pal::kCyanHi);
         }
+        if (world.kickbackCharges() > 1) {
+            const int charges = std::min(3, world.kickbackCharges());
+            for (int c = 0; c < charges; ++c) {
+                const float py = ky + (static_cast<float>(c - 1) * 5.0f + 1.0f) * s;
+                gfx.drawRectSolid(rx + 1.0f * s, py - 1.5f * s, 3.0f * s, 3.0f * s, 0.42f, pal::kCyanHi);
+            }
+        }
         if (world.kickbackFlashTimer() > 0.0f) {
             const float a = core::clamp01(world.kickbackFlashTimer() / 0.35f);
             const float cx = boardX + table.kickbackCenterPx.x * s;
-            gfx.drawLine(cx, ky, cx, boardY + 256.0f * s, std::max(1.0f, (5.0f * a + 1.0f) * s), 0.43f,
+            const float kbTopY = table.kickbackCenterPx.y - 46.0f;
+            gfx.drawLine(cx, ky, cx, boardY + kbTopY * s, std::max(1.0f, (5.0f * a + 1.0f) * s), 0.43f,
                          withAlphaBoard(pal::kCyanHi, a * 0.85f));
         }
+    }
+
+    for (int i = 0; i < world.movingObstacleCount(); ++i) {
+        const auto& moDef = table.movingObstacles[i];
+        const auto& mo = world.movingObstacle(i);
+        const float sx0 = boardX + moDef.startPx.x * s, sy0 = boardY + moDef.startPx.y * s;
+        const float sx1 = boardX + moDef.endPx.x * s, sy1 = boardY + moDef.endPx.y * s;
+        gfx.drawLine(sx0, sy0, sx1, sy1, std::max(1.5f, 6.0f * s), 0.18f, pal::kOutline);
+        gfx.drawLine(sx0, sy0, sx1, sy1, std::max(1.0f, 3.0f * s), 0.19f, pal::kBgDeep);
+        drawPost(sx0, sy0, 2.5f, 0.21f, false, s);
+        drawPost(sx1, sy1, 2.5f, 0.21f, false, s);
+
+        const float mx = boardX + mo.xPx * s, my = boardY + mo.yPx * s;
+        const float flash = core::clamp01(mo.flashTimer / 0.20f);
+        const float msc = (mo.radiusPx / 13.0f) * (1.0f + 0.22f * core::clamp01(mo.recoil01)) * s;
+        const bool lit = mo.flashTimer > 0.0f;
+        const size_t spr = mo.isAmber ? (lit ? sprites_bumper_amber_on_idx : sprites_bumper_amber_off_idx)
+                                      : (lit ? sprites_bumper_cyan_on_idx : sprites_bumper_cyan_off_idx);
+        gfx.drawSpriteCentered(sprites_shadow_circle_idx, mx + 3.0f * s, my + 4.0f * s, 0.30f, 1.35f * msc, 1.35f * msc);
+        gfx.drawSpriteCentered(spr, mx, my, 0.48f, msc, msc, 0.0f, mo.isAmber ? pal::kGoldHi : pal::kCyanHi, flash * 0.65f);
+        gfx.drawCircleOutline(mx, my, (mo.radiusPx + 1.5f) * s, std::max(1.0f, 1.2f * s), 0.49f,
+                              withAlphaBoard(mo.isAmber ? pal::kGoldHi : pal::kCyanHi, 0.55f + 0.40f * flash), 16);
     }
 
     for (int i = 0; i < table.dropTargetCount; ++i) {
@@ -294,7 +327,8 @@ void GameRenderer::drawTrailsAndWireframes(const GfxEngine& gfx, const core::Pin
         const u32 col = (k == core::WireKind::Bumper) ? pal::kGoldHi
                       : ((k == core::WireKind::Ball) ? pal::kWhiteHi
                       : ((k == core::WireKind::GearHazard) ? pal::kAmber
-                      : ((k == core::WireKind::Hole || k == core::WireKind::WarpPortal) ? pal::kVioletHi : pal::kAmber)));
+                      : ((k == core::WireKind::MovingObstacle) ? cbColor(pal::kCrimsonHi, cb)
+                      : ((k == core::WireKind::Hole || k == core::WireKind::WarpPortal) ? pal::kVioletHi : pal::kAmber))));
         gfx.drawCircleOutline(boardX + c.x * scale, boardY + c.y * scale, c.radius * scale, 1.0f, 0.82f, col, 16);
     }
     int dropIdx = 0;

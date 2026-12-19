@@ -35,8 +35,9 @@ void PinballWorld::buildTableGeometry() {
     wallSegments_.clear();
     circleFixtures_.clear();
     polygonFixtures_.clear();
-    circleFixtures_.reserve(32);
-    polygonFixtures_.reserve(32);
+    circleFixtures_.reserve(40);
+    polygonFixtures_.reserve(40);
+    for (int i = 0; i < data::kMaxMovingObstacles; ++i) movingObstacleBodies_[i] = nullptr;
     for (int i = 0; i < data::kMaxDropTargets; ++i) dropTargetFixtures_[i] = nullptr;
     for (int i = 0; i < data::kMaxHoles; ++i) alcoveGateFixtures_[i] = nullptr;
     centerPostFixture_ = nullptr;
@@ -200,6 +201,27 @@ void PinballWorld::buildTableGeometry() {
         gearSnaps_[g] = {gr.centerPx.x, gr.centerPx.y, gr.radiusPx, 0.0f, 0.0f};
         circleFixtures_.push_back({gr.centerPx.x, gr.centerPx.y, gr.radiusPx, static_cast<uint8_t>(WireKind::GearHazard)});
     }
+    for (int m = 0; m < t.movingObstacleCount && m < data::kMaxMovingObstacles; ++m) {
+        const auto& mo = t.movingObstacles[m];
+        const float u = 0.5f - 0.5f * std::cos(mo.phaseOffset);
+        const float px = mo.startPx.x + (mo.endPx.x - mo.startPx.x) * u;
+        const float py = mo.startPx.y + (mo.endPx.y - mo.startPx.y) * u;
+        b2BodyDef bd;
+        bd.type = b2_kinematicBody;
+        bd.position = toMeters({px, py});
+        bd.bullet = true;
+        b2Body* body = world_->CreateBody(&bd);
+        b2CircleShape circ;
+        circ.m_radius = cfg::pxToM(mo.radiusPx);
+        b2FixtureDef mf;
+        mf.shape = &circ;
+        mf.restitution = 0.85f;
+        mf.friction = 0.02f;
+        mf.userData.pointer = packFixtureData(FixtureKind::MovingObstacle, m);
+        body->CreateFixture(&mf);
+        movingObstacleBodies_[m] = body;
+        movingObstacleSnaps_[m] = {px, py, mo.radiusPx, mo.isAmber, 0.0f, 0.0f};
+    }
     if (t.hasWarpPair) {
         circleFixtures_.push_back({t.warpA.x, t.warpA.y, t.warpRadiusPx, static_cast<uint8_t>(WireKind::WarpPortal)});
         circleFixtures_.push_back({t.warpB.x, t.warpB.y, t.warpRadiusPx, static_cast<uint8_t>(WireKind::WarpPortal)});
@@ -276,11 +298,10 @@ void PinballWorld::buildTableGeometry() {
         kickbackFixture_ = groundBody_->CreateFixture(&kf);
     }
 
-    // End-pivoted dynamic flippers (2 main + optional upper 3rd flipper)
-    flipperCount_ = t.hasUpperFlipper ? data::kMaxFlippers : 2;
-    const data::FlipperDef fDefs[data::kMaxFlippers] = {t.leftFlipper, t.rightFlipper, t.upperFlipper};
+    // End-pivoted dynamic flippers (2 main + up to 2 upper mid-deck flippers)
+    flipperCount_ = 2 + std::max(0, std::min(2, t.upperFlipperCount));
     for (int i = 0; i < flipperCount_; ++i) {
-        const auto& fd = fDefs[i];
+        const data::FlipperDef fd = flipperDefAt(i);
         const float dir = fd.isRight ? -1.0f : 1.0f;
         const float len = cfg::pxToM(fd.lengthPx);
         const float rBase = cfg::pxToM((i < 2) ? 5.5f : 4.6f);

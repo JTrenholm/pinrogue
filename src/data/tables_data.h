@@ -5,20 +5,21 @@
 
 namespace data {
 
-constexpr int kMaxWallPolylines = 12;
+constexpr int kMaxWallPolylines = 16;
 constexpr int kMaxPolylinePts = 12;
 constexpr int kMaxBumpers = 5;
 constexpr int kMaxSlingshots = 2;
 constexpr int kMaxHoles = 6;
 constexpr int kMaxRollovers = 3;
 constexpr int kMaxDropTargets = 3;
-constexpr int kMaxPosts = 8;
+constexpr int kMaxPosts = 10;
 constexpr int kMaxTableSockets = 6;
 constexpr int kMaxLeds = 16;
 constexpr int kMaxRampPts = 12;
 constexpr int kMaxRamps = 2;
 constexpr int kMaxGears = 3;
-constexpr int kMaxFlippers = 3;
+constexpr int kMaxMovingObstacles = 2;
+constexpr int kMaxFlippers = 4;
 constexpr int kDomeSegments = 24;
 
 enum class BiomeId : uint8_t {
@@ -48,6 +49,23 @@ struct GearHazardDef {
     float angularVelRadPerSec = 3.2f;
     float tangentImpulseNs = 2.6f;
     float radialImpulseNs = 2.2f;
+};
+
+struct MovingObstacleDef {
+    Vec2 startPx{};
+    Vec2 endPx{};
+    float radiusPx = 11.0f;
+    float speedRadPerSec = 2.2f;
+    float phaseOffset = 0.0f;
+    float impulseNs = 3.2f;
+    bool isAmber = true;
+};
+
+enum class RolloverRewardKind : uint8_t {
+    DefensePostKick = 0,
+    CoinJackpot,
+    EmpowerSurge,
+    MultiballFastLock
 };
 
 struct CubicBezier {
@@ -246,11 +264,16 @@ struct TableDef {
     WireformRampDef ramps[kMaxRamps]{};
     int rampCount = 0;
 
-    bool hasUpperFlipper = false;
-    FlipperDef upperFlipper{};
+    int upperFlipperCount = 0;
+    FlipperDef upperFlippers[2]{};
 
     GearHazardDef gears[kMaxGears]{};
     int gearCount = 0;
+
+    MovingObstacleDef movingObstacles[kMaxMovingObstacles]{};
+    int movingObstacleCount = 0;
+
+    RolloverRewardKind rolloverReward = RolloverRewardKind::DefensePostKick;
 
     bool hasWarpPair = false;
     Vec2 warpA{};
@@ -294,13 +317,13 @@ const char* floorVariantTag(BiomeId id, int floorInAct, uint8_t variantSeed);
 TableDef buildFloorTable(BiomeId id, int floorInAct, uint8_t variantSeed, const char** outTag = nullptr);
 
 namespace detail {
-TableDef makeBaseCabinetCore(BiomeId id, const char* name);
+TableDef makeBaseCabinetCore(BiomeId id, const char* name, int boardH = 380);
 void addTopLeftPocket(TableDef& t, HoleKind kind, bool startsLocked = true);
 void addTopRightPocket(TableDef& t, HoleKind kind, bool startsLocked = true);
 void addSidePocket(TableDef& t, bool isRight, float centerY, HoleKind kind, bool startsLocked = true);
 void addUpperFlipperWithGuide(TableDef& t, bool isRight, float pivotY, float lengthPx = 30.0f);
-void setCryptRightRamp(WireformRampDef& r);
-void setLeftOrbitRamp(WireformRampDef& r, float entryX, float entryY, float minVy);
+void setCryptRightRamp(WireformRampDef& r, int boardH = 380);
+void setLeftOrbitRamp(WireformRampDef& r, float entryX, float entryY, float minVy, int boardH = 380);
 void setStandardLeds(TableDef& t, Vec2 rampLed, Vec2 spinnerLed);
 TableDef buildArcadeCryptTable();
 TableDef buildClockworkFoundryTable();

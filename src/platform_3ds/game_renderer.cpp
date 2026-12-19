@@ -164,7 +164,7 @@ void drawTableInserts(const GfxEngine& gfx, const PixelFont& font, const core::P
     const int locked = world.lockedBalls();
     const data::Vec2 mh = (multiHoleIdx < table.holeCount) ? table.holes[multiHoleIdx].posPx : data::Vec2{194.0f, 77.0f};
     const float pipBaseX = std::max(26.0f, std::min(212.0f, mh.x));
-    const float pipY = boardY + std::min(320.0f, mh.y + 30.0f) * s;
+    const float pipY = boardY + std::min(static_cast<float>(table.boardH) - 60.0f, mh.y + 30.0f) * s;
     const float pipXs[2] = { boardX + (pipBaseX - 11.0f) * s, boardX + (pipBaseX + 11.0f) * s };
     for (int p = 0; p < 2; ++p) {
         const bool lit = (p == 0 && locked >= 1) || (world.activeBallCount() > 1 && pipPulse > 0.4f);
@@ -220,12 +220,14 @@ void drawShadowsAndEntities(const GfxEngine& gfx, const core::PinballWorld& worl
 
     for (int i = 0; i < world.slingshotCount(); ++i) {
         const core::SlingshotSnapshot& s = world.slingshot(i);
-        const float topLeftX = s.isRight ? (s.vertsPx[0].x - static_cast<float>(asset_dims::kSlingshotRW - 4))
-                                         : (s.vertsPx[0].x - 3.0f);
+        const float sxScale = std::max(0.75f, std::min(1.45f, std::fabs(s.vertsPx[2].x - s.vertsPx[0].x) / 21.0f));
+        const float syScale = std::max(0.70f, std::min(1.35f, std::fabs(s.vertsPx[2].y - s.vertsPx[0].y) / 39.0f));
+        const float topLeftX = s.isRight ? (s.vertsPx[0].x - static_cast<float>(asset_dims::kSlingshotRW - 4) * sxScale)
+                                         : (s.vertsPx[0].x - 3.0f * sxScale);
         const float flashBlend = (s.flashTimer > 0.0f) ? core::clamp01(s.flashTimer / 0.16f) * 0.85f : 0.0f;
         gfx.drawSprite(s.isRight ? sprites_slingshot_r_idx : sprites_slingshot_l_idx,
-                       boardX + topLeftX * scale, boardY + (s.vertsPx[0].y - 3.0f) * scale,
-                       0.45f, scale, scale, 0.0f, s.isRight ? pal::kWhiteHi : pal::kCyanHi, flashBlend);
+                       boardX + topLeftX * scale, boardY + (s.vertsPx[0].y - 3.0f * syScale) * scale,
+                       0.45f, sxScale * scale, syScale * scale, 0.0f, s.isRight ? pal::kWhiteHi : pal::kCyanHi, flashBlend);
     }
 
     for (int i = 0; i < world.gearCount(); ++i) {
@@ -282,7 +284,7 @@ void GameRenderer::toggleCameraMode() { mode_ = (mode_ == CameraMode::Follow) ? 
 void GameRenderer::updateCamera(const core::PinballWorld& world, const cfg::TuningConfig& tuning,
                                 float dtSec, bool focusSockets, bool attractMode) {
     animTimeSec_ += dtSec;
-    const float maxCamY = static_cast<float>(cfg::kCameraMaxYPx);
+    const float maxCamY = std::max(0.0f, static_cast<float>(world.table().boardH - cfg::kViewportHeightPx));
     float targetY = maxCamY;
     if (attractMode) {
         targetY = (0.5f - 0.5f * std::cos(animTimeSec_ * 0.55f)) * maxCamY;
@@ -290,7 +292,7 @@ void GameRenderer::updateCamera(const core::PinballWorld& world, const cfg::Tuni
         return;
     }
 
-    if (focusSockets) targetY = 92.0f;
+    if (focusSockets) targetY = maxCamY * 0.55f;
     else if (mode_ == CameraMode::Follow) {
         const core::BallSnapshot *lowestPlayfield = nullptr, *lowestShooter = nullptr;
         bool anyCaptured = false;
@@ -306,7 +308,7 @@ void GameRenderer::updateCamera(const core::PinballWorld& world, const cfg::Tuni
                 ? std::min(44.0f, lowestPlayfield->vyPx * 0.16f) : std::max(-10.0f, lowestPlayfield->vyPx * 0.06f);
             targetY = std::max(0.0f, std::min(maxCamY, lowestPlayfield->yPx + lookAhead - static_cast<float>(cfg::kViewportHeightPx) * 0.50f));
         } else if (lowestShooter) {
-            targetY = (!lowestShooter->rescuing && lowestShooter->yPx < 260.0f)
+            targetY = (!lowestShooter->rescuing && lowestShooter->yPx < (world.table().plungerZoneMinYPx - 40.0f))
                 ? std::max(0.0f, std::min(maxCamY, lowestShooter->yPx - static_cast<float>(cfg::kViewportHeightPx) * 0.50f)) : maxCamY;
         } else if (anyCaptured) targetY = cameraY_;
     }
@@ -322,7 +324,7 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
     float shakeX = 0.0f, shakeY = 0.0f;
     vfx.getShakeOffset(shakeX, shakeY);
     const bool fullView = (mode_ == CameraMode::LowerLock) && !hud.attractMode;
-    const float s = fullView ? (static_cast<float>(cfg::kViewportHeightPx) / static_cast<float>(cfg::kBoardHeightPx)) : 1.0f;
+    const float s = fullView ? (static_cast<float>(cfg::kViewportHeightPx) / static_cast<float>(world.table().boardH)) : 1.0f;
     const float boardX = fullView
         ? (static_cast<float>(cfg::kViewportXStartPx) + (static_cast<float>(cfg::kViewportWidthPx) - static_cast<float>(cfg::kBoardWidthPx) * s) * 0.5f + shakeX * s)
         : (static_cast<float>(cfg::kViewportXStartPx + cfg::kBoardOffsetInViewportPx) + shakeX);

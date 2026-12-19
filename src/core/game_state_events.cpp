@@ -43,6 +43,13 @@ void GameState::processFreePlayEvents(PinballWorld& world, EventBus& bus) {
             case EventType::ComboStep:
                 if (e.tag == 1) freePlayScore_ += 2500 * mult;
                 else if (e.tag == 2) freePlayScore_ += 1500 * mult;
+                else if (e.tag == 3) {
+                    freePlayScore_ += 2200 * mult;
+                    setStatus("JACKPOT LANES! +%d", 2200 * mult);
+                } else if (e.tag == 4) {
+                    freePlayScore_ += 2000 * mult;
+                    setStatus("SURGE LANES! +%d", 2000 * mult);
+                }
                 break;
             case EventType::HoleCaptured:
                 freePlayScore_ += 1000 * mult;
@@ -166,6 +173,14 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                         encDropsDone_ += 1;
                     }
                     setStatus("DROP BANK! +3C");
+                } else if (e.tag == 3) {
+                    addCoins(6, world);
+                    addXp(15, world);
+                    setStatus("LANE JACKPOT! +6C +15XP");
+                } else if (e.tag == 4) {
+                    cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.30f);
+                    addXp(15, world);
+                    setStatus("LANE SURGE! +30%% PWR +15XP");
                 }
                 break;
             case EventType::BarrierHit:

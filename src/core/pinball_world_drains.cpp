@@ -22,8 +22,8 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
             const float rawT = std::max(0.0f, std::min(1.0f, 1.0f - (bs.rescueTimer / kRescueDurationSec)));
             const float easeT = rawT * rawT * (3.0f - 2.0f * rawT);
             const data::CubicBezier arc{
-                bs.rescueStartPx, {bs.rescueStartPx.x + 28.0f, 286.0f},
-                {table_->plungerSpawnPx.x, 264.0f}, table_->plungerSpawnPx, 1
+                bs.rescueStartPx, {bs.rescueStartPx.x + 28.0f, table_->drainYPx - 90.0f},
+                {table_->plungerSpawnPx.x, table_->plungerSpawnPx.y - 80.0f}, table_->plungerSpawnPx, 1
             };
             const data::Vec2 p = data::evalCubicBezier(arc, easeT);
             bs.body->SetTransform(b2Vec2(cfg::pxToM(p.x), cfg::pxToM(p.y)), 0.0f);
@@ -104,7 +104,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                         if (activeBallCount() < cfg::kMaxBalls) {
                             const float elen = std::max(0.1f, std::hypot(hole.ejectVxMps, hole.ejectVyMps));
                             const float sx = std::max(26.0f, std::min(212.0f, hole.posPx.x + (hole.ejectVxMps / elen) * 20.0f));
-                            const float sy = std::max(44.0f, std::min(280.0f, hole.posPx.y + (hole.ejectVyMps / elen) * 20.0f));
+                            const float sy = std::max(44.0f, std::min(table_->funnelTopYPx - 46.0f, hole.posPx.y + (hole.ejectVyMps / elen) * 20.0f));
                             spawnPlayfieldBall(sx, sy, -3.4f, 9.6f, BallType::Volt, false);
                         }
                         if (activeBallCount() < cfg::kMaxBalls) {
@@ -183,7 +183,9 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
         // Strict outlane-gated kickback check (never fires for balls in left inlane)
         if (bs.inPlayfield && kickbackCharges_ > 0 && !tilted_ && kickbackCooldown_ <= 0.0f) {
             const float vyMps = bs.body->GetLinearVelocity().y;
-            if (xPx > table_->leftWallXPx && xPx < 25.0f && yPx >= 286.0f && yPx <= 324.0f && vyMps > 0.2f) {
+            const float kbTop = table_->kickbackCenterPx.y - table_->kickbackHalfH;
+            const float kbBot = table_->kickbackCenterPx.y + table_->kickbackHalfH;
+            if (xPx > table_->leftWallXPx && xPx < 25.0f && yPx >= kbTop && yPx <= kbBot && vyMps > 0.2f) {
                 fireKickback(bs, bus);
             }
         }
@@ -191,11 +193,11 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
         // Global Anti-Trap Watchdog (catches both dead-stops AND tight bumper oscillation loops)
         if (bs.inPlayfield) {
             const float spd = bs.body->GetLinearVelocity().Length();
-            if (spd < 0.35f && yPx < 305.0f) {
+            if (spd < 0.35f && yPx < table_->funnelTopYPx - 21.0f) {
                 bs.stuckSec += dtSec;
                 if (bs.stuckSec > 1.0f) {
                     const float targetX = (xPx < table_->centerlineX) ? 84.0f : 154.0f;
-                    const float dx = targetX - xPx, dy = 290.0f - yPx;
+                    const float dx = targetX - xPx, dy = (table_->funnelTopYPx - 36.0f) - yPx;
                     const float len = std::max(1.0f, std::hypot(dx, dy));
                     bs.body->SetAwake(true);
                     bs.body->SetLinearVelocity(b2Vec2((dx / len) * 6.8f, (dy / len) * 6.8f));
@@ -205,7 +207,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                 bs.stuckSec = 0.0f;
             }
 
-            if (yPx < 275.0f && std::hypot(xPx - bs.trapAnchorPx.x, yPx - bs.trapAnchorPx.y) < 36.0f) {
+            if (yPx < table_->funnelTopYPx - 51.0f && std::hypot(xPx - bs.trapAnchorPx.x, yPx - bs.trapAnchorPx.y) < 36.0f) {
                 bs.trapSec += dtSec;
                 if (bs.trapSec > 2.2f) {
                     const float side = (xPx < table_->centerlineX) ? -1.0f : 1.0f;

@@ -6,7 +6,16 @@
 namespace data {
 namespace {
 
+float pointToSegmentDist(Vec2 p, Vec2 a, Vec2 b) {
+    const float dx = b.x - a.x, dy = b.y - a.y;
+    const float lenSq = dx * dx + dy * dy;
+    if (lenSq < 0.0001f) return std::hypot(p.x - a.x, p.y - a.y);
+    const float u = std::max(0.0f, std::min(1.0f, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
+    return std::hypot(p.x - (a.x + dx * u), p.y - (a.y + dy * u));
+}
+
 bool isClearPoint(const TableDef& t, Vec2 p, float minDist) {
+    if (p.y > t.funnelTopYPx - 76.0f) return false;
     for (int i = 0; i < t.bumperCount; ++i) {
         if (std::hypot(p.x - t.bumpers[i].posPx.x, p.y - t.bumpers[i].posPx.y) < minDist + t.bumpers[i].radiusPx) return false;
     }
@@ -16,40 +25,63 @@ bool isClearPoint(const TableDef& t, Vec2 p, float minDist) {
     for (int i = 0; i < t.holeCount; ++i) {
         if (std::hypot(p.x - t.holes[i].posPx.x, p.y - t.holes[i].posPx.y) < minDist + 14.0f) return false;
     }
+    for (int i = 0; i < t.movingObstacleCount; ++i) {
+        const auto& mo = t.movingObstacles[i];
+        if (pointToSegmentDist(p, mo.startPx, mo.endPx) < minDist + mo.radiusPx + 8.0f) return false;
+    }
     if (t.hasWarpPair) {
         if (std::hypot(p.x - t.warpA.x, p.y - t.warpA.y) < minDist + t.warpRadiusPx) return false;
         if (std::hypot(p.x - t.warpB.x, p.y - t.warpB.y) < minDist + t.warpRadiusPx) return false;
     }
-    if (t.hasUpperFlipper && std::hypot(p.x - t.upperFlipper.pivotPx.x, p.y - t.upperFlipper.pivotPx.y) < minDist + 24.0f) return false;
+    for (int i = 0; i < t.upperFlipperCount; ++i) {
+        if (std::hypot(p.x - t.upperFlippers[i].pivotPx.x, p.y - t.upperFlippers[i].pivotPx.y) < minDist + 32.0f) return false;
+    }
+    for (int w = 6; w < t.wallCount; ++w) {
+        const auto& poly = t.walls[w];
+        for (int s = 0; s + 1 < poly.count; ++s) {
+            if (pointToSegmentDist(p, poly.pts[s], poly.pts[s + 1]) < minDist + 6.0f) return false;
+        }
+    }
     return true;
 }
 
 bool tryApplyAddition(TableDef& t, int kind, int slotHint) {
-    static constexpr Vec2 kCenterAnchors[4] = {{119.0f, 152.0f}, {90.0f, 204.0f}, {148.0f, 204.0f}, {119.0f, 234.0f}};
-    static constexpr Vec2 kVaultAnchors[3] = {{119.0f, 146.0f}, {88.0f, 196.0f}, {150.0f, 196.0f}};
+    const float dy = static_cast<float>(t.boardH - 380);
+    const Vec2 centerAnchors[4] = {
+        {119.0f, 152.0f},
+        {90.0f, 200.0f + dy * 0.45f},
+        {148.0f, 200.0f + dy * 0.45f},
+        {119.0f, 232.0f + dy * 0.65f}
+    };
+    const Vec2 vaultAnchors[3] = {
+        {119.0f, 146.0f},
+        {88.0f, 194.0f + dy * 0.45f},
+        {150.0f, 194.0f + dy * 0.45f}
+    };
     if (kind == 0 && t.gearCount < kMaxGears) {
         for (int k = 0; k < 4; ++k) {
-            const Vec2 p = kCenterAnchors[(slotHint + k) % 4];
+            const Vec2 p = centerAnchors[(slotHint + k) % 4];
             if (!isClearPoint(t, p, 24.0f)) continue;
             t.gears[t.gearCount++] = {p, 12.0f, ((slotHint + k) & 1) ? -3.4f : 3.4f, 2.0f, 2.0f};
             return true;
         }
     } else if (kind == 1 && !t.hasWarpPair) {
-        const Vec2 a{46.0f, 224.0f}, b{192.0f, 224.0f};
+        const float warpY = 222.0f + dy * 0.55f;
+        const Vec2 a{46.0f, warpY}, b{192.0f, warpY};
         if (isClearPoint(t, a, 16.0f) && isClearPoint(t, b, 16.0f)) {
             t.hasWarpPair = true; t.warpA = a; t.warpB = b; t.warpRadiusPx = 11.5f;
             return true;
         }
     } else if (kind == 2 && t.bumperCount < kMaxBumpers) {
         for (int k = 0; k < 4; ++k) {
-            const Vec2 p = kCenterAnchors[(slotHint + k) % 4];
+            const Vec2 p = centerAnchors[(slotHint + k) % 4];
             if (!isClearPoint(t, p, 24.0f)) continue;
             t.bumpers[t.bumperCount++] = {p, 12.5f, true};
             return true;
         }
     } else if (kind == 3 && t.holeCount < kMaxHoles) {
         for (int k = 0; k < 3; ++k) {
-            const Vec2 p = kVaultAnchors[(slotHint + k) % 3];
+            const Vec2 p = vaultAnchors[(slotHint + k) % 3];
             if (!isClearPoint(t, p, 22.0f)) continue;
             const float ejX = (p.x < 119.0f) ? 3.2f : -3.2f;
             t.holes[t.holeCount++] = {p, 8.5f, HoleKind::Secret, ejX, 11.5f, p, p, false};
@@ -142,3 +174,4 @@ TableDef buildFloorTable(BiomeId id, int floorInAct, uint8_t variantSeed, const 
 }
 
 } // namespace data
+

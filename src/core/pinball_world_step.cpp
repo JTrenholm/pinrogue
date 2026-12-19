@@ -146,6 +146,25 @@ void PinballWorld::updateNudge(float dtSec, const PinballInput& input, EventBus&
     }
 }
 
+void PinballWorld::updateMovingObstacles(float dtSec) {
+    if (!table_ || dtSec <= 0.00001f) return;
+    simTimeSec_ += dtSec;
+    for (int i = 0; i < table_->movingObstacleCount && i < data::kMaxMovingObstacles; ++i) {
+        movingObstacleSnaps_[i].flashTimer = std::max(0.0f, movingObstacleSnaps_[i].flashTimer - dtSec);
+        movingObstacleSnaps_[i].recoil01 = std::max(0.0f, movingObstacleSnaps_[i].recoil01 - dtSec * 6.0f);
+        movingObstacleCooldowns_[i] = std::max(0.0f, movingObstacleCooldowns_[i] - dtSec);
+        b2Body* body = movingObstacleBodies_[i];
+        if (!body) continue;
+        const auto& mo = table_->movingObstacles[i];
+        const float u = 0.5f - 0.5f * std::cos(simTimeSec_ * mo.speedRadPerSec + mo.phaseOffset);
+        const float txPx = mo.startPx.x + (mo.endPx.x - mo.startPx.x) * u;
+        const float tyPx = mo.startPx.y + (mo.endPx.y - mo.startPx.y) * u;
+        const b2Vec2 cur = body->GetPosition();
+        const b2Vec2 dst(cfg::pxToM(txPx), cfg::pxToM(tyPx));
+        body->SetLinearVelocity(b2Vec2((dst.x - cur.x) / dtSec, (dst.y - cur.y) / dtSec));
+    }
+}
+
 void PinballWorld::step(float dtSec, const PinballInput& input, EventBus& bus, Rng& rng) {
     if (!world_ || !table_) return;
 
@@ -209,6 +228,7 @@ void PinballWorld::step(float dtSec, const PinballInput& input, EventBus& bus, R
     updateFlippers(input, bus);
     updatePlunger(input);
     updateNudge(dtSec, input, bus);
+    updateMovingObstacles(dtSec);
 
     const float subDt = dtSec / static_cast<float>(cfg::kPhysicsSubSteps);
     const float maxSpeedSq = tuning_.ballMaxSpeedMps * tuning_.ballMaxSpeedMps;
@@ -262,6 +282,17 @@ void PinballWorld::pushTrailSample(BallSnapshot& snap, float xPx, float yPx) {
 void PinballWorld::syncSnapshotsAndWireframes() {
     circleFixtures_.resize(staticCircleCount_);
     polygonFixtures_.resize(staticPolyCount_);
+
+    for (int i = 0; i < table_->movingObstacleCount && i < data::kMaxMovingObstacles; ++i) {
+        b2Body* body = movingObstacleBodies_[i];
+        if (!body) continue;
+        const b2Vec2 pos = body->GetPosition();
+        movingObstacleSnaps_[i].xPx = cfg::mToPx(pos.x);
+        movingObstacleSnaps_[i].yPx = cfg::mToPx(pos.y);
+        circleFixtures_.push_back({movingObstacleSnaps_[i].xPx, movingObstacleSnaps_[i].yPx,
+                                   movingObstacleSnaps_[i].radiusPx,
+                                   static_cast<uint8_t>(WireKind::MovingObstacle)});
+    }
 
     for (int i = 0; i < cfg::kMaxBalls; ++i) {
         const BallSlot& bs = balls_[i];
