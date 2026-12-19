@@ -190,7 +190,7 @@ private:
     TouchButton backBtn_{};
     TouchButton deleteBtn_{};
     TouchButton offerBtns_[4]{};
-    TouchButton shopUtilBtns_[3]{};
+    TouchButton shopUtilBtns_[4]{};
     TouchButton rouletteBtns_[2]{};
     TouchButton socketBtns_[cfg::kMaxSockets]{};
     TouchButton cancelSocketBtn_{};
@@ -207,3 +207,4 @@ void drawCardArt(const GfxEngine& gfx, const data::ItemDef& def, float cx, float
 void drawFocusOutline(const GfxEngine& gfx, float x, float y, float w, float h, float depth = 0.80f);
 
 } // namespace plat
+

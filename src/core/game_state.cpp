@@ -90,7 +90,7 @@ ItemActionContext GameState::makeActionCtx(PinballWorld& world, BossSystem& boss
     return ItemActionContext{
         mutRun(), slot_, world, boss, accum, bus, rng, st,
         handCharge01_, socketCooldowns_, socketFlash_, socketCounters_,
-        voltTimer_, magnetTimer_, bulletTimeTimer_, floatTimer_, overclockActive_,
+        voltTimer_, magnetTimer_, bulletTimeTimer_, floatTimer_, cardPowerBonus01_, overclockActive_,
         lastCastCardId_, warpAnchorUsedFloor_, goldMintCounter_, hiveQueenCounter_,
         syn.swarm, syn.volt, isCombat, statusLine_, sizeof(statusLine_)
     };
@@ -101,7 +101,11 @@ int GameState::maxHullHearts(const PinballWorld& world) const {
 }
 
 void GameState::resetRuntimeCounters() {
-    for (int i = 0; i < data::kMaxHandCards; ++i) handCharge01_[i] = 0.0f;
+    for (int i = 0; i < data::kMaxHandCards; ++i) handCharge01_[i] = 1.0f;
+    cardCastCooldown_ = 0.0f;
+    cardPowerBonus01_ = 0.0f;
+    relocatingSockets_ = false;
+    relocateFromSocket_ = -1;
     for (int i = 0; i < cfg::kMaxSockets; ++i) {
         socketCooldowns_[i] = 0.0f; socketFlash_[i] = 0.0f; socketCounters_[i] = 0;
     }
@@ -256,7 +260,9 @@ void GameState::prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId,
     const int floorInAct = miniActFloorInAct(floorNum, isInfiniteMode());
     world.init(data::buildFloorTable(biomeId, floorInAct, variantSeed, nullptr), saved);
     world.spawnBallInShooter(primaryBallType());
-    world.setKickbackArmed(true);
+    const int kbMax = std::min(3, 1 + shopKickbackLevel() + computeStats(world).bonusKickbackLevels);
+    world.setMaxKickbackCharges(kbMax);
+    world.refillKickbackCharges();
     twinCompanionSpawned_ = false;
     warpAnchorUsedFloor_ = false;
     phantomRescueUsedFloor_ = false;
@@ -288,7 +294,10 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
     world.clearBalls();
     world.spawnBallInShooter(primaryBallType());
     twinCompanionSpawned_ = false;
-    world.setKickbackArmed(!enragedBarrier);
+    const int kbMax = std::min(3, 1 + shopKickbackLevel() + computeStats(world).bonusKickbackLevels);
+    world.setMaxKickbackCharges(kbMax);
+    if (enragedBarrier) world.setKickbackArmed(false);
+    else world.refillKickbackCharges();
     const data::BossId bid = data::bossIdForFloorAndBiome(
         r.floorNum, static_cast<data::BiomeId>(r.currentBiomeId), r.runSeed, r.foughtBossesMask);
     r.activeBossId = static_cast<uint8_t>(bid);
@@ -341,6 +350,10 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
 }
 
 } // namespace core
+
+
+
+
 
 
 

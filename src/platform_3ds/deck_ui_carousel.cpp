@@ -186,9 +186,10 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
                    syn.kinetic, syn.swarm, syn.volt, syn.greed, static_cast<int>(r.relicCount));
     } else {
         font.draw(state.statusLine(), 160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
-        font.drawf(160.0f, 21.0f, 1, pal::kSteelLight, TextAlign::Center, 0.85f,
-                   "KIN:%d SWM:%d VLT:%d GRD:%d  SHD:%d/3",
-                   syn.kinetic, syn.swarm, syn.volt, syn.greed, state.cardShards());
+        const int empPct = static_cast<int>(std::lround(state.cardPowerBonus01() * 100.0f));
+        font.drawf(160.0f, 21.0f, 1, empPct > 0 ? pal::kCyanBright : pal::kSteelLight, TextAlign::Center, 0.85f,
+                   "K:%d S:%d V:%d G:%d  SHD:%d/3  PWR:+%d%%",
+                   syn.kinetic, syn.swarm, syn.volt, syn.greed, state.cardShards(), empPct);
     }
 
     int order[data::kMaxHandCards]{};
@@ -216,8 +217,9 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
                                            core::clamp01(cardFocus_[i].value),
                                            carouselTimeSec_, castRecoil_, sxOff, syOff);
 
-        const float ch = state.handCharge01(i);
-        const bool ready = inspectMode || (ch >= 0.999f);
+        const float cd = state.cardCastCooldown();
+        const float ch = inspectMode ? 1.0f : std::max(0.0f, std::min(1.0f, 1.0f - cd));
+        const bool ready = inspectMode || (cd <= 0.001f);
         const u32 col = colorForArch(def->archetype);
         const float depth = 0.36f + static_cast<float>(k) * 0.06f;
         const bool isFocused = (i == focusedCard_);
@@ -244,7 +246,7 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
             } else {
                 font.drawf(pose.cx, pose.cy + 28.0f * pose.sc, 1,
                            ready ? pal::kGoldHi : pal::kSteelMid,
-                           TextAlign::Center, depth + 0.02f, ready ? "READY!" : "%d%%", static_cast<int>(ch * 100.0f));
+                           TextAlign::Center, depth + 0.02f, ready ? "1-USE RDY" : "WAIT...");
                 drawChargeBar(gfx, pose.cx - 32.0f * pose.sc, pose.cy + 40.0f * pose.sc,
                               64.0f * pose.sc, 7.0f, ch, ready ? col : pal::kSteelMid, pal::kBgDeep, depth + 0.03f);
             }
@@ -280,3 +282,6 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+
+
+

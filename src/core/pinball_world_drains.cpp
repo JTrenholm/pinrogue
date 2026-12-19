@@ -66,7 +66,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                 bs.body->SetAwake(true);
                 bs.body->SetLinearVelocity(b2Vec2(ramp.exitVxMps, ramp.exitVyMps));
                 ++rampClearedCount_;
-                if ((++rampKickbackCounter_ % 2) == 0) kickbackArmed_ = true;
+                if ((++rampKickbackCounter_ % 2) == 0) addKickbackCharge(1);
                 ++comboCount_;
                 comboDecayTimer_ = 4.5f;
                 if (comboCount_ >= 5 && inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
@@ -181,7 +181,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
         }
 
         // Strict outlane-gated kickback check (never fires for balls in left inlane)
-        if (bs.inPlayfield && kickbackArmed_ && !tilted_ && kickbackCooldown_ <= 0.0f) {
+        if (bs.inPlayfield && kickbackCharges_ > 0 && !tilted_ && kickbackCooldown_ <= 0.0f) {
             const float vyMps = bs.body->GetLinearVelocity().y;
             if (xPx > table_->leftWallXPx && xPx < 25.0f && yPx >= 286.0f && yPx <= 324.0f && vyMps > 0.2f) {
                 fireKickback(bs, bus);
@@ -265,3 +265,5 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
 }
 
 } // namespace core
+
+

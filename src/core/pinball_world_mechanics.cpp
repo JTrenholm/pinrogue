@@ -171,11 +171,21 @@ void PinballWorld::boostBallVelocity(int ballIdx, float dirX, float dirY, float 
     clampBallVelocity(ballIdx, cap);
 }
 
+void PinballWorld::launchBallVelocity(int ballIdx, float vxMps, float vyMps) {
+    if (ballIdx < 0 || ballIdx >= cfg::kMaxBalls) return;
+    BallSlot& bs = balls_[ballIdx];
+    if (!bs.active || !bs.body || bs.captured || bs.onRail || bs.rescuing) return;
+    bs.body->SetAwake(true);
+    bs.body->SetLinearVelocity(b2Vec2(vxMps, vyMps));
+    clampBallVelocity(ballIdx, tuning_.ballMaxSpeedMps * 0.95f);
+}
+
 void PinballWorld::fireKickback(BallSlot& bs, EventBus& bus) {
     bs.body->SetAwake(true); bs.body->SetAngularVelocity(0.0f); bs.body->SetLinearVelocity(b2Vec2(0.9f, -19.5f));
-    kickbackArmed_ = false; kickbackCooldown_ = 0.50f; kickbackFlashTimer_ = 0.35f;
+    kickbackCharges_ = std::max(0, kickbackCharges_ - 1);
+    kickbackCooldown_ = 0.50f; kickbackFlashTimer_ = 0.35f;
     lightShow_.triggerFlash(LedColor::Cyan, 0.25f);
-    bus.push({EventType::SlingshotHit, table_->kickbackCenterPx.x, table_->kickbackCenterPx.y, 1.2f, 0, 2});
+    bus.push({EventType::SlingshotHit, table_->kickbackCenterPx.x, table_->kickbackCenterPx.y, 1.2f, kickbackCharges_, 2});
 }
 
 void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
@@ -300,7 +310,7 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
                 lightShow_.triggerFlash(LedColor::Cyan, 0.30f);
                 bus.push({EventType::ComboStep, table_->centerlineX, 66.0f, 1.1f, comboCount_, 2});
                 if (inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
-                raiseCenterPost(12.0f, bus); kickbackArmed_ = true;
+                raiseCenterPost(12.0f, bus); addKickbackCharge(1);
             }
         } else if (hit.kind == HitKind::DropTarget && hit.targetIndex >= 0 && hit.targetIndex < table_->dropTargetCount) {
             if (tilted_ || dropTargetDown_[hit.targetIndex]) continue;
@@ -316,7 +326,7 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             if (downCount == table_->dropTargetCount) {
                 dropResetTimer_ = 1.5f; lightShow_.triggerFlash(LedColor::Amber, 0.35f);
                 bus.push({EventType::ComboStep, dt.centerPx.x + 12.0f, dt.centerPx.y, 1.1f, comboCount_, 1});
-                unlockAlcove(0, bus); raiseCenterPost(12.0f, bus); kickbackArmed_ = true;
+                unlockAlcove(0, bus); raiseCenterPost(12.0f, bus); addKickbackCharge(1);
             }
         } else if (hit.kind == HitKind::Hole && hit.targetIndex >= 0 && hit.targetIndex < table_->holeCount) {
             if (!alcoveUnlocked_[hit.targetIndex] || bs.holeCooldown > 0.0f) continue;
@@ -327,7 +337,7 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             bs.body->SetEnabled(false);
             bus.push({EventType::HoleCaptured, hole.posPx.x, hole.posPx.y, 1.0f, hit.targetIndex, static_cast<uint8_t>(hole.kind)});
         } else if (hit.kind == HitKind::Kickback) {
-            if (tilted_ || !kickbackArmed_ || kickbackCooldown_ > 0.0f || !bs.inPlayfield) continue;
+            if (tilted_ || kickbackCharges_ <= 0 || kickbackCooldown_ > 0.0f || !bs.inPlayfield) continue;
             const float xPx = cfg::mToPx(bs.body->GetPosition().x);
             if (xPx <= table_->leftWallXPx || xPx >= 25.0f) continue;
             if (bs.body->GetLinearVelocity().y <= 0.2f) continue;
@@ -337,3 +347,6 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
     pendingHitCount_ = 0;
 }
 } // namespace core
+
+
+

@@ -116,9 +116,13 @@ public:
     void applyBallImpulse(int ballIdx, float ixNs, float iyNs);
     void clampBallVelocity(int ballIdx, float maxSpeedMps);
     void boostBallVelocity(int ballIdx, float dirX, float dirY, float impulseNs, float maxSpeedFrac = 0.95f);
+    void launchBallVelocity(int ballIdx, float vxMps, float vyMps);
     void warpBallTo(int ballIdx, float xPx, float yPx, float vxMps, float vyMps);
     void addBallSaveTime(float sec);
     void setKickbackArmed(bool armed);
+    void setMaxKickbackCharges(int maxCharges);
+    void addKickbackCharge(int delta = 1);
+    void refillKickbackCharges();
     void triggerCenterPost(float durationSec, EventBus& bus);
     void setFlipperSpeedScale(float scale);
     void setComboDecayScale(float scale);
@@ -164,7 +168,9 @@ public:
     float ballSaveTimer() const { return ballSaveTimer_; }
     bool isCenterPostRaised() const { return centerPostTimer_ > 0.0f; }
     float centerPostTimer() const { return centerPostTimer_; }
-    bool isKickbackArmed() const { return kickbackArmed_; }
+    bool isKickbackArmed() const { return kickbackCharges_ > 0; }
+    int kickbackCharges() const { return kickbackCharges_; }
+    int maxKickbackCharges() const { return maxKickbackCharges_; }
     float kickbackFlashTimer() const { return kickbackFlashTimer_; }
     int lockedBalls() const { return lockedBalls_; }
     bool isTilted() const { return tilted_; }
@@ -318,7 +324,8 @@ private:
     int rampClearedCount_ = 0;
     int rampKickbackCounter_ = 0;
     float centerPostTimer_ = 0.0f;
-    bool kickbackArmed_ = true;
+    int kickbackCharges_ = 1;
+    int maxKickbackCharges_ = 1;
     float kickbackCooldown_ = 0.0f;
     float kickbackFlashTimer_ = 0.0f;
     int lockedBalls_ = 0;
@@ -332,3 +339,6 @@ private:
 };
 
 } // namespace core
+
+
+

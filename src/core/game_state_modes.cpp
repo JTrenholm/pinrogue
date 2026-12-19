@@ -77,7 +77,9 @@ void GameState::beginFreePlay(Rng& rng, data::BiomeId biome, data::StarterBallId
     const cfg::TuningConfig saved = world.tuning();
     world.init(data::getTableForBiome(biome), saved);
     world.spawnBallInShooter(primaryBallType());
-    world.setKickbackArmed(true);
+    const int kbMax = std::min(3, 1 + shopKickbackLevel() + computeStats(world).bonusKickbackLevels);
+    world.setMaxKickbackCharges(kbMax);
+    world.refillKickbackCharges();
     setStatus("FREE PLAY: %s", data::biomeShortName(biome));
 }
 
@@ -114,7 +116,9 @@ void GameState::enterFloorEncounter(PinballWorld& world, BossSystem& boss, Event
     pendingSocket_ = {};
     world.clearBalls();
     world.spawnBallInShooter(primaryBallType());
-    world.setKickbackArmed(true);
+    const int kbMax = std::min(3, 1 + shopKickbackLevel() + computeStats(world).bonusKickbackLevels);
+    world.setMaxKickbackCharges(kbMax);
+    world.refillKickbackCharges();
     twinCompanionSpawned_ = false;
     r.dread01 = 0.0f;
     r.bossHullHearts = computeStats(world).maxHullHearts;
@@ -177,11 +181,14 @@ void GameState::debugJumpToBiome(data::BiomeId biome, PinballWorld& world, BossS
     world.init(data::getTableForBiome(biome), baseTuning);
     world.applyTuning(effectiveTuning(baseTuning, world));
     world.spawnBallInShooter(primaryBallType());
-    world.setKickbackArmed(true); twinCompanionSpawned_ = false;
+    const int kbMax = std::min(3, 1 + shopKickbackLevel() + computeStats(world).bonusKickbackLevels);
+    world.setMaxKickbackCharges(kbMax);
+    world.refillKickbackCharges(); twinCompanionSpawned_ = false;
     setStatus("WARP: %s", data::biomeShortName(biome));
     bus.push({EventType::PortalEntered, 119.0f, 160.0f, 1.2f, static_cast<int>(biome), 3});
     snapshotLaunchCheckpoint();
 }
 
 } // namespace core
+
 

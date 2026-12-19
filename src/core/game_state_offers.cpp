@@ -17,6 +17,19 @@ int GameState::shopRerollCost() const {
     return 45;
 }
 
+int GameState::shopKickbackLevel() const {
+    return static_cast<int>((run().modeFlags >> 4) & 0x3u);
+}
+
+int GameState::shopKickbackCost() const {
+    const int lv = shopKickbackLevel();
+    return (lv == 0) ? 45 : ((lv == 1) ? 75 : 0);
+}
+
+bool GameState::canBuyShopKickback() const {
+    return shopKickbackLevel() < 2;
+}
+
 bool GameState::canBuyShopMk2() const {
     const ActiveRunSave& r = run();
     for (int i = 0; i < r.handCardCount; ++i) {
@@ -126,7 +139,7 @@ bool GameState::grantItem(uint16_t itemId) {
         const int idx = r.handCardCount++;
         r.handCardIds[idx] = itemId;
         r.handCardDurations[idx] = static_cast<uint8_t>(def->duration);
-        handCharge01_[idx] = 0.0f;
+        handCharge01_[idx] = 1.0f;
     } else if (def->kind == data::ItemKind::TablePiece) {
         int slotIdx = 0;
         bool placed = false;
@@ -273,17 +286,33 @@ bool GameState::buyShopHullPatch(EventBus& bus) {
     return true;
 }
 
+bool GameState::buyShopKickbackUpgrade(EventBus& bus) {
+    if (phase() != RunPhase::BetweenShop || pendingSocket_.active) return false;
+    ActiveRunSave& r = mutRun();
+    const int lv = shopKickbackLevel();
+    if (lv >= 2) { setStatus("KICKBACK MAX LV3!"); return false; }
+    const int cost = shopKickbackCost();
+    if (r.coins < cost) { setStatus("NEED %dC FOR KICK LV%d!", cost, lv + 2); return false; }
+    r.coins -= cost;
+    const uint8_t nextLv = static_cast<uint8_t>(lv + 1);
+    r.modeFlags = static_cast<uint8_t>((r.modeFlags & ~0x30u) | ((nextLv & 0x3u) << 4));
+    setStatus("KICKBACK MAX LV%d!", static_cast<int>(nextLv) + 1);
+    bus.push({EventType::CardCast, 119.0f, 200.0f, 1.15f, nextLv, 3});
+    snapshotLaunchCheckpoint();
+    return true;
+}
+
 bool GameState::buyShopMk2Upgrade(EventBus& bus) {
     if (phase() != RunPhase::BetweenShop || pendingSocket_.active) return false;
     ActiveRunSave& r = mutRun();
     if (!canBuyShopMk2()) { setStatus("ALL CARDS MK II!"); return false; }
-    if (r.coins < 90) { setStatus("NEED 90C FOR MK II!"); return false; }
+    if (r.coins < 65) { setStatus("NEED 65C FOR MK II!"); return false; }
     for (int i = 0; i < r.handCardCount; ++i) {
         if ((r.handCardUpgradedMask & (1u << i)) == 0u) {
-            r.coins -= 90;
+            r.coins -= 65;
             r.handCardUpgradedMask |= static_cast<uint8_t>(1u << i);
             const auto* d = data::findItemById(r.handCardIds[i]);
-            setStatus("MK II: %s!", d ? d->cardTag : "CARD");
+            setStatus("MK II: %s (+30%% ECHO)!", d ? d->cardTag : "CARD");
             bus.push({EventType::CardCast, 119.0f, 200.0f, 1.2f, i, 5});
             snapshotLaunchCheckpoint();
             return true;
@@ -297,6 +326,8 @@ bool GameState::placePendingSocketPiece(int socketIdx, PinballWorld& world, Even
     const data::ItemDef* def = data::findItemById(pendingSocket_.itemId);
     if (!def || def->kind != data::ItemKind::TablePiece) return false;
     ActiveRunSave& r = mutRun();
+    const bool replaced = (r.socketPieces[socketIdx] != 0);
+    if (replaced) r.coins += 10;
     r.socketPieces[socketIdx] = static_cast<uint8_t>(def->pieceKind);
     r.socketDurations[socketIdx] = static_cast<uint8_t>(def->duration);
     socketFlash_[socketIdx] = 0.60f;
@@ -309,16 +340,73 @@ bool GameState::placePendingSocketPiece(int socketIdx, PinballWorld& world, Even
         r.dread01 = 0.0f; r.prepBallsLeft = 3 + computeStats(world).extraPrepBalls;
         prepareFloorLaunch(world, static_cast<data::BiomeId>(r.currentBiomeId),
                            static_cast<data::FloorMutatorId>(r.currentMutatorId), r.floorNum, r.activeFloorVariant);
-        setStatus("BOLTED %s S%d!", def->cardTag, socketIdx + 1);
+        setStatus(replaced ? "REPLACED S%d (+10C)!" : "BOLTED %s S%d!", replaced ? (socketIdx + 1) : 0, socketIdx + 1);
+        if (!replaced) setStatus("BOLTED %s S%d!", def->cardTag, socketIdx + 1);
         snapshotLaunchCheckpoint();
     } else if (done.launchAfterPlace) {
         finishDraftAndLaunch(world, bus, rng);
-        setStatus("BOLTED %s S%d!", def->cardTag, socketIdx + 1);
+        if (replaced) setStatus("REPLACED S%d (+10C)!", socketIdx + 1);
+        else setStatus("BOLTED %s S%d!", def->cardTag, socketIdx + 1);
     } else {
-        setStatus("BOLTED %s S%d!", def->cardTag, socketIdx + 1);
+        if (replaced) setStatus("REPLACED S%d (+10C)!", socketIdx + 1);
+        else setStatus("BOLTED %s S%d!", def->cardTag, socketIdx + 1);
         snapshotLaunchCheckpoint();
     }
     return true;
+}
+
+bool GameState::selectRelocateSocket(int socketIdx, PinballWorld& world, EventBus& bus) {
+    if (!relocatingSockets_ || socketIdx < 0 || socketIdx >= cfg::kMaxSockets) return false;
+    ActiveRunSave& r = mutRun();
+    if (relocateFromSocket_ < 0) {
+        if (r.socketPieces[socketIdx] == 0) {
+            setStatus("SOCKET S%d EMPTY!", socketIdx + 1);
+            return false;
+        }
+        relocateFromSocket_ = socketIdx;
+        const auto* d = data::findItemByPieceKind(static_cast<data::TablePieceKind>(r.socketPieces[socketIdx]));
+        setStatus("HOLD %s: TAP TARGET OR X:DEL", d ? d->cardTag : "PIECE");
+        bus.push({EventType::UiClick, 0.0f, 0.0f, 0.9f, socketIdx, 0});
+        return true;
+    }
+    if (relocateFromSocket_ == socketIdx) {
+        relocateFromSocket_ = -1;
+        setStatus("PICK PIECE TO MOVE OR B:DONE");
+        bus.push({EventType::UiClick, 0.0f, 0.0f, 0.8f, socketIdx, 0});
+        return true;
+    }
+    std::swap(r.socketPieces[relocateFromSocket_], r.socketPieces[socketIdx]);
+    std::swap(r.socketDurations[relocateFromSocket_], r.socketDurations[socketIdx]);
+    socketFlash_[socketIdx] = 0.50f;
+    const auto& sock = world.table().sockets[std::min(socketIdx, world.table().socketCount - 1)];
+    bus.push({EventType::CardCast, sock.x, sock.y, 1.0f, socketIdx, 3});
+    relocateFromSocket_ = -1;
+    setStatus("MOVED TO S%d! B: LAUNCH", socketIdx + 1);
+    return true;
+}
+
+bool GameState::deleteRelocateSocket(int socketIdx, EventBus& bus) {
+    if (!relocatingSockets_) return false;
+    const int target = (relocateFromSocket_ >= 0) ? relocateFromSocket_ : socketIdx;
+    if (target < 0 || target >= cfg::kMaxSockets) return false;
+    ActiveRunSave& r = mutRun();
+    if (r.socketPieces[target] == 0) return false;
+    r.socketPieces[target] = 0;
+    r.socketDurations[target] = 0;
+    r.coins += 10;
+    relocateFromSocket_ = -1;
+    setStatus("SCRAPPED S%d (+10C)!", target + 1);
+    bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, target, 0});
+    return true;
+}
+
+void GameState::finishRelocateSockets(EventBus& bus) {
+    if (!relocatingSockets_) return;
+    relocatingSockets_ = false;
+    relocateFromSocket_ = -1;
+    setStatus("PIECES LOCKED! HOLD A LAUNCH");
+    bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+    snapshotLaunchCheckpoint();
 }
 
 void GameState::cancelPendingSocketPiece(EventBus& bus) {
@@ -349,3 +437,7 @@ bool GameState::buyShopBonusUpgrade(EventBus& bus) {
 }
 
 } // namespace core
+
+
+
+

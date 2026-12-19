@@ -129,7 +129,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
             case EventType::SlingshotHit:
                 addXp(1, world);
                 addChargeAll((e.tag == 2) ? 0.04f : 0.025f, world);
-                if (e.tag == 2) setStatus("KICKBACK SAVE!");
+                if (e.tag == 2) setStatus(e.valueInt > 0 ? "KICKBACK! (%d LEFT)" : "KICKBACK SAVE!", e.valueInt);
                 break;
             case EventType::SpinnerTick:
                 addXp(1, world);
@@ -240,12 +240,12 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
 
 bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
     ActiveRunSave& r = mutRun();
-    if (freePlayActive_ || !isPlayablePhase() || handIdx < 0 || handIdx >= r.handCardCount) return false;
-    if (handCharge01_[handIdx] < 0.999f) return false;
+    if (freePlayActive_ || !isPlayablePhase() || relocatingSockets_ || cardCastCooldown_ > 0.0f) return false;
+    if (handIdx < 0 || handIdx >= r.handCardCount) return false;
     const data::ItemDef* def = data::findItemById(r.handCardIds[handIdx]);
     if (!def) return false;
 
-    handCharge01_[handIdx] = 0.0f;
+    cardCastCooldown_ = 1.0f;
     if (r.runCardsCastInAct < 255) r.runCardsCastInAct += 1;
     const bool isMk2 = (r.handCardUpgradedMask & (1u << handIdx)) != 0u;
     const BallSnapshot* primary = findPlayfieldBallEv(world);
@@ -264,11 +264,30 @@ bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss,
     const RunComputedStats st = computeStats(world);
     ItemActionContext ctx = makeActionCtx(world, boss, bossAccum, bus, rng, st);
     executeActiveCard(handIdx, *def, isMk2, ctx);
+    if (def->op != data::EffectOp::CardChargeAll) cardPowerBonus01_ = 0.0f;
     fireRelicTriggers(data::TriggerKind::OnCardCast, fx, fy, ctx);
-    const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
-    if (starter.gimmick == data::BallGimmick::AlchemistEcho && rng.chance(0.35f)) {
+
+    // Single-use consumption (unless Echo triggers); removed card returns to Draft/Shop pool.
+    const float echoChance = std::min(0.85f, st.cardEchoChance01 + (isMk2 ? 0.30f : 0.0f));
+    if (echoChance > 0.001f && rng.chance(echoChance)) {
         handCharge01_[handIdx] = 1.0f;
-        setStatus("ALCHEMIST ECHO! FREE CAST!");
+        setStatus("ECHO! KEPT %s!", def->cardTag);
+    } else {
+        uint8_t newUpMask = 0u;
+        int w = 0;
+        for (int i = 0; i < r.handCardCount; ++i) {
+            if (i == handIdx) continue;
+            r.handCardIds[w] = r.handCardIds[i];
+            r.handCardDurations[w] = r.handCardDurations[i];
+            handCharge01_[w] = 1.0f;
+            if ((r.handCardUpgradedMask & (1u << i)) != 0u) newUpMask |= static_cast<uint8_t>(1u << w);
+            ++w;
+        }
+        for (int i = w; i < data::kMaxHandCards; ++i) {
+            r.handCardIds[i] = 0; r.handCardDurations[i] = 0; handCharge01_[i] = 0.0f;
+        }
+        r.handCardCount = w;
+        r.handCardUpgradedMask = newUpMask;
     }
 
     r.runBossDamage += bossAccum.bossDamageDealt;
@@ -287,7 +306,9 @@ bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss,
 void GameState::devFillAndChargeDeck(EventBus& bus) {
     ActiveRunSave& r = mutRun();
     for (int i = 0; i < r.handCardCount; ++i) handCharge01_[i] = 1.0f;
-    setStatus("DEV: OWNED CARDS CHARGED");
+    cardCastCooldown_ = 0.0f;
+    cardPowerBonus01_ = 1.0f;
+    setStatus("DEV: +100%% CARD EMPOWER");
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
 }
 
@@ -349,14 +370,15 @@ void GameState::grantCardShardReward(EventBus& bus, Rng& rng) {
     r.xp += 35;
     r.coins += 10;
     if (slot_ && r.coins > slot_->maxCoinsHeld) slot_->maxCoinsHeld = r.coins;
-    for (int c = 0; c < r.handCardCount; ++c) {
-        handCharge01_[c] = std::min(1.0f, handCharge01_[c] + 0.50f);
-    }
-    setStatus("SHARD BURST! +35XP +10C");
+    cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.40f);
+    setStatus("SHARD BURST! +35XP +10C +PWR");
     bus.push({EventType::CardCast, 119.0f, 150.0f, 1.2f, 0, 5});
 }
 
 } // namespace core
+
+
+
 
 
 

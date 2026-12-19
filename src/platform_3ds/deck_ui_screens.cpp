@@ -317,17 +317,23 @@ void DeckUi::drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
 
 void DeckUi::drawSocketBlueprintScreen(const GfxEngine& gfx, const PixelFont& font,
                                          const core::GameState& state) const {
-    font.drawf(160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
-               "BOLT ON: %s", state.pendingSocketPieceName());
-    font.drawf(160.0f, 22.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f,
-               "%s  (D-PAD + A / B:CANCEL)", socketBiomeName_);
+    const bool reloc = state.isRelocatingSockets();
+    const int heldIdx = state.relocateSelectedSocket();
+    if (reloc) {
+        font.drawf(160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
+                   "RELOCATE PIECES: %s", socketBiomeName_);
+        font.draw(state.statusLine(), 160.0f, 22.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+    } else {
+        font.drawf(160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
+                   "BOLT ON: %s (OVERWRITE +10C)", state.pendingSocketPieceName());
+        font.drawf(160.0f, 22.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f,
+                   "%s  (D-PAD + A / B:CANCEL)", socketBiomeName_);
+    }
 
-    // Dynamic table blueprint silhouette frame matching current board orientation
     gfx.drawRectSolid(16.0f, 36.0f, 288.0f, 148.0f, 0.30f, pal::kBgDeep);
     gfx.drawLine(24.0f, 40.0f, 296.0f, 40.0f, 1.5f, 0.34f, pal::kSteelDark);
     gfx.drawLine(24.0f, 40.0f, 24.0f, 178.0f, 1.5f, 0.34f, pal::kSteelDark);
     gfx.drawLine(296.0f, 40.0f, 296.0f, 178.0f, 1.5f, 0.34f, pal::kSteelDark);
-    // Flipper reference chevrons at bottom of minimap
     gfx.drawLine(98.0f, 174.0f, 146.0f, 181.0f, 2.5f, 0.36f, pal::kCyanBright);
     gfx.drawLine(222.0f, 174.0f, 174.0f, 181.0f, 2.5f, 0.36f, pal::kAmber);
 
@@ -336,23 +342,35 @@ void DeckUi::drawSocketBlueprintScreen(const GfxEngine& gfx, const PixelFont& fo
         const TouchButton& b = socketBtns_[i];
         const auto pk = state.socketPiece(i);
         const bool empty = (pk == data::TablePieceKind::None);
+        const bool isHeld = (reloc && heldIdx == i);
         const float cx = b.x + b.w * 0.5f;
         const float cy = b.y + b.h * 0.5f;
         if (std::hypot(socketMapPts_[i].x - cx, socketMapPts_[i].y - cy) > 4.0f) {
             gfx.drawLine(cx, cy, socketMapPts_[i].x, socketMapPts_[i].y, 1.5f, 0.42f, pal::kSteelMid);
             gfx.drawRectSolid(socketMapPts_[i].x - 2.0f, socketMapPts_[i].y - 2.0f, 4.0f, 4.0f, 0.44f, pal::kCyanHi);
         }
-        drawNineSlice(gfx, empty ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
+        const bool useGold = isHeld || (reloc ? !empty : empty);
+        drawNineSlice(gfx, useGold ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                       b.x, b.y, b.w, b.h, 4, 0.48f);
         if (menuCursor_ == i) drawFocusOutline(gfx, b.x, b.y, b.w, b.h, 0.80f);
-        font.drawf(cx, b.y + 4.0f, 1, empty ? pal::kGoldHi : pal::kSteelLight,
-                   TextAlign::Center, 0.85f, "S%d", i + 1);
-        font.draw(pieceLabel(pk), cx, b.y + 14.0f, 1, empty ? pal::kCyanBright : pal::kAmber,
+        font.drawf(cx, b.y + 4.0f, 1, isHeld ? pal::kCyanBright : (empty ? pal::kSteelLight : pal::kGoldHi),
+                   TextAlign::Center, 0.85f, isHeld ? "HOLD S%d" : "S%d", i + 1);
+        font.draw(pieceLabel(pk), cx, b.y + 14.0f, 1, empty ? pal::kSteelMid : pal::kAmber,
                   TextAlign::Center, 0.85f);
     }
-    cancelSocketBtn_.draw(gfx, font, 0.60f);
-    if (menuCursor_ == n) drawFocusOutline(gfx, cancelSocketBtn_.x, cancelSocketBtn_.y,
-                                           cancelSocketBtn_.w, cancelSocketBtn_.h, 0.80f);
+
+    if (reloc) {
+        drawBtnPanel(gfx, font, 14.0f, 190.0f, 138.0f, 34.0f, "X: DELETE (+10C)",
+                     sprites_panel_9slice_idx, pal::kCrimsonHi);
+        drawBtnPanel(gfx, font, 160.0f, 190.0f, 146.0f, 34.0f, "B: DONE / LAUNCH",
+                     sprites_panel_gold_9slice_idx, pal::kGoldHi);
+        if (menuCursor_ == n) drawFocusOutline(gfx, 14.0f, 190.0f, 138.0f, 34.0f, 0.80f);
+        else if (menuCursor_ == n + 1) drawFocusOutline(gfx, 160.0f, 190.0f, 146.0f, 34.0f, 0.80f);
+    } else {
+        cancelSocketBtn_.draw(gfx, font, 0.60f);
+        if (menuCursor_ == n) drawFocusOutline(gfx, cancelSocketBtn_.x, cancelSocketBtn_.y,
+                                               cancelSocketBtn_.w, cancelSocketBtn_.h, 0.80f);
+    }
 }
 
 void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
@@ -392,4 +410,5 @@ void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+
 

@@ -31,7 +31,7 @@ void fireRelicTriggers(data::TriggerKind trig, float srcX, float srcY, ItemActio
                     ctx.dealBossOrMinionDmg(18 * procMult, srcX, srcY, 0x1u);
                 } else {
                     ctx.addXpScaled(12);
-                    ctx.addCoinsScaled(3);
+                    ctx.addCoinsScaled(2);
                 }
                 break;
             case data::EffectOp::DrainShockwave:
@@ -69,7 +69,7 @@ void fireRelicTriggers(data::TriggerKind trig, float srcX, float srcY, ItemActio
                         ctx.setStatusFmt("WARP ANCHOR SAVED BALL!");
                     }
                 } else if (d->id == 180) {
-                    ctx.world.setKickbackArmed(true);
+                    ctx.world.addKickbackCharge(1);
                     ctx.world.addBallSaveTime(d->valueA);
                 } else if (d->id == 183) {
                     ctx.world.addBallSaveTime(d->valueA);
@@ -144,55 +144,59 @@ void triggerSocketPiece(int s, data::TablePieceKind pk, int ballIdx, bool allowE
     const float spd = std::hypot(vx, vy);
     const float nx = (spd > 10.0f) ? (vx / spd) : 0.0f;
     const float ny = (spd > 10.0f) ? (vy / spd) : -1.0f;
-    ctx.socketFlash[s] = 0.25f;
+    ctx.socketFlash[s] = 0.28f;
 
     switch (pk) {
         case data::TablePieceKind::TeslaCoil:
-            ctx.socketCooldowns[s] = 0.70f; ctx.addXpScaled(6);
-            ctx.dealBossOrMinionDmg(18, sx, sy, 0x1u);
+            ctx.socketCooldowns[s] = 0.65f; ctx.addXpScaled(8);
+            ctx.dealBossOrMinionDmg(20, sx, sy, 0x1u);
             ctx.bus.push({EventType::SpinnerTick, sx, sy, 1.0f, 1, 2});
             break;
         case data::TablePieceKind::RailBooster:
             ctx.socketCooldowns[s] = 0.65f;
-            if (hasBall) ctx.world.boostBallVelocity(ballIdx, nx, ny, 1.5f, 0.95f);
-            ctx.addXpScaled(4); break;
+            if (hasBall) {
+                const float curMps = cfg::pxToM(spd);
+                const float boostSpd = std::max(12.2f, std::min(ctx.world.tuning().ballMaxSpeedMps * 0.92f, curMps + 4.5f));
+                ctx.world.launchBallVelocity(ballIdx, nx * boostSpd, ny * boostSpd);
+            }
+            ctx.world.addCombo(1, 3.0f); ctx.addXpScaled(6); break;
         case data::TablePieceKind::ChainSpinner:
-            ctx.socketCooldowns[s] = 0.65f; ctx.world.addCombo(1, 2.6f);
-            ctx.addXpScaled(5); ctx.addCoinsScaled(1); ctx.addCharge(0.04f);
+            ctx.socketCooldowns[s] = 0.60f; ctx.world.addCombo(1, 3.0f);
+            ctx.addXpScaled(6); ctx.addCoinsScaled(1); ctx.addCharge(0.08f);
             ctx.bus.push({EventType::SpinnerTick, sx, sy, 1.0f, 1, 0}); break;
         case data::TablePieceKind::Sawblade:
             ctx.socketCooldowns[s] = 0.55f; ctx.addXpScaled(8);
-            ctx.dealBossOrMinionDmg(20 + static_cast<int>(spd * 0.03f), sx, sy, 0x2u);
-            ctx.boss.shockNearestMinion(12, sx, sy, ctx.bus, ctx.bossAccum);
+            ctx.dealBossOrMinionDmg(22 + static_cast<int>(spd * 0.03f), sx, sy, 0x2u);
+            ctx.boss.shockNearestMinion(14, sx, sy, ctx.bus, ctx.bossAccum);
             break;
         case data::TablePieceKind::GravWell:
-            ctx.socketCooldowns[s] = 0.45f;
+            ctx.socketCooldowns[s] = 0.65f;
             if (hasBall) {
                 const float dx = table.centerlineX - ctx.world.ball(ballIdx).xPx;
-                const float len = std::max(1.0f, std::hypot(dx, -28.0f));
-                ctx.world.boostBallVelocity(ballIdx, dx / len, -28.0f / len, 2.2f, 0.95f);
+                const float len = std::max(1.0f, std::hypot(dx, -48.0f));
+                ctx.world.launchBallVelocity(ballIdx, (dx / len) * 11.8f, (-48.0f / len) * 11.8f);
             }
-            ctx.addXpScaled(4); break;
+            ctx.addXpScaled(6); break;
         case data::TablePieceKind::CoinMint:
-            ctx.socketCooldowns[s] = 1.50f; ctx.addCoinsScaled(2); ctx.addXpScaled(3); break;
+            ctx.socketCooldowns[s] = 1.40f; ctx.addCoinsScaled(2); ctx.addXpScaled(4); break;
         case data::TablePieceKind::Flamethrower:
-            ctx.socketCooldowns[s] = 1.20f; ctx.dealBossOrMinionDmg(24, sx, sy, 0x2u);
-            ctx.boss.shockNearestMinion(16, sx, sy, ctx.bus, ctx.bossAccum); break;
+            ctx.socketCooldowns[s] = 1.15f; ctx.dealBossOrMinionDmg(26, sx, sy, 0x2u);
+            ctx.boss.shockNearestMinion(18, sx, sy, ctx.bus, ctx.bossAccum); break;
         case data::TablePieceKind::EmpEmitter:
-            ctx.socketCooldowns[s] = 1.50f;
+            ctx.socketCooldowns[s] = 1.40f;
             ctx.boss.damageAllBarriers(1, ctx.bus, ctx.bossAccum);
-            ctx.boss.shockNearestMinion(14, sx, sy, ctx.bus, ctx.bossAccum); break;
+            ctx.boss.shockNearestMinion(16, sx, sy, ctx.bus, ctx.bossAccum); break;
         case data::TablePieceKind::PlasmaTurret:
-            ctx.socketCooldowns[s] = 2.50f; ctx.dealBossOrMinionDmg(18, sx, sy, 0x1u); break;
+            ctx.socketCooldowns[s] = 2.40f; ctx.dealBossOrMinionDmg(20, sx, sy, 0x1u); break;
         case data::TablePieceKind::MortarPad:
-            ctx.socketCooldowns[s] = 0.65f;
-            if ((++ctx.socketCounters[s] % 3) == 0) ctx.dealBossOrMinionDmg(40, sx, sy, 0x4u);
-            else ctx.addXpScaled(4);
+            ctx.socketCooldowns[s] = 0.60f;
+            if ((++ctx.socketCounters[s] % 3) == 0) ctx.dealBossOrMinionDmg(44, sx, sy, 0x4u);
+            else ctx.addXpScaled(6);
             break;
         case data::TablePieceKind::LaserPrism:
-            ctx.socketCooldowns[s] = 1.80f; ctx.dealBossOrMinionDmg(28, sx, sy, 0x1u); break;
+            ctx.socketCooldowns[s] = 1.70f; ctx.dealBossOrMinionDmg(30, sx, sy, 0x1u); break;
         case data::TablePieceKind::FrostCoil:
-            ctx.socketCooldowns[s] = 2.00f; ctx.boss.applySlow(0.75f, 2.5f); break;
+            ctx.socketCooldowns[s] = 2.00f; ctx.boss.applySlow(0.75f, 2.6f); break;
         case data::TablePieceKind::PrismSplitter:
             ctx.socketCooldowns[s] = 7.00f;
             if (ctx.world.activeBallCount() < cfg::kMaxBalls) {
@@ -200,66 +204,79 @@ void triggerSocketPiece(int s, data::TablePieceKind pk, int ballIdx, bool allowE
             }
             break;
         case data::TablePieceKind::PinCushion:
-            ctx.socketCooldowns[s] = 0.45f;
-            if (hasBall) ctx.world.boostBallVelocity(ballIdx, -nx, -ny, 2.1f, 0.95f);
-            ctx.world.addCombo(1, 2.6f); break;
+            ctx.socketCooldowns[s] = 0.50f;
+            if (hasBall) ctx.world.launchBallVelocity(ballIdx, -nx * 11.5f, std::min(-6.5f, -ny * 11.5f));
+            ctx.world.addCombo(1, 3.2f); ctx.addXpScaled(6);
+            ctx.dealBossOrMinionDmg(14, sx, sy, 0x2u); break;
         case data::TablePieceKind::WarpNode:
-            ctx.socketCooldowns[s] = 4.00f;
+            ctx.socketCooldowns[s] = 3.80f;
             if (hasBall) ctx.world.warpBallTo(ballIdx, 119.0f, 54.0f, ctx.rng.rangeFloat(-2.5f, 2.5f), 2.0f);
             break;
         case data::TablePieceKind::Repulsor:
-            ctx.socketCooldowns[s] = 1.40f;
-            if (hasBall) ctx.world.boostBallVelocity(ballIdx, 0.0f, -1.0f, 2.4f, 0.95f);
-            ctx.addXpScaled(5); break;
-        case data::TablePieceKind::MagnetPost:
-            ctx.socketCooldowns[s] = 0.90f;
-            if (hasBall && ctx.boss.hasActiveBossHull()) {
-                const float dx = ctx.boss.xPx() - sx, dy = ctx.boss.yPx() - sy;
-                const float len = std::max(1.0f, std::hypot(dx, dy));
-                ctx.world.boostBallVelocity(ballIdx, dx / len, dy / len, 2.0f, 0.95f);
+            ctx.socketCooldowns[s] = 1.10f;
+            if (hasBall) {
+                const float toCenter = std::max(-3.5f, std::min(3.5f, (table.centerlineX - ctx.world.ball(ballIdx).xPx) * 0.045f));
+                ctx.world.launchBallVelocity(ballIdx, toCenter, -13.5f);
             }
-            break;
+            ctx.world.addCombo(1, 3.0f); ctx.addXpScaled(8); break;
+        case data::TablePieceKind::MagnetPost:
+            ctx.socketCooldowns[s] = 0.85f;
+            if (hasBall) {
+                float tx = table.centerlineX, ty = 92.0f;
+                if (ctx.boss.hasActiveBossHull()) {
+                    tx = ctx.boss.xPx(); ty = ctx.boss.yPx();
+                } else if (table.rampCount > 0 && table.ramps[0].enabled) {
+                    tx = table.ramps[0].entryCenterPx.x; ty = table.ramps[0].entryCenterPx.y;
+                }
+                const float dx = tx - sx, dy = ty - sy;
+                const float len = std::max(1.0f, std::hypot(dx, dy));
+                ctx.world.launchBallVelocity(ballIdx, (dx / len) * 12.8f, (dy / len) * 12.8f);
+            }
+            ctx.addXpScaled(5); break;
         case data::TablePieceKind::PhaseGate:
-            ctx.socketCooldowns[s] = 0.90f;
-            if (hasBall) ctx.world.boostBallVelocity(ballIdx, nx, ny, 1.2f, 0.95f);
-            ctx.addCharge(0.08f); break;
+            ctx.socketCooldowns[s] = 0.85f;
+            if (hasBall) {
+                const float boostSpd = std::max(11.0f, std::min(ctx.world.tuning().ballMaxSpeedMps * 0.90f, cfg::pxToM(spd) + 3.2f));
+                ctx.world.launchBallVelocity(ballIdx, nx * boostSpd, ny * boostSpd);
+            }
+            ctx.addCharge(0.16f); break;
         case data::TablePieceKind::ComboBeacon:
-            ctx.socketCooldowns[s] = 1.50f; ctx.world.addCombo(1, 4.0f); break;
+            ctx.socketCooldowns[s] = 1.35f; ctx.world.addCombo(2, 4.5f); ctx.addXpScaled(5); break;
         case data::TablePieceKind::ShieldCap:
-            ctx.socketCooldowns[s] = 0.80f;
-            if ((++ctx.socketCounters[s] % 4) == 0) {
-                ctx.world.setKickbackArmed(true); ctx.world.triggerCenterPost(6.0f, ctx.bus);
+            ctx.socketCooldowns[s] = 0.75f;
+            if ((++ctx.socketCounters[s] % 3) == 0) {
+                ctx.world.addKickbackCharge(1); ctx.world.triggerCenterPost(7.0f, ctx.bus);
             }
             break;
         case data::TablePieceKind::HiveBeacon:
-            ctx.socketCooldowns[s] = 0.65f;
-            if ((++ctx.socketCounters[s] % 5) == 0) ctx.dealBossOrMinionDmg(18, sx, sy, 0x2u);
+            ctx.socketCooldowns[s] = 0.60f;
+            if ((++ctx.socketCounters[s] % 4) == 0) ctx.dealBossOrMinionDmg(22, sx, sy, 0x2u);
             break;
         case data::TablePieceKind::GoldAnvil:
             ctx.socketCooldowns[s] = 1.30f; ctx.addCoinsScaled(2); break;
         case data::TablePieceKind::XpSiphon:
-            ctx.socketCooldowns[s] = 1.20f; ctx.addXpScaled(4); break;
+            ctx.socketCooldowns[s] = 1.00f; ctx.addXpScaled(8); break;
         case data::TablePieceKind::AegisBumper:
-            ctx.socketCooldowns[s] = 1.60f;
-            if (hasBall) ctx.world.boostBallVelocity(ballIdx, -nx, -1.0f, 1.8f, 0.95f);
-            ctx.world.addBallSaveTime(2.5f); break;
+            ctx.socketCooldowns[s] = 1.40f;
+            if (hasBall) ctx.world.launchBallVelocity(ballIdx, -nx * 8.5f, -11.5f);
+            ctx.world.addBallSaveTime(3.0f); ctx.world.addKickbackCharge(1); break;
         case data::TablePieceKind::BloodAltar:
-            ctx.socketCooldowns[s] = 1.50f; ctx.addXpScaled(6); break;
+            ctx.socketCooldowns[s] = 1.40f; ctx.addXpScaled(8); break;
         case data::TablePieceKind::CursedIdol:
-            ctx.socketCooldowns[s] = 1.40f; ctx.addXpScaled(10); break;
+            ctx.socketCooldowns[s] = 1.30f; ctx.addXpScaled(12); break;
         case data::TablePieceKind::VaultPress:
-            ctx.socketCooldowns[s] = 1.80f;
+            ctx.socketCooldowns[s] = 1.70f;
             if (ctx.isEncounterOrBoss && ctx.run.coins >= 5) {
-                ctx.run.coins -= 5; ctx.dealBossOrMinionDmg(45, sx, sy, 0x4u);
+                ctx.run.coins -= 5; ctx.dealBossOrMinionDmg(48, sx, sy, 0x4u);
             }
             break;
         case data::TablePieceKind::ChronoDial:
-            ctx.socketCooldowns[s] = 1.60f; ctx.addCharge(0.06f); break;
+            ctx.socketCooldowns[s] = 1.50f; ctx.addCharge(0.14f); break;
         case data::TablePieceKind::Singularity:
-            ctx.socketCooldowns[s] = 3.50f; ctx.dealBossOrMinionDmg(55, sx, sy, 0x4u);
-            ctx.boss.executeAllMinions(12, ctx.bus, ctx.bossAccum); break;
+            ctx.socketCooldowns[s] = 3.20f; ctx.dealBossOrMinionDmg(58, sx, sy, 0x4u);
+            ctx.boss.executeAllMinions(14, ctx.bus, ctx.bossAccum); break;
         case data::TablePieceKind::SovereignCore:
-            ctx.socketCooldowns[s] = 2.00f;
+            ctx.socketCooldowns[s] = 1.90f;
             if (allowEcho) {
                 const int l = (s + cfg::kMaxSockets - 1) % cfg::kMaxSockets;
                 const int r = (s + 1) % cfg::kMaxSockets;

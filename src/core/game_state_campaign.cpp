@@ -88,17 +88,28 @@ bool GameState::applyRouletteChoice(int optIdx, bool isFreeSpin, PinballWorld& w
     prepareFloorLaunch(world, biome, static_cast<data::FloorMutatorId>(r.currentMutatorId),
                        r.floorNum, r.activeFloorVariant);
 
+    bool hasPiece = false;
+    for (int s = 0; s < cfg::kMaxSockets; ++s) {
+        if (r.socketPieces[s] != 0) { hasPiece = true; break; }
+    }
+
     const auto enc = static_cast<data::FloorEncounterKind>(r.encounterKind);
     if (enc == data::FloorEncounterKind::SurvivalGauntlet ||
         enc == data::FloorEncounterKind::VaultHeist ||
         enc == data::FloorEncounterKind::MinionSiege) {
         enterFloorEncounter(world, boss, bus);
+        relocatingSockets_ = hasPiece;
+        relocateFromSocket_ = -1;
         return true;
     }
 
     r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
+    relocatingSockets_ = hasPiece;
+    relocateFromSocket_ = -1;
     const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
-    setStatus(isFreeSpin ? "SPUN F%d %s:%s" : "F%d %s:%s", r.floorNum, data::biomeShortName(biome), mut.name);
+    setStatus(hasPiece ? "NEW BOARD! MOVE/DEL PIECES"
+                       : (isFreeSpin ? "SPUN F%d %s:%s" : "F%d %s:%s"),
+              r.floorNum, data::biomeShortName(biome), mut.name);
     bus.push({EventType::CardCast, 119.0f, 180.0f, 1.1f, 0, static_cast<uint8_t>(isFreeSpin ? 1 : 0)});
     snapshotLaunchCheckpoint();
     return true;
@@ -355,6 +366,7 @@ void GameState::handleRunDefeat() {
 }
 
 } // namespace core
+
 
 
 

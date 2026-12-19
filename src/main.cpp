@@ -171,7 +171,7 @@ int main() {
             }
         }
 
-        const bool activePlay = deckUi->isInRun() && gameState.isPlayablePhase() && !devMenu.isOpen();
+        const bool activePlay = deckUi->isInRun() && gameState.isPlayablePhase() && !devMenu.isOpen() && !gameState.isSocketOverlayActive();
         core::PinballInput input{};
         if (settings.flipperMap == core::FlipperMap::DpadAndFace) {
             input.leftFlipper = (kHeld & (KEY_DLEFT | KEY_L | KEY_ZL)) != 0;
@@ -310,14 +310,14 @@ int main() {
         if (gameState.run().xp < xpCounter.displayed()) xpCounter.setImmediate(gameState.run().xp);
         xpCounter.target = gameState.run().xp;
         xpCounter.step(dt);
-        renderer.updateCamera(*world, tuning, dt, deckUi->isInRun() && gameState.isPlacingSocketPiece(), attract);
+        renderer.updateCamera(*world, tuning, dt, deckUi->isInRun() && gameState.isSocketOverlayActive(), attract);
 
         plat::TopHudInfo hud{};
         hud.floorNum = attract ? 1 : gameState.run().floorNum;
         hud.displayedXp = attract ? 0 : xpCounter.displayed();
         hud.sfxReady = sfxReady;
         hud.magnetActive = !attract && gameState.isMagnetActive();
-        hud.buildPhaseActive = deckUi->isInRun() && gameState.isPlacingSocketPiece();
+        hud.buildPhaseActive = deckUi->isInRun() && gameState.isSocketOverlayActive();
         hud.diveHold01 = diveHold01;
         hud.coins = attract ? 0 : gameState.run().coins;
         hud.dread01 = attract ? 0.0f : gameState.dread01();
@@ -372,3 +372,6 @@ int main() {
     gfx.shutdown();
     return 0;
 }
+
+
+

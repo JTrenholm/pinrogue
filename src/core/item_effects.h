@@ -32,6 +32,9 @@ struct RunComputedStats {
     int maxHullHearts = 3;
     int cursedCount = 0;
     int mountedSocketCount = 0;
+    float cardPowerMult = 1.0f;
+    float cardEchoChance01 = 0.0f;
+    int bonusKickbackLevels = 0;
 };
 
 struct ItemActionContext {
@@ -51,6 +54,7 @@ struct ItemActionContext {
     float& magnetTimer;
     float& bulletTimeTimer;
     float& floatTimer;
+    float& cardPowerBonus01;
     bool& overclockActive;
     uint16_t& lastCastCardId;
     bool& warpAnchorUsedFloor;
@@ -89,3 +93,5 @@ void triggerSocketPiece(int socketIdx, data::TablePieceKind pk, int ballIdx,
 void stepAutoSockets(float dtSec, ItemActionContext& ctx);
 
 } // namespace core
+
+

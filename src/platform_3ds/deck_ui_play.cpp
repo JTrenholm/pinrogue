@@ -70,20 +70,29 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                          core::BossSystem& boss, cfg::TuningConfig& tuning,
                          core::EventBus& bus, core::Rng& rng, DeckActions& act) {
     const core::RunPhase ph = state.phase();
-    const bool placing = state.isPlacingSocketPiece();
-    if (ph != lastPhase_ || placing != lastPlacingSocket_) {
-        lastPhase_ = ph; lastPlacingSocket_ = placing;
+    const bool sockOverlay = state.isSocketOverlayActive();
+    if (ph != lastPhase_ || sockOverlay != lastPlacingSocket_) {
+        lastPhase_ = ph; lastPlacingSocket_ = sockOverlay;
         inspectingDeck_ = false; waitTouchRelease_ = true; menuCursor_ = 0;
-        if (placing) syncDynamicSockets(world);
+        if (sockOverlay) syncDynamicSockets(world);
         return;
     }
 
-    if (placing) {
+    if (sockOverlay) {
         syncDynamicSockets(world);
+        const bool reloc = state.isRelocatingSockets();
         const int n = std::max(1, socketMapCount_);
-        const int total = n + 1;
-        menuCursor_ = std::max(0, std::min(n, menuCursor_));
-        if (kDown & KEY_B) { state.cancelPendingSocketPiece(bus); return; }
+        const int total = reloc ? (n + 2) : (n + 1);
+        menuCursor_ = std::max(0, std::min(total - 1, menuCursor_));
+        if (kDown & KEY_B) {
+            if (reloc) state.finishRelocateSockets(bus);
+            else state.cancelPendingSocketPiece(bus);
+            return;
+        }
+        if (reloc && (kDown & KEY_X)) {
+            state.deleteRelocateSocket(menuCursor_, bus);
+            return;
+        }
         if (kDown & (KEY_DLEFT | KEY_DUP)) {
             menuCursor_ = (menuCursor_ + total - 1) % total;
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
@@ -92,16 +101,34 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
         }
         if (kDown & KEY_A) {
-            if (menuCursor_ < n) state.placePendingSocketPiece(menuCursor_, world, bus, rng);
-            else state.cancelPendingSocketPiece(bus);
+            if (menuCursor_ < n) {
+                if (reloc) state.selectRelocateSocket(menuCursor_, world, bus);
+                else state.placePendingSocketPiece(menuCursor_, world, bus, rng);
+            } else if (reloc && menuCursor_ == n) {
+                state.deleteRelocateSocket(state.relocateSelectedSocket(), bus);
+            } else if (reloc) {
+                state.finishRelocateSockets(bus);
+            } else {
+                state.cancelPendingSocketPiece(bus);
+            }
             return;
         }
         for (int i = 0; i < n; ++i) {
             if (socketBtns_[i].update(touchDown, tx, ty, dtSec)) {
-                state.placePendingSocketPiece(i, world, bus, rng); return;
+                menuCursor_ = i;
+                if (reloc) state.selectRelocateSocket(i, world, bus);
+                else state.placePendingSocketPiece(i, world, bus, rng);
+                return;
             }
         }
-        if (cancelSocketBtn_.update(touchDown, tx, ty, dtSec)) state.cancelPendingSocketPiece(bus);
+        if (reloc) {
+            secondaryBtn_.x = 14.0f; secondaryBtn_.y = 190.0f; secondaryBtn_.w = 138.0f; secondaryBtn_.h = 34.0f;
+            primaryBtn_.x = 160.0f; primaryBtn_.y = 190.0f; primaryBtn_.w = 146.0f; primaryBtn_.h = 34.0f;
+            if (secondaryBtn_.update(touchDown, tx, ty, dtSec)) state.deleteRelocateSocket(menuCursor_, bus);
+            else if (primaryBtn_.update(touchDown, tx, ty, dtSec)) state.finishRelocateSockets(bus);
+        } else if (cancelSocketBtn_.update(touchDown, tx, ty, dtSec)) {
+            state.cancelPendingSocketPiece(bus);
+        }
         return;
     }
 
@@ -203,36 +230,37 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                 return;
             }
         } else {
-            // Shop cursor: 0..3 offers, 4..6 utils (REROLL/HULL/MK2), 7=+6DMG, 8=ROULETTE
-            menuCursor_ = std::max(0, std::min(8, menuCursor_));
+            // Shop cursor: 0..3 offers, 4..7 utils (REROLL/HULL/KICK+/MK2), 8=+6DMG, 9=ROULETTE
+            menuCursor_ = std::max(0, std::min(9, menuCursor_));
             if (kDown & KEY_DLEFT) {
                 if (menuCursor_ < 4) menuCursor_ = (menuCursor_ + 3) % 4;
-                else if (menuCursor_ < 7) menuCursor_ = 4 + ((menuCursor_ - 4 + 2) % 3);
-                else menuCursor_ = (menuCursor_ == 7) ? 8 : 7;
+                else if (menuCursor_ < 8) menuCursor_ = 4 + ((menuCursor_ - 4 + 3) % 4);
+                else menuCursor_ = (menuCursor_ == 8) ? 9 : 8;
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
             } else if (kDown & KEY_DRIGHT) {
                 if (menuCursor_ < 4) menuCursor_ = (menuCursor_ + 1) % 4;
-                else if (menuCursor_ < 7) menuCursor_ = 4 + ((menuCursor_ - 4 + 1) % 3);
-                else menuCursor_ = (menuCursor_ == 7) ? 8 : 7;
+                else if (menuCursor_ < 8) menuCursor_ = 4 + ((menuCursor_ - 4 + 1) % 4);
+                else menuCursor_ = (menuCursor_ == 8) ? 9 : 8;
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
             } else if (kDown & KEY_DDOWN) {
-                if (menuCursor_ < 4) menuCursor_ = (menuCursor_ == 0) ? 4 : ((menuCursor_ <= 2) ? 5 : 6);
-                else if (menuCursor_ < 7) menuCursor_ = (menuCursor_ == 4) ? 7 : 8;
-                else menuCursor_ = (menuCursor_ == 7) ? 0 : 3;
+                if (menuCursor_ < 4) menuCursor_ = 4 + menuCursor_;
+                else if (menuCursor_ < 8) menuCursor_ = (menuCursor_ < 6) ? 8 : 9;
+                else menuCursor_ = (menuCursor_ == 8) ? 0 : 3;
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
             } else if (kDown & KEY_DUP) {
-                if (menuCursor_ < 4) menuCursor_ = (menuCursor_ < 2) ? 7 : 8;
-                else if (menuCursor_ < 7) menuCursor_ = (menuCursor_ == 4) ? 0 : ((menuCursor_ == 5) ? 1 : 3);
-                else menuCursor_ = (menuCursor_ == 7) ? 4 : 6;
+                if (menuCursor_ < 4) menuCursor_ = (menuCursor_ < 2) ? 8 : 9;
+                else if (menuCursor_ < 8) menuCursor_ = menuCursor_ - 4;
+                else menuCursor_ = (menuCursor_ == 8) ? 4 : 7;
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
             }
-            if (kDown & KEY_B) { menuCursor_ = 8; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+            if (kDown & KEY_B) { menuCursor_ = 9; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
             if (kDown & KEY_A) {
                 if (menuCursor_ < 4) state.buyShopOption(menuCursor_, bus);
                 else if (menuCursor_ == 4) state.rerollShopOffers(bus, rng);
                 else if (menuCursor_ == 5) state.buyShopHullPatch(bus);
-                else if (menuCursor_ == 6) state.buyShopMk2Upgrade(bus);
-                else if (menuCursor_ == 7) state.buyShopBonusUpgrade(bus);
+                else if (menuCursor_ == 6) state.buyShopKickbackUpgrade(bus);
+                else if (menuCursor_ == 7) state.buyShopMk2Upgrade(bus);
+                else if (menuCursor_ == 8) state.buyShopBonusUpgrade(bus);
                 else state.enterBoardRoulette(bus, rng);
                 return;
             }
@@ -255,13 +283,14 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
             }
         }
         if (!isDraft) {
-            for (int u = 0; u < 3; ++u) {
-                shopUtilBtns_[u].x = 10.0f + static_cast<float>(u) * 102.0f;
-                shopUtilBtns_[u].y = 156.0f; shopUtilBtns_[u].w = 96.0f; shopUtilBtns_[u].h = 26.0f;
+            for (int u = 0; u < 4; ++u) {
+                shopUtilBtns_[u].x = 10.0f + static_cast<float>(u) * 76.0f;
+                shopUtilBtns_[u].y = 156.0f; shopUtilBtns_[u].w = 72.0f; shopUtilBtns_[u].h = 26.0f;
                 if (shopUtilBtns_[u].update(touchDown, tx, ty, dtSec)) {
                     menuCursor_ = 4 + u;
                     if (u == 0) state.rerollShopOffers(bus, rng);
                     else if (u == 1) state.buyShopHullPatch(bus);
+                    else if (u == 2) state.buyShopKickbackUpgrade(bus);
                     else state.buyShopMk2Upgrade(bus);
                     return;
                 }
@@ -336,7 +365,7 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
         case AppScreen::Settings:   drawSettingsScreen(gfx, font, settings); break;
         case AppScreen::Pause:      drawPauseScreen(gfx, font); break;
         case AppScreen::InRun: {
-            if (state.isPlacingSocketPiece()) { drawSocketBlueprintScreen(gfx, font, state); break; }
+            if (state.isSocketOverlayActive()) { drawSocketBlueprintScreen(gfx, font, state); break; }
             if (state.isFreePlay()) { drawFreePlayDeck(gfx, font, state); break; }
             const core::RunPhase ph = state.phase();
             const auto& r = state.run();
@@ -366,26 +395,32 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
                     std::snprintf(sub, sizeof(sub), "C:%d  LEG:%d  HULL:%d",
                                   static_cast<int>(r.coins), leg, static_cast<int>(r.bossHullHearts));
                     drawOffersScreen(gfx, font, state, "CRYPT SHOP", sub, true, false, true);
-                    char rrLbl[18]{}, dmgLbl[24]{};
+                    char rrLbl[16]{}, kbLbl[16]{}, dmgLbl[24]{};
                     const int rrCost = state.shopRerollCost();
-                    std::snprintf(rrLbl, sizeof(rrLbl), "REROLL %dC", rrCost);
-                    drawRunBox(gfx, font, 10.0f, 156.0f, 96.0f, 26.0f, rrLbl,
+                    std::snprintf(rrLbl, sizeof(rrLbl), "RR %dC", rrCost);
+                    drawRunBox(gfx, font, 10.0f, 156.0f, 72.0f, 26.0f, rrLbl,
                                sprites_panel_9slice_idx, (r.coins >= rrCost) ? pal::kCyanHi : pal::kSteelMid);
-                    drawRunBox(gfx, font, 112.0f, 156.0f, 96.0f, 26.0f, "HULL 75C",
+                    drawRunBox(gfx, font, 86.0f, 156.0f, 72.0f, 26.0f, "HULL 75C",
                                sprites_panel_9slice_idx, (r.coins >= 75) ? pal::kGoldHi : pal::kSteelMid);
-                    const bool mk2Ok = state.canBuyShopMk2() && (r.coins >= 90);
-                    drawRunBox(gfx, font, 214.0f, 156.0f, 96.0f, 26.0f,
-                               state.canBuyShopMk2() ? "MK II 90C" : "MK II MAX",
+                    const int kbCost = state.shopKickbackCost();
+                    const bool kbOk = state.canBuyShopKickback() && (r.coins >= kbCost);
+                    if (state.canBuyShopKickback()) std::snprintf(kbLbl, sizeof(kbLbl), "KCK%d %dC", state.shopKickbackLevel() + 2, kbCost);
+                    else std::snprintf(kbLbl, sizeof(kbLbl), "KCK MAX");
+                    drawRunBox(gfx, font, 162.0f, 156.0f, 72.0f, 26.0f, kbLbl,
+                               sprites_panel_9slice_idx, kbOk ? pal::kCyanBright : pal::kSteelMid);
+                    const bool mk2Ok = state.canBuyShopMk2() && (r.coins >= 65);
+                    drawRunBox(gfx, font, 238.0f, 156.0f, 72.0f, 26.0f,
+                               state.canBuyShopMk2() ? "MK2 65C" : "MK2 MAX",
                                sprites_panel_9slice_idx, mk2Ok ? pal::kGoldHi : pal::kSteelMid);
                     std::snprintf(dmgLbl, sizeof(dmgLbl), "+6 DMG (%dC)", state.shopDmgCost());
                     drawRunBox(gfx, font, 10.0f, 187.0f, 146.0f, 34.0f, dmgLbl, sprites_panel_9slice_idx, pal::kAmber);
                     drawRunBox(gfx, font, 164.0f, 187.0f, 146.0f, 34.0f, "NEXT: ROULETTE",
                                sprites_panel_gold_9slice_idx, pal::kGoldHi);
-                    if (menuCursor_ >= 4 && menuCursor_ <= 6) {
-                        drawFocusOutline(gfx, 10.0f + static_cast<float>(menuCursor_ - 4) * 102.0f, 156.0f, 96.0f, 26.0f, 0.80f);
-                    } else if (menuCursor_ == 7) {
-                        drawFocusOutline(gfx, 10.0f, 187.0f, 146.0f, 34.0f, 0.80f);
+                    if (menuCursor_ >= 4 && menuCursor_ <= 7) {
+                        drawFocusOutline(gfx, 10.0f + static_cast<float>(menuCursor_ - 4) * 76.0f, 156.0f, 72.0f, 26.0f, 0.80f);
                     } else if (menuCursor_ == 8) {
+                        drawFocusOutline(gfx, 10.0f, 187.0f, 146.0f, 34.0f, 0.80f);
+                    } else if (menuCursor_ == 9) {
                         drawFocusOutline(gfx, 164.0f, 187.0f, 146.0f, 34.0f, 0.80f);
                     }
                 }
@@ -399,3 +434,8 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
 }
 
 } // namespace plat
+
+
+
+
+

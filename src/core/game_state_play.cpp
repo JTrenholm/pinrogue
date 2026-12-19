@@ -37,13 +37,11 @@ void GameState::checkChallengesAndPersist() {
 }
 
 void GameState::addChargeAll(float delta, const PinballWorld& world) {
-    const ActiveRunSave& r = run();
+    if (delta <= 0.0f) return;
     const RunComputedStats st = computeStats(world);
-    const int count = std::min<int>(r.handCardCount, data::kMaxHandCards);
-    for (int i = 0; i < count; ++i) {
-        const float mk2 = ((r.handCardUpgradedMask & (1u << i)) != 0u) ? 1.18f : 1.0f;
-        handCharge01_[i] = std::min(1.0f, handCharge01_[i] + delta * st.chargeRateMult * mk2);
-    }
+    cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + delta * 0.25f * st.chargeRateMult);
+    const int count = std::min<int>(run().handCardCount, data::kMaxHandCards);
+    for (int i = 0; i < count; ++i) handCharge01_[i] = 1.0f;
 }
 
 void GameState::addXp(int rawXp, const PinballWorld& world) {
@@ -126,6 +124,8 @@ void GameState::applyPhysicsModifiers(PinballWorld& world, const cfg::TuningConf
         }
     }
     world.setBallDensityScale(starter.densityScale * (heavy ? 1.35f : 1.0f));
+    const int kbMax = std::min(3, 1 + shopKickbackLevel() + st.bonusKickbackLevels);
+    world.setMaxKickbackCharges(kbMax);
 }
 
 void GameState::stepMountedSockets(float dtSec, PinballWorld& world, BossSystem& boss,
@@ -142,7 +142,7 @@ void GameState::stepMountedSockets(float dtSec, PinballWorld& world, BossSystem&
         if (pk == data::TablePieceKind::None || socketCooldowns_[s] > 0.0f) continue;
 
         const float sx = table.sockets[s].x, sy = table.sockets[s].y;
-        const float range = (pk == data::TablePieceKind::GravWell || pk == data::TablePieceKind::Singularity) ? 24.0f : 15.0f;
+        const float range = (pk == data::TablePieceKind::GravWell || pk == data::TablePieceKind::Repulsor || pk == data::TablePieceKind::Singularity) ? 26.0f : 19.0f;
         for (int b = 0; b < world.maxBalls(); ++b) {
             const BallSnapshot& ball = world.ball(b);
             if (!ball.active || !ball.inPlayfield || ball.captured || ball.onRail || ball.rescuing) continue;
@@ -168,6 +168,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
     magnetTimer_ = std::max(0.0f, magnetTimer_ - dtSec);
     bulletTimeTimer_ = std::max(0.0f, bulletTimeTimer_ - dtSec);
     floatTimer_ = std::max(0.0f, floatTimer_ - dtSec);
+    cardCastCooldown_ = std::max(0.0f, cardCastCooldown_ - dtSec);
     plasmaAoeCd_ = std::max(0.0f, plasmaAoeCd_ - dtSec);
     flipProcCd_ = std::max(0.0f, flipProcCd_ - dtSec);
     bossHitProcCd_ = std::max(0.0f, bossHitProcCd_ - dtSec);
@@ -368,6 +369,10 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 }
 
 } // namespace core
+
+
+
+
 
 
 

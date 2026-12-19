@@ -33,8 +33,8 @@ void DeckUi::init(bool showWireframes, const core::UserSettings& settings) {
         offerBtns_[i].init(14.0f + static_cast<float>(i % 3) * 102.0f, 40.0f, 88.0f, 110.0f,
                            "", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
     }
-    for (int i = 0; i < 3; ++i) {
-        shopUtilBtns_[i].init(10.0f + static_cast<float>(i) * 102.0f, 156.0f, 96.0f, 26.0f,
+    for (int i = 0; i < 4; ++i) {
+        shopUtilBtns_[i].init(10.0f + static_cast<float>(i) * 76.0f, 156.0f, 72.0f, 26.0f,
                               "", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     }
     rouletteBtns_[0].init(12.0f, 50.0f, 144.0f, 118.0f, "", sprites_panel_9slice_idx, 1, pal::kCyanHi);
@@ -337,3 +337,4 @@ void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font) const 
 }
 
 } // namespace plat
+

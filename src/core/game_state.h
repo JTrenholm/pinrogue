@@ -64,8 +64,12 @@ public:
     bool rerollShopOffers(EventBus& bus, Rng& rng);
     bool buyShopHullPatch(EventBus& bus);
     bool buyShopMk2Upgrade(EventBus& bus);
+    bool buyShopKickbackUpgrade(EventBus& bus);
     int shopRerollCost() const;
     int roulettePickCost() const;
+    int shopKickbackLevel() const;
+    int shopKickbackCost() const;
+    bool canBuyShopKickback() const;
     bool canBuyShopMk2() const;
     int maxHullHearts(const PinballWorld& world) const;
     void enterBoardRoulette(EventBus& bus, Rng& rng);
@@ -73,10 +77,16 @@ public:
     void spinFreeRoulette(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
 
     bool isPlacingSocketPiece() const { return pendingSocket_.active; }
+    bool isRelocatingSockets() const { return relocatingSockets_; }
+    bool isSocketOverlayActive() const { return pendingSocket_.active || relocatingSockets_; }
+    int relocateSelectedSocket() const { return relocateFromSocket_; }
     uint16_t pendingSocketItemId() const { return pendingSocket_.itemId; }
     const char* pendingSocketPieceName() const;
     bool placePendingSocketPiece(int socketIdx, PinballWorld& world, EventBus& bus, Rng& rng);
     void cancelPendingSocketPiece(EventBus& bus);
+    bool selectRelocateSocket(int socketIdx, PinballWorld& world, EventBus& bus);
+    bool deleteRelocateSocket(int socketIdx, EventBus& bus);
+    void finishRelocateSockets(EventBus& bus);
 
     void debugJumpToBoss(PinballWorld& world, BossSystem& boss, EventBus& bus);
     void debugJumpToFinalBoss(bool hardMode, PinballWorld& world, BossSystem& boss,
@@ -108,6 +118,8 @@ public:
     bool isMagnetActive() const { return magnetTimer_ > 0.0f; }
     float physicsTimeScale() const { return (bulletTimeTimer_ > 0.0f) ? 0.55f : 1.0f; }
     int cardShards() const { return cardShards_; }
+    float cardCastCooldown() const { return cardCastCooldown_; }
+    float cardPowerBonus01() const { return cardPowerBonus01_; }
     const char* statusLine() const { return statusLine_; }
 
     data::FloorEncounterKind activeEncounterKind() const;
@@ -197,6 +209,10 @@ private:
     float magnetTimer_ = 0.0f;
     float bulletTimeTimer_ = 0.0f;
     float floatTimer_ = 0.0f;
+    float cardCastCooldown_ = 0.0f;
+    float cardPowerBonus01_ = 0.0f;
+    bool relocatingSockets_ = false;
+    int relocateFromSocket_ = -1;
     float plasmaAoeCd_ = 0.0f;
     float flipProcCd_ = 0.0f;
     float bossHitProcCd_ = 0.0f;
@@ -238,6 +254,10 @@ private:
 };
 
 } // namespace core
+
+
+
+
 
 
 

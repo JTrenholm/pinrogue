@@ -71,7 +71,7 @@ void PinballWorld::reset() {
     rampClearedCount_ = 0;
     rampKickbackCounter_ = 0;
     centerPostTimer_ = 0.0f;
-    kickbackArmed_ = true;
+    kickbackCharges_ = maxKickbackCharges_;
     kickbackCooldown_ = 0.0f;
     kickbackFlashTimer_ = 0.0f;
     lockedBalls_ = 0;
@@ -183,7 +183,7 @@ int PinballWorld::spawnBall(float xPx, float yPx, BallType type, float vxMps, fl
     bs.inPlayfield = !shooterTarget;
     bs.canBallSave = (type == BallType::Mini) ? false : canBallSave;
     if (wasEmpty && !bs.inPlayfield) {
-        kickbackArmed_ = true;
+        kickbackCharges_ = maxKickbackCharges_;
     }
 
     BallSnapshot& snap = ballSnaps_[slot];
@@ -275,7 +275,20 @@ void PinballWorld::addBallSaveTime(float sec) {
     ballSaveTimer_ = std::min(12.0f, ballSaveTimer_ + sec);
 }
 
-void PinballWorld::setKickbackArmed(bool armed) { kickbackArmed_ = armed; }
+void PinballWorld::setKickbackArmed(bool armed) {
+    kickbackCharges_ = armed ? std::max(kickbackCharges_, 1) : 0;
+}
+void PinballWorld::setMaxKickbackCharges(int maxCharges) {
+    maxKickbackCharges_ = std::max(1, std::min(3, maxCharges));
+    kickbackCharges_ = std::min(kickbackCharges_, maxKickbackCharges_);
+}
+void PinballWorld::addKickbackCharge(int delta) {
+    if (delta <= 0) return;
+    kickbackCharges_ = std::min(maxKickbackCharges_, kickbackCharges_ + delta);
+}
+void PinballWorld::refillKickbackCharges() {
+    kickbackCharges_ = maxKickbackCharges_;
+}
 void PinballWorld::triggerCenterPost(float durationSec, EventBus& bus) { raiseCenterPost(durationSec, bus); }
 void PinballWorld::setFlipperSpeedScale(float scale) { flipperSpeedScale_ = std::max(0.45f, std::min(1.25f, scale)); }
 void PinballWorld::setComboDecayScale(float scale) { comboDecayScale_ = std::max(0.5f, std::min(2.5f, scale)); }
@@ -313,3 +326,5 @@ void PinballWorld::destroyBallSlot(int idx) {
 }
 
 } // namespace core
+
+

@@ -193,8 +193,8 @@ void execCardBody(int handIdx, const data::ItemDef& def, float mk2, bool allowMi
                     return;
                 }
             }
-            ctx.addCharge(0.35f, handIdx);
-            ctx.setStatusFmt("ECHO: +35%% CHARGE");
+            ctx.addCharge(0.55f, handIdx);
+            ctx.setStatusFmt("ECHO: +45%% EMPOWER!");
             break;
         case data::EffectOp::CardExecuteMinions: {
             const int k = ctx.boss.executeAllMinions(scaleI(def.valueA), ctx.bus, ctx.bossAccum);
@@ -212,9 +212,9 @@ void execCardBody(int handIdx, const data::ItemDef& def, float mk2, bool allowMi
             break;
         }
         case data::EffectOp::CardChargeAll:
-            ctx.addCharge((def.valueA * 0.01f) * mk2, handIdx);
+            ctx.addCharge((def.valueA * 0.012f) * mk2, handIdx);
             if (def.valueB > 0.0f) ctx.run.dread01 = std::min(0.95f, ctx.run.dread01 + def.valueB * 0.01f);
-            ctx.setStatusFmt("CHARGED HAND +%.0f%%!", def.valueA);
+            ctx.setStatusFmt("EMPOWERED NEXT CARD!");
             break;
         case data::EffectOp::CardHullPatch:
             if (ctx.run.coins >= static_cast<int>(def.valueA) && ctx.run.bossHullHearts < ctx.stats.maxHullHearts) {
@@ -237,9 +237,13 @@ void execCardBody(int handIdx, const data::ItemDef& def, float mk2, bool allowMi
 } // namespace
 
 void executeActiveCard(int handIdx, const data::ItemDef& def, bool isMk2, ItemActionContext& ctx) {
-    const float mk2 = isMk2 ? 1.35f : 1.0f;
-    execCardBody(handIdx, def, mk2, true, ctx);
+    const float basePwr = (isMk2 ? 1.35f : 1.0f) * ctx.stats.cardPowerMult;
+    const float mult = (def.op == data::EffectOp::CardChargeAll) ? basePwr : (basePwr * (1.0f + ctx.cardPowerBonus01));
+    execCardBody(handIdx, def, mult, true, ctx);
     if (def.op != data::EffectOp::CardMirrorLast) ctx.lastCastCardId = def.id;
 }
 
 } // namespace core
+
+
+

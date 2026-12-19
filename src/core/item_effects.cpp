@@ -31,13 +31,12 @@ void ItemActionContext::addCoinsScaled(int rawCoins) const {
 }
 
 void ItemActionContext::addCharge(float delta, int skipIdx) const {
-    if (!handCharge01 || delta <= 0.0f) return;
+    (void)skipIdx;
+    if (delta <= 0.0f) return;
+    cardPowerBonus01 = std::min(1.0f, cardPowerBonus01 + delta * 0.85f);
+    if (!handCharge01) return;
     const int n = std::min<int>(run.handCardCount, data::kMaxHandCards);
-    for (int i = 0; i < n; ++i) {
-        if (i == skipIdx) continue;
-        const float mk2 = ((run.handCardUpgradedMask & (1u << i)) != 0u) ? 1.18f : 1.0f;
-        handCharge01[i] = std::min(1.0f, handCharge01[i] + delta * stats.chargeRateMult * mk2);
-    }
+    for (int i = 0; i < n; ++i) handCharge01[i] = 1.0f;
 }
 
 int ItemActionContext::dealBossOrMinionDmg(int dmg, float x, float y, uint8_t tag) const {
@@ -145,6 +144,8 @@ RunComputedStats computeRunStats(const ActiveRunSave& run, const SaveSlot* slot,
     } else if (starter.gimmick == data::BallGimmick::BloodstarCurseCrit) {
         st.critChance01 += 0.35f * static_cast<float>(st.cursedCount);
         st.ballSpeedScale *= (1.0f + 0.15f * static_cast<float>(st.cursedCount));
+    } else if (starter.gimmick == data::BallGimmick::AlchemistEcho) {
+        st.cardEchoChance01 += 0.35f;
     } else if (starter.gimmick == data::BallGimmick::MerchantCoinPower) {
         st.bossDmgMult *= (1.0f + std::min(1.50f, static_cast<float>(run.coins) * 0.0025f));
     } else if (starter.gimmick == data::BallGimmick::JuggernautDreadFury) {
@@ -178,7 +179,14 @@ RunComputedStats computeRunStats(const ActiveRunSave& run, const SaveSlot* slot,
                 if (d->valueB > st.critMult) st.critMult = d->valueB;
                 if (d->id == 154) st.coinMult *= 1.15f;
                 break;
-            case data::EffectOp::StatChargeRatePct:  st.chargeRateMult *= (1.0f + d->valueA * 0.01f); break;
+            case data::EffectOp::StatChargeRatePct:
+                st.chargeRateMult *= (1.0f + d->valueA * 0.01f);
+                st.cardPowerMult *= (1.0f + d->valueA * 0.008f);
+                st.cardEchoChance01 += d->valueA * 0.005f;
+                break;
+            case data::EffectOp::ProcShieldOrSave:
+                if (d->id == 180 || d->id == 181) st.bonusKickbackLevels += 1;
+                break;
             case data::EffectOp::StatComboWindowPct: st.comboWindowMult *= (1.0f + d->valueA * 0.01f); break;
             case data::EffectOp::StatXpMultPct:      st.xpMult *= (1.0f + d->valueA * 0.01f); break;
             case data::EffectOp::StatCoinMultPct:
@@ -243,7 +251,8 @@ RunComputedStats computeRunStats(const ActiveRunSave& run, const SaveSlot* slot,
     for (int s = 0; s < cfg::kMaxSockets; ++s) {
         const auto pk = static_cast<data::TablePieceKind>(run.socketPieces[s]);
         if (pk == data::TablePieceKind::CursedIdol) { st.xpMult *= 2.0f; st.dreadRateMult *= 1.30f; }
-        else if (pk == data::TablePieceKind::ChronoDial) { st.dreadRateMult *= 0.65f; st.chargeRateMult *= 1.30f; }
+        else if (pk == data::TablePieceKind::ChronoDial) { st.dreadRateMult *= 0.65f; st.cardPowerMult *= 1.20f; st.cardEchoChance01 += 0.15f; }
+        else if (pk == data::TablePieceKind::ShieldCap) { st.bonusKickbackLevels += 1; }
         else if (pk == data::TablePieceKind::FrostCoil) { st.dreadRateMult *= 0.85f; }
         else if (pk == data::TablePieceKind::GoldAnvil) { st.critChance01 += 0.12f; }
     }
@@ -255,9 +264,16 @@ RunComputedStats computeRunStats(const ActiveRunSave& run, const SaveSlot* slot,
     st.critChance01 = std::max(0.0f, std::min(0.95f, st.critChance01));
     st.shopDiscount01 = std::max(0.0f, std::min(0.55f, st.shopDiscount01));
     st.dreadRateMult = std::max(0.25f, std::min(3.0f, st.dreadRateMult));
+    st.cardPowerMult = std::max(1.0f, std::min(3.0f, st.cardPowerMult));
+    st.cardEchoChance01 = std::max(0.0f, std::min(0.80f, st.cardEchoChance01));
     st.maxHullHearts = forceOneHull ? 1 : std::max(1, std::min(6, st.maxHullHearts));
     return st;
 }
 
 } // namespace core
+
+
+
+
+
 
