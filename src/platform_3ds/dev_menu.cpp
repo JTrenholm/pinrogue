@@ -122,7 +122,7 @@ void DevMenu::init() {
     grantBtns_[2].init(12.0f,  75.0f, 144.0f, 19.0f, "+25 SHARDS",              sprites_panel_9slice_idx,      1, pal::kVioletHi);
     grantBtns_[3].init(164.0f, 75.0f, 144.0f, 19.0f, "CHARGE HAND",             sprites_panel_9slice_idx,      1, pal::kCyanHi);
     grantBtns_[4].init(12.0f,  96.0f, 296.0f, 19.0f, "UNLOCK FREE PLAY + 10 BOARDS", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
-    grantBtns_[5].init(12.0f, 117.0f, 296.0f, 19.0f, "UNLOCK ALL 16 BALLS + MODES",  sprites_panel_9slice_idx,      1, pal::kAmber);
+    grantBtns_[5].init(12.0f, 117.0f, 296.0f, 19.0f, "UNLOCK ALL 24 BALLS + MODES",  sprites_panel_9slice_idx,      1, pal::kAmber);
     grantBtns_[6].init(12.0f, 138.0f, 296.0f, 19.0f, "UNLOCK ALL 185 ITEMS",         sprites_panel_9slice_idx,      1, pal::kVioletHi);
 
     wireBtn_.init(8.0f, 179.0f, 40.0f, 22.0f, "WIRE", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
@@ -235,7 +235,7 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
             "+25 COSMIC SHARDS!",
             "HAND CARDS CHARGED!",
             "FREE PLAY + 10 BOARDS!",
-            "ALL 16 BALLS + MODES!",
+            "ALL 24 BALLS + MODES!",
             "ALL 185 ITEMS UNLOCKED!"
         };
         static constexpr const char* kGrantHints[kGrantButtonCount] = {
@@ -244,7 +244,7 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
             "ADDED 25 SHARDS TO ACTIVE PROFILE",
             "CHARGED OWNED HAND CARDS TO 100%",
             "FREE PLAY & ALL 10 BOARDS UNLOCKED",
-            "ALL 16 BALLS + HARD/INF UNLOCKED",
+            "ALL 24 BALLS + HARD/INF UNLOCKED",
             "ALL 185 ITEMS ADDED TO RUN POOL"
         };
         for (int g = 0; g < kGrantButtonCount; ++g) {
@@ -395,3 +395,6 @@ void DevMenu::draw(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+
+
+

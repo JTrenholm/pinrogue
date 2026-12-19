@@ -100,7 +100,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                     slot_->totalBumpersHit += 1;
                     if (combo > slot_->maxComboEver) {
                         slot_->maxComboEver = combo;
-                        if (combo == 20 || combo == 35 || combo == 55) checkChallengesAndPersist();
+                        if (combo == 25 || combo == 30 || combo == 40 || combo == 60) checkChallengesAndPersist();
                     }
                 }
                 addXp(1 * std::min(combo, 3) + teslaCount, world);
@@ -143,7 +143,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 }
                 if (slot_) {
                     slot_->totalRampsCleared += 1;
-                    if (slot_->totalRampsCleared == 25 || slot_->totalRampsCleared == 100) checkChallengesAndPersist();
+                    if (slot_->totalRampsCleared == 40 || slot_->totalRampsCleared == 120) checkChallengesAndPersist();
                 }
                 addXp(18, world);
                 addCoins(5, world);
@@ -310,8 +310,8 @@ bool GameState::devApplyGrant(int grantId, EventBus& bus) {
             if (!slot_) return false;
             slot_->hardModeUnlocked = 1;
             slot_->infiniteModeUnlocked = 1;
-            slot_->unlockedBallsMask |= 0xFFFFu;
-            setStatus("DEV: ALL 16 BALLS + MODES!");
+            slot_->unlockedBallsMask |= ((1u << data::kStarterBallCount) - 1u);
+            setStatus("DEV: ALL 24 BALLS + MODES!");
             break;
         case 7: // UNLOCK ALL 185 ITEMS
             if (!slot_) return false;
@@ -345,4 +345,7 @@ void GameState::grantCardShardReward(EventBus& bus, Rng& rng) {
 }
 
 } // namespace core
+
+
+
 

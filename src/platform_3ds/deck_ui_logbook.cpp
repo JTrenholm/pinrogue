@@ -117,7 +117,8 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
 
     const int cleared = core::countChallengesCompleted(s);
     font.drawf(160.0f, 12.0f, 1, pal::kGoldHi, TextAlign::Center, 0.78f,
-               "LOGBOOK  %d/%d  MARKS %d/64", cleared, data::kChallengeCount, core::countTotalBallMarks(s));
+               "LOGBOOK  %d/%d  MARKS %d/%d", cleared, data::kChallengeCount,
+               core::countTotalBallMarks(s), data::kStarterBallCount * 4);
 
     char tLbl[16]{};
     std::snprintf(tLbl, sizeof(tLbl), "TRIALS %d", cleared);
@@ -227,3 +228,4 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
 }
 
 } // namespace plat
+

@@ -21,6 +21,14 @@ enum class StarterBallId : uint8_t {
     Antimatter,
     ChronoGlass,
     Bloodstar,
+    Ricochet,
+    Merchant,
+    Alchemist,
+    Architect,
+    Juggernaut,
+    Phantom,
+    Voidwalker,
+    Overdrive,
     Count
 };
 
@@ -35,7 +43,15 @@ enum class BallGimmick : uint8_t {
     SovereignSynergyBoost,
     AntimatterBarrierPhase,
     ChronoSlowDread,
-    BloodstarCurseCrit
+    BloodstarCurseCrit,
+    RicochetComboDouble,
+    MerchantCoinPower,
+    AlchemistEcho,
+    ArchitectStarterPieces,
+    JuggernautDreadFury,
+    PhantomFloorRescue,
+    VoidwalkerPortalMaster,
+    OverdriveRampAccel
 };
 
 struct StarterBallDef {
@@ -54,7 +70,7 @@ struct StarterBallDef {
     bool spawnsMiniCompanion = false;
     uint8_t chainEveryNHits = 0;
     uint8_t holdDrainCoinsPerSec = 0;
-    int unlockTokens = 0;       // 0 = unlocked from start or trial-only
+    int unlockTokens = 0;       // Always 0: ALL balls unlock strictly via Challenges
     const char* unlockHint = "DEFAULT BALL";
     bool hardOnly = false;
     int16_t contentSpriteIdx = -1; // -1 = sprites.t3x, >=0 = content.t3x index
@@ -64,7 +80,7 @@ struct StarterBallDef {
 inline constexpr int kStarterBallCount = static_cast<int>(StarterBallId::Count);
 
 inline constexpr StarterBallDef kStarterBalls[kStarterBallCount] = {
-    // --- 6 EXISTING BALLS ---
+    // --- 6 CORE BALLS (sprites.t3x) ---
     {
         StarterBallId::Steel, "STEEL", "BALANCED 1.0X DMG",
         0, 1.00f, 1.00f,  0.00f, 1.00f, 1.00f, 1.00f, 1.00f,
@@ -72,75 +88,75 @@ inline constexpr StarterBallDef kStarterBalls[kStarterBallCount] = {
         false, -1, BallGimmick::None
     },
     {
-        StarterBallId::Ironclad, "IRONCLAD", "HEAVY +60% BOSS DMG",
-        2, 1.18f, 1.35f, -0.06f, 0.95f, 1.60f, 0.90f, 1.00f,
-        true, false, 0, 0, 35, "SHATTER 12 BARRIERS",
+        StarterBallId::Ironclad, "IRONCLAD", "HEAVY +55% BOSS DMG",
+        2, 1.16f, 1.32f, -0.05f, 0.95f, 1.55f, 0.90f, 1.00f,
+        true, false, 0, 0, 0, "TRIAL: SHATTER 25 BARRIERS",
         false, -1, BallGimmick::None
     },
     {
         StarterBallId::Feather, "FEATHER", "LIGHT +25% COMBO WIN",
-        0, 0.80f, 0.78f,  0.05f, 0.90f, 0.80f, 1.25f, 1.00f,
-        false, false, 0, 0, 25, "CLEAR ACT I MEGA BOSS",
+        0, 0.80f, 0.78f,  0.05f, 0.90f, 0.82f, 1.25f, 1.00f,
+        false, false, 0, 0, 0, "TRIAL: CLEAR F4 MEGA BOSS",
         false, -1, BallGimmick::None
     },
     {
         StarterBallId::VoltCore, "VOLT CORE", "FAST + ARC EVERY 4TH",
         1, 1.02f, 0.92f,  0.04f, 0.65f, 1.10f, 1.10f, 1.00f,
-        false, false, 4, 0, 45, "HIT 20X COMBO",
+        false, false, 4, 0, 0, "TRIAL: HIT 25X COMBO",
         false, -1, BallGimmick::None
     },
     {
-        StarterBallId::Gilded, "GILDED", "+55% COINS / TAX HOLD",
-        2, 1.05f, 1.12f, -0.02f, 1.00f, 1.05f, 1.00f, 1.55f,
-        false, false, 0, 2, 60, "HOARD 500 COINS",
+        StarterBallId::Gilded, "GILDED", "+50% COINS / TAX HOLD",
+        2, 1.05f, 1.12f, -0.02f, 1.00f, 1.00f, 1.00f, 1.50f,
+        false, false, 0, 1, 0, "TRIAL: HOLD 250 COINS",
         false, -1, BallGimmick::None
     },
     {
         StarterBallId::TwinSplit, "TWIN SPLIT", "STARTS +1 MINI BALL",
-        3, 0.98f, 0.90f,  0.03f, 0.95f, 0.70f, 1.05f, 1.00f,
-        false, true, 0, 0, 55, "TRIGGER 8 MULTIBALLS",
+        3, 0.98f, 0.90f,  0.03f, 0.95f, 0.72f, 1.05f, 1.00f,
+        false, true, 0, 0, 0, "TRIAL: 12 MULTIBALLS",
         false, -1, BallGimmick::None
     },
 
-    // --- 6 NEW NORMAL-TRACK BALLS (content.t3x 11..16) ---
+    // --- 6 MID-TIER CHALLENGE BALLS (content.t3x 11..16) ---
     {
         StarterBallId::Obsidian, "OBSIDIAN", "STARTS CURSED +50% CRIT",
-        2, 1.14f, 1.28f, -0.04f, 0.95f, 1.35f, 0.95f, 1.00f,
-        true, false, 0, 0, 75, "HOLD 3 CURSED RELICS",
+        2, 1.14f, 1.28f, -0.04f, 0.95f, 1.30f, 0.95f, 1.00f,
+        true, false, 0, 0, 0, "TRIAL: HOLD 3 CURSED RELICS",
         false, 11, BallGimmick::ObsidianCursedCrit
     },
     {
         StarterBallId::Vampire, "VAMPIRE", "+1 HULL / 3 BOSS (-XP)",
-        2, 1.04f, 1.08f,  0.00f, 0.96f, 1.15f, 1.00f, 0.90f,
-        false, false, 0, 0, 80, "SLAY 5 BOSSES FLAWLESS",
+        2, 1.04f, 1.08f,  0.00f, 0.96f, 1.12f, 1.00f, 0.90f,
+        false, false, 0, 0, 0, "TRIAL: 6 FLAWLESS BOSSES",
         false, 12, BallGimmick::VampireHullHeal
     },
     {
         StarterBallId::Magneto, "MAGNETO", "STEERS TO LIT TARGETS",
         1, 0.94f, 0.95f,  0.02f, 0.85f, 0.95f, 1.15f, 1.05f,
-        false, false, 0, 0, 70, "CLEAR 25 OVERHEAD RAMPS",
+        false, false, 0, 0, 0, "TRIAL: CLEAR 40 RAMPS",
         false, 13, BallGimmick::MagnetoTargetSteer
     },
     {
         StarterBallId::Plasma, "PLASMA", "HIGH SPEED AOE BLAST",
-        1, 1.06f, 0.94f,  0.06f, 0.68f, 1.20f, 1.05f, 1.00f,
-        false, false, 5, 0, 85, "HIT 35X COMBO",
+        1, 1.06f, 0.94f,  0.06f, 0.68f, 1.18f, 1.05f, 1.00f,
+        false, false, 5, 0, 0, "TRIAL: HIT 40X COMBO",
         false, 14, BallGimmick::PlasmaSpeedAoE
     },
     {
         StarterBallId::Gambler, "GAMBLER", "RANDOM LAUNCH +40% COIN",
         0, 1.00f, 1.00f,  0.03f, 0.92f, 1.05f, 1.00f, 1.40f,
-        false, false, 0, 0, 90, "HOARD 750 COINS AT ONCE",
+        false, false, 0, 0, 0, "TRIAL: HOLD 400 COINS",
         false, 15, BallGimmick::GamblerLaunchRoll
     },
     {
         StarterBallId::Reaper, "REAPER", "SACRIFICE +8 RUN DMG",
         2, 1.08f, 1.12f, -0.02f, 0.95f, 1.10f, 0.95f, 0.95f,
-        false, false, 0, 0, 85, "SACRIFICE 6 IN ONE RUN",
+        false, false, 0, 0, 0, "TRIAL: SACRIFICE 6 IN 1 RUN",
         false, 16, BallGimmick::ReaperSacrificeDmg
     },
 
-    // --- 4 HARD-MODE-ONLY APEX BALLS (content.t3x 17..20) ---
+    // --- 4 HARD-MODE APEX BALLS (content.t3x 17..20) ---
     {
         StarterBallId::Sovereign, "SOVEREIGN", "HARD: 1.5X SYNERGY PROCS",
         2, 1.00f, 1.05f,  0.02f, 0.85f, 1.35f, 1.15f, 1.25f,
@@ -149,7 +165,7 @@ inline constexpr StarterBallDef kStarterBalls[kStarterBallCount] = {
     },
     {
         StarterBallId::Antimatter, "ANTIMATTER", "HARD: PHASE BARRIERS",
-        3, 1.24f, 1.20f,  0.04f, 0.72f, 1.45f, 0.90f, 1.00f,
+        3, 1.22f, 1.20f,  0.04f, 0.72f, 1.42f, 0.90f, 1.00f,
         true, false, 0, 0, 0, "HARD: CLEAR FLOOR 12",
         true, 18, BallGimmick::AntimatterBarrierPhase
     },
@@ -164,6 +180,56 @@ inline constexpr StarterBallDef kStarterBalls[kStarterBallCount] = {
         2, 1.12f, 1.16f,  0.02f, 0.84f, 1.25f, 1.00f, 1.15f,
         true, false, 0, 0, 0, "HARD: 3 CURSES + BOSS",
         true, 20, BallGimmick::BloodstarCurseCrit
+    },
+
+    // --- 8 NEW PLAYSTYLE BALLS (content.t3x 99..106) ---
+    {
+        StarterBallId::Ricochet, "RICOCHET", "HIGH BOUNCE / 2X COMBO",
+        1, 0.94f, 0.88f,  0.14f, 0.62f, 0.85f, 1.45f, 1.00f,
+        false, false, 0, 0, 0, "TRIAL: HIT 30X COMBO",
+        false, 99, BallGimmick::RicochetComboDouble
+    },
+    {
+        StarterBallId::Merchant, "MERCHANT", "START +40C / COIN DMG",
+        2, 1.02f, 1.06f, -0.01f, 0.96f, 0.90f, 1.00f, 1.45f,
+        false, false, 0, 0, 0, "TRIAL: CLEAR 12 ENCOUNTERS",
+        false, 100, BallGimmick::MerchantCoinPower
+    },
+    {
+        StarterBallId::Alchemist, "ALCHEMIST", "35% FREE CARD ECHO",
+        1, 0.96f, 0.92f,  0.03f, 0.88f, 0.88f, 1.15f, 1.00f,
+        false, false, 0, 0, 0, "TRIAL: HIT TIER 4 SYNERGY",
+        false, 101, BallGimmick::AlchemistEcho
+    },
+    {
+        StarterBallId::Architect, "ARCHITECT", "STARTS +2 TABLE PIECES",
+        2, 1.04f, 1.10f,  0.00f, 0.95f, 0.95f, 1.05f, 1.00f,
+        false, false, 0, 0, 0, "TRIAL: CLEAR 4 BIOME MEGAs",
+        false, 102, BallGimmick::ArchitectStarterPieces
+    },
+    {
+        StarterBallId::Juggernaut, "JUGGERNAUT", "2 HULL / +65% DREAD DMG",
+        2, 1.20f, 1.42f, -0.07f, 0.95f, 1.35f, 0.85f, 1.00f,
+        true, false, 0, 0, 0, "TRIAL: DEAL 160+ IN 1 HIT",
+        false, 103, BallGimmick::JuggernautDreadFury
+    },
+    {
+        StarterBallId::Phantom, "PHANTOM", "1 AUTO DRAIN RESCUE/FLR",
+        0, 0.82f, 0.74f,  0.05f, 0.84f, 0.82f, 1.20f, 1.00f,
+        false, false, 0, 0, 0, "TRIAL: CLEAR ACT 0 CARDS",
+        false, 104, BallGimmick::PhantomFloorRescue
+    },
+    {
+        StarterBallId::Voidwalker, "VOIDWALKER", "2X VAULT & PORTAL LOOT",
+        3, 0.90f, 0.90f,  0.04f, 0.82f, 1.15f, 1.25f, 1.15f,
+        false, false, 0, 0, 0, "TRIAL: 12 SECRET VAULTS",
+        false, 105, BallGimmick::VoidwalkerPortalMaster
+    },
+    {
+        StarterBallId::Overdrive, "OVERDRIVE", "HARD: RAMPS BOOST DMG",
+        1, 1.06f, 0.95f,  0.08f, 0.56f, 1.28f, 1.10f, 1.05f,
+        true, false, 0, 0, 0, "INFINITE: REACH FLOOR 25",
+        true, 106, BallGimmick::OverdriveRampAccel
     }
 };
 

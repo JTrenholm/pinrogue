@@ -63,8 +63,8 @@ void GameState::addCoins(int rawCoins, const PinballWorld& world) {
     if (slot_ && !freePlayActive_ && r.coins > slot_->maxCoinsHeld) {
         const int32_t prev = slot_->maxCoinsHeld;
         slot_->maxCoinsHeld = r.coins;
-        if ((prev < 500 && r.coins >= 500) || (prev < 600 && r.coins >= 600) ||
-            (prev < 750 && r.coins >= 750) || (prev < 1000 && r.coins >= 1000)) {
+        if ((prev < 250 && r.coins >= 250) || (prev < 400 && r.coins >= 400) ||
+            (prev < 650 && r.coins >= 650)) {
             checkChallengesAndPersist();
         }
     }
@@ -360,6 +360,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 }
 
 } // namespace core
+
 
 
 
