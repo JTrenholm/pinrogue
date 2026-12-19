@@ -96,4 +96,7 @@ private:
     float shakeY_ = 0.0f;
 };
 
+void setVfxFeedbackContext(bool freePlay, int bumperXp, int freePlayBumperPts);
+
 } // namespace plat
+

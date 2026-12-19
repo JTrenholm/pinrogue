@@ -12,12 +12,21 @@ namespace plat {
 
 namespace {
 constexpr float kTwoPi = 6.28318530718f;
+bool gVfxFreePlay = false;
+int gVfxBumperXp = 1;
+int gVfxFreePlayPts = 25;
 
 u32 withAlpha(u32 rgbColor, float alpha01) {
     u8 alpha = static_cast<u8>(std::lround(core::clamp01(alpha01) * 255.0f));
     return (rgbColor & 0x00FFFFFFu) | (static_cast<u32>(alpha) << 24);
 }
 } // namespace
+
+void setVfxFeedbackContext(bool freePlay, int bumperXp, int freePlayBumperPts) {
+    gVfxFreePlay = freePlay;
+    gVfxBumperXp = std::max(1, bumperXp);
+    gVfxFreePlayPts = std::max(10, freePlayBumperPts);
+}
 
 void VfxEngine::reset() {
     for (int i = 0; i < cfg::kMaxParticles; ++i) particles_[i].active = false;
@@ -97,10 +106,11 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                            0.20f, 0.42f, 1.0f, c0, c1, 60.0f);
                 spawnShockwave(e.xPx, e.yPx, 0.35f, 1.45f, 0.24f, c1);
                 addTrauma(0.22f * intensity);
-                int xp = (e.valueInt > 0 && e.valueInt <= 12)
-                             ? (2 * std::min(e.valueInt, 3))
-                             : ((e.valueInt > 0) ? e.valueInt : 2);
-                spawnText(e.xPx, e.yPx - 10.0f, -38.0f, 0.65f, 1, pal::kGoldHi, "+%d XP", xp);
+                if (gVfxFreePlay) {
+                    spawnText(e.xPx, e.yPx - 10.0f, -38.0f, 0.65f, 1, pal::kCyanHi, "+%d", gVfxFreePlayPts);
+                } else {
+                    spawnText(e.xPx, e.yPx - 10.0f, -38.0f, 0.65f, 1, pal::kGoldHi, "+%d XP", gVfxBumperXp);
+                }
                 break;
             }
             case core::EventType::ComboStep: {
@@ -350,5 +360,8 @@ void VfxEngine::drawWorld(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+
+
+
 
 

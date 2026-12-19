@@ -470,8 +470,8 @@ void DeckUi::drawBoardOverviewScreen(const GfxEngine& gfx, const PixelFont& font
 
     // Clarity Strip
     gfx.drawRectSolid(14.0f, 148.0f, 292.0f, 26.0f, 0.44f, pal::kBgDeep);
-    font.draw("SURVIVE TIMER: SPARE BALLS = +HULL & DMG", 160.0f, 152.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
-    font.draw("PAUSE ANYTIME TO VIEW RELICS & SYNERGIES", 160.0f, 163.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+    drawFittedText(font, "SURVIVE TIMER: SPARE BALLS = +HULL/DMG", 160.0f, 152.0f, 286.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+    drawFittedText(font, "PAUSE ANYTIME FOR RELICS & SYNERGIES", 160.0f, 163.0f, 286.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
 
     const char* goLbl = state.isRelocatingSockets() ? "A: MOVE PIECES" : "A: START FLOOR";
     drawBtnPanel(gfx, font, 14.0f, 184.0f, 138.0f, 36.0f, "B: SAVE & QUIT", sprites_panel_9slice_idx, ui::kActionUtil);
@@ -517,6 +517,7 @@ void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+
 
 
 

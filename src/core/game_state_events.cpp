@@ -19,46 +19,49 @@ const BallSnapshot* findPlayfieldBallEv(const PinballWorld& world) {
 
 void GameState::processFreePlayEvents(PinballWorld& world, EventBus& bus) {
     const int evCount = bus.size();
-    const int mult = std::max(1, world.comboCount());
+    const int mult = std::min(5, 1 + std::max(0, world.comboCount()) / 3);
     for (int i = 0; i < evCount; ++i) {
         const GameEvent& e = bus[i];
         switch (e.type) {
-            case EventType::BumperHit:
-                freePlayScore_ += 100 * std::max(1, e.valueInt);
-                setStatus("BUMPER %dX! +%d", std::max(1, e.valueInt), 100 * std::max(1, e.valueInt));
+            case EventType::BumperHit: {
+                const int pts = 25 * mult;
+                freePlayScore_ += pts;
+                lastFreePlayBumperPts_ = pts;
+                setStatus("BUMPER %dX! +%d", mult, pts);
                 break;
+            }
             case EventType::SlingshotHit:
-                freePlayScore_ += 50 * mult;
+                freePlayScore_ += 15 * mult;
                 break;
             case EventType::SpinnerTick:
-                freePlayScore_ += 35 * mult;
+                freePlayScore_ += 10 * mult;
                 break;
             case EventType::RampCleared:
-                freePlayScore_ += 1200 * mult;
-                setStatus("RAMP! +%d", 1200 * mult);
+                freePlayScore_ += 250 * mult;
+                setStatus("RAMP! +%d", 250 * mult);
                 break;
             case EventType::BarrierHit:
-                freePlayScore_ += ((e.tag == 1) ? 300 : 250) * mult;
+                freePlayScore_ += ((e.tag == 1) ? 60 : 40) * mult;
                 break;
             case EventType::ComboStep:
-                if (e.tag == 1) freePlayScore_ += 2500 * mult;
-                else if (e.tag == 2) freePlayScore_ += 1500 * mult;
+                if (e.tag == 1) { freePlayScore_ += 400 * mult; setStatus("DROP BANK! +%d", 400 * mult); }
+                else if (e.tag == 2) { freePlayScore_ += 300 * mult; setStatus("LANES! +%d", 300 * mult); }
                 else if (e.tag == 3) {
-                    freePlayScore_ += 2200 * mult;
-                    setStatus("JACKPOT LANES! +%d", 2200 * mult);
+                    freePlayScore_ += 450 * mult;
+                    setStatus("JACKPOT LANES! +%d", 450 * mult);
                 } else if (e.tag == 4) {
-                    freePlayScore_ += 2000 * mult;
-                    setStatus("SURGE LANES! +%d", 2000 * mult);
+                    freePlayScore_ += 350 * mult;
+                    setStatus("SURGE LANES! +%d", 350 * mult);
                 }
                 break;
             case EventType::HoleCaptured:
-                freePlayScore_ += 1000 * mult;
-                setStatus("ALCOVE! +%d", 1000 * mult);
+                freePlayScore_ += 300 * mult;
+                setStatus("ALCOVE! +%d", 300 * mult);
                 break;
             case EventType::HoleEjected:
                 if (e.tag == static_cast<uint8_t>(data::HoleKind::Multiball) && e.valueInt == 2) {
-                    freePlayScore_ += 3000;
-                    setStatus("MULTIBALL! +3000");
+                    freePlayScore_ += 1000;
+                    setStatus("MULTIBALL! +1000");
                 }
                 break;
             case EventType::TiltTriggered:
@@ -86,6 +89,32 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
     const RunComputedStats st = computeStats(world);
     ItemActionContext ctx = makeActionCtx(world, boss, bossAccum, bus, rng, st);
     const int evCount = bus.size();
+    const bool isVoid = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster);
+    const int portalRampsNeeded = isVoid ? 1 : 2;
+    auto tryTriggerFloorPortal = [&](float fx, float fy) -> bool {
+        if (secretPortalUsedFloor_ || secretPortalOpen_ || isInBonusRoom()) return false;
+        if (floorPortalRamps_ < portalRampsNeeded || !floorPortalDropBank_) return false;
+        secretPortalUsedFloor_ = true;
+        cardShards_ += 1;
+        r.runSecretVaults += 1;
+        if (slot_) slot_->secretVaultsTriggered += 1;
+        checkChallengesAndPersist();
+        if (phase() == RunPhase::PrepBalls) {
+            if (cardShards_ >= 3) grantCardShardReward(bus, rng);
+            secretPortalOpen_ = true;
+            secretPortalTimer_ = isVoid ? (kSecretPortalDurationSec + 6.0f) : kSecretPortalDurationSec;
+            setStatus(isVoid ? "VOID PORTAL OPEN! (24S)" : "SECRET PORTAL OPEN! (18S)");
+            bus.push({EventType::PortalEntered, kSecretPortalXPx, kSecretPortalYPx, 1.2f, 0, 1});
+        } else {
+            const int vMult = isVoid ? 2 : 1;
+            addXp(25 * vMult, world);
+            addCoins(8 * vMult, world);
+            setStatus("SECRET VAULT! +%dXP +%dC", 25 * vMult, 8 * vMult);
+            bus.push({EventType::CardCast, fx, fy, 1.3f, 0, 5});
+            if (cardShards_ >= 3) grantCardShardReward(bus, rng);
+        }
+        return true;
+    };
 
     for (int i = 0; i < evCount; ++i) {
         const GameEvent& e = bus[i];
@@ -111,7 +140,9 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                     }
                 }
                 if (starter.gimmick == data::BallGimmick::RicochetComboDouble) world.addCombo(1, 3.2f);
+                const int32_t xpBefore = r.xp;
                 addXp(1 + teslaCount, world);
+                lastBumperXp_ = std::max(1, static_cast<int>(r.xp - xpBefore));
                 addChargeAll(0.05f, world);
                 fireRelicTriggers(data::TriggerKind::OnBumper, e.xPx, e.yPx, ctx);
                 if (syn.volt >= 4 && (++voltHitCounter_ % 3) == 0 && phase() == RunPhase::BossBattle) {
@@ -142,13 +173,10 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 addXp(1, world);
                 addChargeAll(0.015f, world);
                 fireRelicTriggers(data::TriggerKind::OnSpinner, e.xPx, e.yPx, ctx);
-                if (skillChainStage_ == 0) {
-                    skillChainStage_ = 1;
-                    skillChainTimer_ = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 14.0f : 9.0f;
-                }
                 break;
             case EventType::RampCleared:
                 r.runRampsCleared += 1;
+                floorPortalRamps_ += 1;
                 if (activeEncounterKind() == data::FloorEncounterKind::VaultHeist && phase() == RunPhase::BossBattle) {
                     encRampsDone_ += 1;
                 }
@@ -160,22 +188,30 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 addCoins(2, world);
                 addChargeAll(0.14f, world);
                 fireRelicTriggers(data::TriggerKind::OnRamp, e.xPx, e.yPx, ctx);
-                {
-                    const bool isVoidwalker = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster);
-                    if ((skillChainStage_ == 1 && skillChainTimer_ > 0.0f) || (isVoidwalker && skillChainStage_ == 0)) {
-                        skillChainStage_ = 2;
-                        skillChainTimer_ = isVoidwalker ? 14.0f : 9.0f;
-                        setStatus(isVoidwalker ? "VOID CHAIN 2/3! HIT DROP!" : "CHAIN 2/3! HIT DROP!");
-                    } else setStatus("RAMP! +8XP +2C (2=KICK)");
+                if (!tryTriggerFloorPortal(e.xPx, e.yPx)) {
+                    if (!secretPortalUsedFloor_ && phase() == RunPhase::PrepBalls &&
+                        floorPortalRamps_ >= portalRampsNeeded && !floorPortalDropBank_) {
+                        setStatus("PORTAL: CLEAR DROP BANK!");
+                    } else {
+                        setStatus("RAMP! +8XP +2C (2=KICK)");
+                    }
                 }
                 break;
             case EventType::ComboStep:
                 if (e.tag == 1) {
                     addCoins(2, world);
+                    floorPortalDropBank_ = true;
                     if (activeEncounterKind() == data::FloorEncounterKind::VaultHeist && phase() == RunPhase::BossBattle) {
                         encDropsDone_ += 1;
                     }
-                    setStatus("DROP BANK! +2C");
+                    if (!tryTriggerFloorPortal(e.xPx, e.yPx)) {
+                        if (!secretPortalUsedFloor_ && phase() == RunPhase::PrepBalls) {
+                            const int rem = std::max(1, portalRampsNeeded - floorPortalRamps_);
+                            setStatus("DROP BANK! %d RAMP FOR PORTAL", rem);
+                        } else {
+                            setStatus("DROP BANK! +2C");
+                        }
+                    }
                 } else if (e.tag == 3) {
                     addCoins(3, world);
                     addXp(8, world);
@@ -191,26 +227,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 if (e.tag == 1) {
                     addXp(3, world);
                     fireRelicTriggers(data::TriggerKind::OnDropTarget, e.xPx, e.yPx, ctx);
-                    if (skillChainStage_ == 2 && skillChainTimer_ > 0.0f) {
-                        skillChainStage_ = 0; skillChainTimer_ = 0.0f;
-                        cardShards_ += 1; r.runSecretVaults += 1;
-                        if (slot_) slot_->secretVaultsTriggered += 1;
-                        checkChallengesAndPersist();
-                        if (phase() == RunPhase::PrepBalls && !isInBonusRoom()) {
-                            if (cardShards_ >= 3) grantCardShardReward(bus, rng);
-                            const bool isVoid = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster);
-                            secretPortalOpen_ = true;
-                            secretPortalTimer_ = isVoid ? (kSecretPortalDurationSec + 6.0f) : kSecretPortalDurationSec;
-                            setStatus(isVoid ? "VOID PORTAL OPEN! (24S)" : "SECRET PORTAL OPEN! (18S)");
-                            bus.push({EventType::PortalEntered, kSecretPortalXPx, kSecretPortalYPx, 1.2f, 0, 1});
-                        } else {
-                            const int vMult = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 2 : 1;
-                            addXp(50 * vMult, world); addCoins(14 * vMult, world);
-                            setStatus("SECRET VAULT! +%dXP +%dC", 50 * vMult, 14 * vMult);
-                            bus.push({EventType::CardCast, e.xPx, e.yPx, 1.3f, 0, 5});
-                            if (cardShards_ >= 3) grantCardShardReward(bus, rng);
-                        }
-                    } else setStatus("DROP TARGETS %d/3", e.valueInt);
+                    setStatus("DROP TARGETS %d/3", e.valueInt);
                 } else if (e.tag == 2) {
                     addXp(2, world);
                     fireRelicTriggers(data::TriggerKind::OnRollover, e.xPx, e.yPx, ctx);
@@ -268,6 +285,10 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
 bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
     ActiveRunSave& r = mutRun();
     if (freePlayActive_ || !isPlayablePhase() || relocatingSockets_ || cardCastCooldown_ > 0.0f) return false;
+    if (world.inPlayfieldBallCount() <= 0) {
+        setStatus("LAUNCH BALL FIRST!");
+        return false;
+    }
     if (handIdx < 0 || handIdx >= r.handCardCount) return false;
     const data::ItemDef* def = data::findItemById(r.handCardIds[handIdx]);
     if (!def) return false;
@@ -403,6 +424,12 @@ void GameState::grantCardShardReward(EventBus& bus, Rng& rng) {
 }
 
 } // namespace core
+
+
+
+
+
+
 
 
 

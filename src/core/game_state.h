@@ -171,6 +171,9 @@ public:
     int cardShards() const { return cardShards_; }
     float cardCastCooldown() const { return cardCastCooldown_; }
     float cardPowerBonus01() const { return cardPowerBonus01_; }
+    bool hasPlayfieldBall() const { return prevInPlayfieldBalls_ > 0; }
+    int lastBumperXp() const { return lastBumperXp_; }
+    int lastFreePlayBumperPts() const { return lastFreePlayBumperPts_; }
     const PrepLootDrone& prepDrone(int i) const;
     bool isSecretPortalOpen() const { return secretPortalOpen_; }
     float secretPortalTimer() const { return secretPortalTimer_; }
@@ -313,6 +316,11 @@ private:
     int32_t runHardBossWith3Curses_ = 0;
     float bossFightSec_ = 0.0f;
     float prepSurvivorDmgBonus_ = 0.0f;
+    bool secretPortalUsedFloor_ = false;
+    int floorPortalRamps_ = 0;
+    bool floorPortalDropBank_ = false;
+    int lastBumperXp_ = 1;
+    int lastFreePlayBumperPts_ = 25;
 
     PrepLootDrone prepDrones_[kMaxPrepDrones]{};
     float prepDroneSpawnTimer_ = 3.5f;
@@ -339,6 +347,8 @@ private:
 };
 
 } // namespace core
+
+
 
 
 

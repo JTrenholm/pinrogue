@@ -53,13 +53,18 @@ void GameRenderer::drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
         font.draw("FREE", leftCx, 36.0f, 1, pal::kGoldHi, TextAlign::Center, 0.95f);
         font.draw("SCORE", leftCx, 86.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
         font.drawf(leftCx, 102.0f, 1, pal::kCyanHi, TextAlign::Center, 0.95f, "%d", std::min<int>(999999, static_cast<int>(hud.freePlayScore)));
-        font.draw("CMBO", leftCx, 164.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
-        font.drawf(leftCx, 180.0f, 1, cbColor(pal::kAmber, cb), TextAlign::Center, 0.95f, "%dX", std::max(1, world.comboCount()));
+        const int fpMult = std::min(5, 1 + std::max(0, world.comboCount()) / 3);
+        font.draw("MULT", leftCx, 164.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
+        font.drawf(leftCx, 180.0f, 1, cbColor(pal::kAmber, cb), TextAlign::Center, 0.95f, "%dX", fpMult);
 
         font.draw("BALLS", rightCx, 20.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
         font.drawf(rightCx, 36.0f, 1, cbColor(pal::kCyanBright, cb), TextAlign::Center, 0.95f, "%d", hud.prepBallsLeft);
         font.draw("BEST", rightCx, 86.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
         font.drawf(rightCx, 102.0f, 1, pal::kGoldHi, TextAlign::Center, 0.95f, "%d", std::min<int>(999999, static_cast<int>(hud.freePlayBest)));
+        if (world.ballSaveTimer() > 0.0f) {
+            font.draw("SAVE", rightCx, 148.0f, 1, pal::kCyanBright, TextAlign::Center, 0.95f);
+            font.drawf(rightCx, 160.0f, 1, pal::kCyanHi, TextAlign::Center, 0.95f, "%.1fS", world.ballSaveTimer());
+        }
         font.draw("CAM", rightCx, 184.0f, 1, cbColor(pal::kSteelLight, cb), TextAlign::Center, 0.95f);
         font.draw((mode_ == CameraMode::Follow) ? "FLLW" : "FULL", rightCx, 196.0f, 1,
                   (mode_ == CameraMode::Follow) ? pal::kCyanHi : pal::kAmber, TextAlign::Center, 0.95f);
@@ -159,3 +164,4 @@ void GameRenderer::drawAttractOverlay(const GfxEngine& gfx, const PixelFont& fon
 }
 
 } // namespace plat
+

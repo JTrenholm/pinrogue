@@ -43,11 +43,18 @@ size_t ballSpriteForType(core::BallType t) {
 u32 withAlpha(u32 rgb, float a01) { return (rgb & 0x00FFFFFFu) | (static_cast<u32>(std::lround(core::clamp01(a01) * 255.0f)) << 24); }
 
 core::LedState evalPurposefulLed(const core::PinballWorld& world, const core::LightShow& lightShow,
-                                 int idx, float animTimeSec, bool attractMode) {
+                                 int idx, float animTimeSec, bool attractMode, bool inFreePlay) {
     if (attractMode) return lightShow.sample(idx, world.table().ledCount);
     if (world.isTilted()) {
         return ((static_cast<int>(animTimeSec * 10.0f) & 1) == 0)
             ? core::LedState{core::LedColor::Crimson, 1.0f} : core::LedState{core::LedColor::Off, 0.0f};
+    }
+    if (inFreePlay && world.ballSaveTimer() > 0.0f) {
+        const float bs = world.ballSaveTimer();
+        if (bs >= 2.0f || std::sin(animTimeSec * 16.0f) > -0.2f) {
+            return {core::LedColor::Cyan, 1.0f};
+        }
+        return {core::LedColor::Off, 0.0f};
     }
     if (lightShow.isFlashing()) return {lightShow.flashColor(), 1.0f};
     const data::TableDef& t = world.table();
@@ -125,7 +132,7 @@ void drawTableInserts(const GfxEngine& gfx, const PixelFont& font, const core::P
     }
     const float hcBoost = (hud.colorblind == core::ColorblindMode::HighContrast) ? 0.12f : 0.0f;
     for (int i = 0; i < table.ledCount; ++i) {
-        const core::LedState st = evalPurposefulLed(world, lightShow, i, animTimeSec, hud.attractMode);
+        const core::LedState st = evalPurposefulLed(world, lightShow, i, animTimeSec, hud.attractMode, hud.inFreePlay);
         const float sc = ((st.color == core::LedColor::Off) ? 0.90f : (1.0f + hcBoost + 0.14f * st.pulse)) * s;
         gfx.drawSpriteCentered(ledSpriteForColor(st.color, hud.colorblind),
                                boardX + table.leds[i].x * s, boardY + table.leds[i].y * s, 0.20f, sc, sc);
@@ -217,6 +224,16 @@ void drawTableInserts(const GfxEngine& gfx, const PixelFont& font, const core::P
         gfx.drawCircleOutline(boardX + table.centerlineX * s, boardY + 122.0f * s,
                               (18.0f + 4.0f * pulse) * s, std::max(1.0f, 1.5f * s), 0.26f,
                               withAlpha(pal::kAmber, 0.45f + 0.45f * pulse), 20);
+    }
+    if (world.ballSaveTimer() > 0.0f) {
+        const float bs = world.ballSaveTimer();
+        if (bs >= 2.0f || std::sin(animTimeSec * 16.0f) > -0.2f) {
+            const float sy = boardY + (table.drainYPx - 14.0f) * s;
+            const float lx = boardX + (table.drainLeftXPx + 2.0f) * s;
+            const float rx = boardX + (table.drainRightXPx - 2.0f) * s;
+            gfx.drawLine(lx, sy, rx, sy, std::max(2.0f, 5.0f * s), 0.25f, withAlpha(pal::kCyanBright, 0.50f));
+            gfx.drawLine(lx, sy, rx, sy, std::max(1.2f, 2.0f * s), 0.26f, pal::kCyanHi);
+        }
     }
     if (world.isBallSaveRescuing()) {
         const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 14.0f);
@@ -519,5 +536,8 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
     drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kTopScreenWidthPx), static_cast<float>(cfg::kTopScreenHeightPx));
 }
 } // namespace plat
+
+
+
 
 

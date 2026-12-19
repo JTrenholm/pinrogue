@@ -304,6 +304,7 @@ int main() {
         lightShow.setBaseMode(attract ? core::LightMode::Victory : core::LightMode::Idle);
         syncLightShowFromBus(bus, lightShow);
         lightShow.update(dt, world->comboCount());
+        plat::setVfxFeedbackContext(gameState.isFreePlay(), gameState.lastBumperXp(), gameState.lastFreePlayBumperPts());
         vfx.consumeEvents(bus, rng, settings.hitStopFlash ? tuning.hitStopFrames : 0, tuning.shakeScale);
         sfx.consumeEvents(bus, tuning.sfxEnabled);
         plat::BgmTrack desiredBgm = plat::BgmTrack::Menu;
@@ -387,6 +388,7 @@ int main() {
     gfx.shutdown();
     return 0;
 }
+
 
 
 

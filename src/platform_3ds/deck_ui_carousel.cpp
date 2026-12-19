@@ -227,8 +227,9 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
                                            carouselTimeSec_, castRecoil_, sxOff, syOff);
 
         const float cd = state.cardCastCooldown();
-        const float ch = inspectMode ? 1.0f : std::max(0.0f, std::min(1.0f, 1.0f - cd));
-        const bool ready = inspectMode || (cd <= 0.001f);
+        const bool ballLive = state.hasPlayfieldBall();
+        const float ch = inspectMode ? 1.0f : (ballLive ? std::max(0.0f, std::min(1.0f, 1.0f - cd)) : 0.0f);
+        const bool ready = inspectMode || (cd <= 0.001f && ballLive);
         const u32 col = colorForArch(def->archetype);
         const float depth = 0.36f + static_cast<float>(k) * 0.06f;
         const bool isFocused = (i == focusedCard_);
@@ -255,7 +256,8 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
             } else {
                 font.drawf(pose.cx, pose.cy + 28.0f * pose.sc, 1,
                            ready ? pal::kGoldHi : pal::kSteelMid,
-                           TextAlign::Center, depth + 0.02f, ready ? "1-USE RDY" : "WAIT...");
+                           TextAlign::Center, depth + 0.02f,
+                           ready ? "1-USE RDY" : (!ballLive ? "LAUNCH BALL" : "WAIT..."));
                 drawChargeBar(gfx, pose.cx - 32.0f * pose.sc, pose.cy + 40.0f * pose.sc,
                               64.0f * pose.sc, 7.0f, ch, ready ? col : pal::kSteelMid, pal::kBgDeep, depth + 0.03f);
             }
@@ -292,6 +294,8 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+
+
 
 
 
