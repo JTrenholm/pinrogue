@@ -171,7 +171,7 @@ int main() {
             }
         }
 
-        const bool activePlay = deckUi->isInRun() && gameState.isPlayablePhase() && !devMenu.isOpen() && !gameState.isSocketOverlayActive();
+        const bool activePlay = deckUi->isInRun() && gameState.isPlayablePhase() && !devMenu.isOpen() && !gameState.isFloorOverlayActive();
         core::PinballInput input{};
         if (settings.flipperMap == core::FlipperMap::DpadAndFace) {
             input.leftFlipper = (kHeld & (KEY_DLEFT | KEY_L | KEY_ZL)) != 0;
@@ -304,20 +304,30 @@ int main() {
         lightShow.update(dt, world->comboCount());
         vfx.consumeEvents(bus, rng, settings.hitStopFlash ? tuning.hitStopFrames : 0, tuning.shakeScale);
         sfx.consumeEvents(bus, tuning.sfxEnabled);
+        plat::BgmTrack desiredBgm = plat::BgmTrack::Menu;
+        if (!attract) {
+            const auto ph = gameState.phase();
+            if (ph == core::RunPhase::BetweenShop || ph == core::RunPhase::BoardRoulette) desiredBgm = plat::BgmTrack::Shop;
+            else if (ph == core::RunPhase::BossBattle && !gameState.isNonBossEncounterActive()) desiredBgm = plat::BgmTrack::Boss;
+            else desiredBgm = plat::BgmTrack::Play;
+        }
+        const bool bgmOn = settings.sfxEnabled && settings.bgmEnabled;
+        const bool bgmDuck = (deckUi->screen() == plat::AppScreen::Pause) || devMenu.isOpen();
+        sfx.setBgmState(desiredBgm, bgmOn, bgmDuck);
         bus.clear();
 
         vfx.update(dt);
         if (gameState.run().xp < xpCounter.displayed()) xpCounter.setImmediate(gameState.run().xp);
         xpCounter.target = gameState.run().xp;
         xpCounter.step(dt);
-        renderer.updateCamera(*world, tuning, dt, deckUi->isInRun() && gameState.isSocketOverlayActive(), attract);
+        renderer.updateCamera(*world, tuning, dt, deckUi->isInRun() && gameState.isFloorOverlayActive(), attract);
 
         plat::TopHudInfo hud{};
         hud.floorNum = attract ? 1 : gameState.run().floorNum;
         hud.displayedXp = attract ? 0 : xpCounter.displayed();
         hud.sfxReady = sfxReady;
         hud.magnetActive = !attract && gameState.isMagnetActive();
-        hud.buildPhaseActive = deckUi->isInRun() && gameState.isSocketOverlayActive();
+        hud.buildPhaseActive = deckUi->isInRun() && gameState.isFloorOverlayActive();
         hud.diveHold01 = diveHold01;
         hud.coins = attract ? 0 : gameState.run().coins;
         hud.dread01 = attract ? 0.0f : gameState.dread01();
@@ -372,6 +382,10 @@ int main() {
     gfx.shutdown();
     return 0;
 }
+
+
+
+
 
 
 

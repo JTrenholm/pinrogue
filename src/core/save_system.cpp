@@ -89,6 +89,8 @@ bool loadSettings(const char* path, UserSettings& out) {
 
         if (std::strcmp(key, "sfxEnabled") == 0) {
             out.sfxEnabled = (std::atoi(val) != 0);
+        } else if (std::strcmp(key, "bgmEnabled") == 0) {
+            out.bgmEnabled = (std::atoi(val) != 0);
         } else if (std::strcmp(key, "sfxVolume01") == 0) {
             out.sfxVolume01 = clampf(std::strtof(val, nullptr), 0.0f, 1.0f);
         } else if (std::strcmp(key, "shakeScale") == 0) {
@@ -117,6 +119,7 @@ bool saveSettings(const char* path, const UserSettings& in) {
 
     std::fprintf(f, "# PINROGUE Settings\n");
     std::fprintf(f, "sfxEnabled=%d\n", in.sfxEnabled ? 1 : 0);
+    std::fprintf(f, "bgmEnabled=%d\n", in.bgmEnabled ? 1 : 0);
     std::fprintf(f, "sfxVolume01=%.2f\n", clampf(in.sfxVolume01, 0.0f, 1.0f));
     std::fprintf(f, "shakeScale=%.2f\n", clampf(in.shakeScale, 0.0f, 1.5f));
     std::fprintf(f, "hitStopFlash=%d\n", in.hitStopFlash ? 1 : 0);
@@ -194,6 +197,40 @@ void unlockItem(SaveSlot& slot, uint16_t itemId) {
     if (itemId >= 256u) return;
     if (itemId < 32u) slot.unlockedItemsMask |= (1u << itemId);
     slot.unlockedItemsExt[itemId >> 6] |= (1ull << (itemId & 63u));
+}
+
+bool isItemEncountered(const SaveSlot& slot, uint16_t itemId) {
+    if (itemId >= 256u) return false;
+    return (slot.reservedFuture[itemId >> 3] & static_cast<uint8_t>(1u << (itemId & 7u))) != 0u;
+}
+
+void markItemEncountered(SaveSlot& slot, uint16_t itemId) {
+    if (itemId >= 256u) return;
+    slot.reservedFuture[itemId >> 3] |= static_cast<uint8_t>(1u << (itemId & 7u));
+}
+
+int countEncounteredItems(const SaveSlot& slot) {
+    int c = 0;
+    for (int i = 0; i < data::kItemCatalogCount; ++i) {
+        if (isItemEncountered(slot, data::kItemCatalog[i].id)) ++c;
+    }
+    return c;
+}
+
+bool isSynergyDiscovered(const SaveSlot& slot, int archIdx, bool tier4) {
+    if (archIdx < 0 || archIdx >= 4) return false;
+    const uint8_t bit = static_cast<uint8_t>(1u << (archIdx + (tier4 ? 4 : 0)));
+    return (slot.reservedFuture[32] & bit) != 0u;
+}
+
+void markSynergyDiscovered(SaveSlot& slot, int archIdx, bool tier4) {
+    if (archIdx < 0 || archIdx >= 4) return;
+    const uint8_t bit = static_cast<uint8_t>(1u << (archIdx + (tier4 ? 4 : 0)));
+    slot.reservedFuture[32] |= bit;
+}
+
+int countDiscoveredSynergies(const SaveSlot& slot) {
+    return countSetBits32(static_cast<uint32_t>(slot.reservedFuture[32]));
 }
 
 bool isChallengeDone(const SaveSlot& slot, int id) {
@@ -351,4 +388,7 @@ void loadAllSaveSlots(SaveSlot slots[kMaxSaveSlots]) {
 }
 
 } // namespace core
+
+
+
 

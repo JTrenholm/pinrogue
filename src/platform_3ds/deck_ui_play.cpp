@@ -70,11 +70,31 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                          core::BossSystem& boss, cfg::TuningConfig& tuning,
                          core::EventBus& bus, core::Rng& rng, DeckActions& act) {
     const core::RunPhase ph = state.phase();
-    const bool sockOverlay = state.isSocketOverlayActive();
-    if (ph != lastPhase_ || sockOverlay != lastPlacingSocket_) {
-        lastPhase_ = ph; lastPlacingSocket_ = sockOverlay;
+    const bool boardIntro = state.isBoardIntroActive();
+    const bool sockOverlay = !boardIntro && state.isSocketOverlayActive();
+    if (ph != lastPhase_ || boardIntro != lastBoardIntro_ || sockOverlay != lastPlacingSocket_) {
+        lastPhase_ = ph; lastBoardIntro_ = boardIntro; lastPlacingSocket_ = sockOverlay;
         inspectingDeck_ = false; waitTouchRelease_ = true; menuCursor_ = 0;
+        rouletteSpinning_ = false; rouletteSpinTimer_ = 0.0f;
         if (sockOverlay) syncDynamicSockets(world);
+        return;
+    }
+
+    if (boardIntro) {
+        if (kDown & (KEY_DLEFT | KEY_DRIGHT)) { menuCursor_ ^= 1; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+        secondaryBtn_.x = 14.0f; secondaryBtn_.y = 184.0f; secondaryBtn_.w = 138.0f; secondaryBtn_.h = 36.0f;
+        primaryBtn_.x = 160.0f; primaryBtn_.y = 184.0f; primaryBtn_.w = 146.0f; primaryBtn_.h = 36.0f;
+        if (secondaryBtn_.update(touchDown, tx, ty, dtSec) || (kDown & KEY_B) || ((kDown & KEY_A) && menuCursor_ == 1)) {
+            state.saveLaunchCheckpointToSlot();
+            boss.reset(); world.reset();
+            enterScreen(activeSlotIdx_ >= 0 ? AppScreen::MainHub : AppScreen::Title);
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+            return;
+        }
+        if (primaryBtn_.update(touchDown, tx, ty, dtSec) || ((kDown & KEY_A) && menuCursor_ == 0)) {
+            state.dismissBoardIntro(bus);
+            return;
+        }
         return;
     }
 
@@ -204,6 +224,8 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
             }
             return;
         }
+        if (isDraft) { deckPeekBtn_.x = 222.0f; deckPeekBtn_.y = 8.0f; deckPeekBtn_.w = 84.0f; deckPeekBtn_.h = 24.0f; }
+        else         { deckPeekBtn_.x = 232.0f; deckPeekBtn_.y = 8.0f; deckPeekBtn_.w = 76.0f; deckPeekBtn_.h = 18.0f; }
         if (deckPeekBtn_.update(touchDown, tx, ty, dtSec) || (kDown & KEY_Y)) {
             inspectingDeck_ = true; waitTouchRelease_ = true;
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); return;
@@ -273,7 +295,7 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                 offerBtns_[i].y = 38.0f; offerBtns_[i].w = 88.0f; offerBtns_[i].h = 108.0f;
             } else {
                 offerBtns_[i].x = 10.0f + static_cast<float>(i) * 76.0f;
-                offerBtns_[i].y = 36.0f; offerBtns_[i].w = 72.0f; offerBtns_[i].h = 96.0f;
+                offerBtns_[i].y = 44.0f; offerBtns_[i].w = 72.0f; offerBtns_[i].h = 90.0f;
             }
             if (offerBtns_[i].update(touchDown, tx, ty, dtSec)) {
                 menuCursor_ = i;
@@ -312,6 +334,37 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
     }
 
     if (ph == core::RunPhase::BoardRoulette) {
+        if (rouletteSpinning_) {
+            const float prevT = rouletteSpinTimer_;
+            rouletteSpinTimer_ += dtSec;
+            if (rouletteSpinTimer_ < 1.25f) {
+                rouletteTickAccum_ += dtSec;
+                const float interval = 0.055f + 0.165f * (rouletteSpinTimer_ / 1.25f);
+                if (rouletteTickAccum_ >= interval) {
+                    rouletteTickAccum_ = 0.0f;
+                    rouletteVisualPick_ ^= 1;
+                    bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.85f, rouletteVisualPick_, 0});
+                }
+            } else {
+                rouletteVisualPick_ = rouletteFinalPick_;
+                if (prevT < 1.25f) {
+                    bus.push({core::EventType::CardCast, 119.0f, 180.0f, 1.1f, rouletteFinalPick_, 5});
+                }
+                if (rouletteSpinTimer_ >= 1.65f) {
+                    rouletteSpinning_ = false;
+                    state.applyFreeRoulettePick(rouletteFinalPick_, world, boss, bus);
+                }
+            }
+            return;
+        }
+        auto beginSpin = [&]() {
+            rouletteSpinning_ = true;
+            rouletteSpinTimer_ = 0.0f;
+            rouletteTickAccum_ = 0.0f;
+            rouletteFinalPick_ = rng.chance(0.5f) ? 0 : 1;
+            rouletteVisualPick_ = rouletteFinalPick_ ^ 1;
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        };
         menuCursor_ = std::max(0, std::min(2, menuCursor_));
         if (kDown & (KEY_DLEFT | KEY_DRIGHT)) {
             if (menuCursor_ < 2) menuCursor_ ^= 1;
@@ -322,7 +375,7 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
         }
         if (kDown & KEY_A) {
             if (menuCursor_ < 2) state.pickRouletteOption(menuCursor_, world, boss, bus, rng);
-            else state.spinFreeRoulette(world, boss, bus, rng);
+            else beginSpin();
             return;
         }
         for (int i = 0; i < 2; ++i) {
@@ -331,7 +384,7 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
             }
         }
         primaryBtn_.x = 34.0f; primaryBtn_.y = 182.0f; primaryBtn_.w = 252.0f; primaryBtn_.h = 38.0f;
-        if (primaryBtn_.update(touchDown, tx, ty, dtSec)) state.spinFreeRoulette(world, boss, bus, rng);
+        if (primaryBtn_.update(touchDown, tx, ty, dtSec)) beginSpin();
         return;
     }
 
@@ -361,10 +414,12 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
         case AppScreen::MetaShop:   drawMetaShopScreen(gfx, font); break;
         case AppScreen::FreePlay:   drawFreePlayScreen(gfx, font); break;
         case AppScreen::Logbook:    drawLogbookScreen(gfx, font); break;
+        case AppScreen::Codex:      drawCodexScreen(gfx, font); break;
         case AppScreen::Tutorial:   drawTutorialScreen(gfx, font); break;
         case AppScreen::Settings:   drawSettingsScreen(gfx, font, settings); break;
         case AppScreen::Pause:      drawPauseScreen(gfx, font); break;
         case AppScreen::InRun: {
+            if (state.isBoardIntroActive()) { drawBoardOverviewScreen(gfx, font, state); break; }
             if (state.isSocketOverlayActive()) { drawSocketBlueprintScreen(gfx, font, state); break; }
             if (state.isFreePlay()) { drawFreePlayDeck(gfx, font, state); break; }
             const core::RunPhase ph = state.phase();
@@ -391,11 +446,10 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
             } else if (ph == core::RunPhase::BetweenShop) {
                 if (inspectingDeck_) drawPlayDeck(gfx, font, state, settings, true);
                 else {
-                    const int leg = state.slot() ? static_cast<int>(state.slot()->legendaryTokens) : 0;
-                    std::snprintf(sub, sizeof(sub), "C:%d  LEG:%d  HULL:%d",
-                                  static_cast<int>(r.coins), leg, static_cast<int>(r.bossHullHearts));
-                    drawOffersScreen(gfx, font, state, "CRYPT SHOP", sub, true, false, true);
-                    char rrLbl[16]{}, kbLbl[16]{}, dmgLbl[24]{};
+                    std::snprintf(sub, sizeof(sub), "COINS:%d  HULL:%d",
+                                  static_cast<int>(r.coins), static_cast<int>(r.bossHullHearts));
+                    drawOffersScreen(gfx, font, state, state.shopMerchantTitle(), sub, true, false, true);
+                    char rrLbl[24]{}, kbLbl[32]{}, dmgLbl[24]{};
                     const int rrCost = state.shopRerollCost();
                     std::snprintf(rrLbl, sizeof(rrLbl), "RR %dC", rrCost);
                     drawRunBox(gfx, font, 10.0f, 156.0f, 72.0f, 26.0f, rrLbl,
@@ -434,6 +488,14 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
 }
 
 } // namespace plat
+
+
+
+
+
+
+
+
 
 
 

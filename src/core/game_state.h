@@ -18,6 +18,13 @@
 
 namespace core {
 
+enum class ShopMerchantKind : uint8_t {
+    FlipAndFlop = 0,
+    SoloFlipPieces,
+    SoloFlopRelics,
+    DevilCursed
+};
+
 struct OfferSlot {
     uint16_t itemId = 0;
     int cost = 0;
@@ -75,6 +82,11 @@ public:
     void enterBoardRoulette(EventBus& bus, Rng& rng);
     bool pickRouletteOption(int optIdx, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
     void spinFreeRoulette(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
+    void applyFreeRoulettePick(int optIdx, PinballWorld& world, BossSystem& boss, EventBus& bus);
+
+    bool isBoardIntroActive() const { return boardIntroActive_; }
+    void dismissBoardIntro(EventBus& bus);
+    bool isFloorOverlayActive() const { return boardIntroActive_ || pendingSocket_.active || relocatingSockets_; }
 
     bool isPlacingSocketPiece() const { return pendingSocket_.active; }
     bool isRelocatingSockets() const { return relocatingSockets_; }
@@ -109,6 +121,9 @@ public:
     SynergyCounts synergies() const;
     int offerCount() const { return (phase() == RunPhase::BetweenShop) ? 4 : 3; }
     const OfferSlot& offer(int i) const { return offers_[(i >= 0 && i < kMaxOfferSlots) ? i : 0]; }
+    ShopMerchantKind shopMerchant() const { return shopMerchant_; }
+    const char* shopMerchantTitle() const;
+    const char* shopMerchantBanter() const;
     float handCharge01(int i) const { return (i >= 0 && i < data::kMaxHandCards) ? handCharge01_[i] : 0.0f; }
     data::TablePieceKind socketPiece(int i) const;
     float socketFlashTimer(int i) const { return (i >= 0 && i < cfg::kMaxSockets) ? socketFlash_[i] : 0.0f; }
@@ -146,11 +161,13 @@ private:
     void persistCheckpoint();
     void snapshotLaunchCheckpoint();
     void setStatus(const char* fmt, ...);
+    void rollShopMerchant(Rng& rng);
     void rollOffers(bool isShop, bool isStarter, Rng& rng);
     void rollRouletteOptions(Rng& rng);
     bool applyRouletteChoice(int optIdx, bool isFreeSpin, PinballWorld& world, BossSystem& boss, EventBus& bus);
     bool isItemPoolUnlocked(int catalogIdx) const;
     bool grantItem(uint16_t itemId);
+    void recordSynergiesDiscovered();
     void grantCardShardReward(EventBus& bus, Rng& rng);
     void tickDurations(data::ItemDuration target);
     void addChargeAll(float delta, const PinballWorld& world);
@@ -198,6 +215,8 @@ private:
     int32_t freePlayScore_ = 0;
 
     OfferSlot offers_[kMaxOfferSlots]{};
+    ShopMerchantKind shopMerchant_ = ShopMerchantKind::FlipAndFlop;
+    uint8_t shopBanterIdx_ = 0;
     PendingSocketPlacement pendingSocket_{};
     float handCharge01_[data::kMaxHandCards]{};
     float socketCooldowns_[cfg::kMaxSockets]{};
@@ -211,6 +230,7 @@ private:
     float floatTimer_ = 0.0f;
     float cardCastCooldown_ = 0.0f;
     float cardPowerBonus01_ = 0.0f;
+    bool boardIntroActive_ = false;
     bool relocatingSockets_ = false;
     int relocateFromSocket_ = -1;
     float plasmaAoeCd_ = 0.0f;
@@ -254,6 +274,13 @@ private:
 };
 
 } // namespace core
+
+
+
+
+
+
+
 
 
 

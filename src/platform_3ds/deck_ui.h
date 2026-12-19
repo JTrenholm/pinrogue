@@ -27,6 +27,7 @@ enum class AppScreen : uint8_t {
     MetaShop,
     FreePlay,
     Logbook,
+    Codex,
     Settings,
     Tutorial,
     InRun,
@@ -84,6 +85,7 @@ private:
                         core::GameState& state, core::PinballWorld& world,
                         core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
     void updateLogbook(bool touchDown, int tx, int ty, float dtSec, u32 kDown, u32 kHeld, core::EventBus& bus);
+    void updateCodex(bool touchDown, int tx, int ty, float dtSec, u32 kDown, u32 kHeld, core::EventBus& bus);
     void updateTutorial(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                         core::GameState& state, core::PinballWorld& world,
                         core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
@@ -111,6 +113,7 @@ private:
     void drawFreePlayScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawFreePlayDeck(const GfxEngine& gfx, const PixelFont& font, const core::GameState& state) const;
     void drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) const;
+    void drawCodexScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawTutorialScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
                             const core::UserSettings& settings) const;
@@ -127,6 +130,8 @@ private:
                            const core::GameState& state) const;
     void drawSocketBlueprintScreen(const GfxEngine& gfx, const PixelFont& font,
                                    const core::GameState& state) const;
+    void drawBoardOverviewScreen(const GfxEngine& gfx, const PixelFont& font,
+                                 const core::GameState& state) const;
 
     core::SaveSlot slots_[core::kMaxSaveSlots]{};
     int activeSlotIdx_ = -1;
@@ -137,6 +142,7 @@ private:
     AppScreen settingsReturn_ = AppScreen::Title;
     core::RunPhase lastPhase_ = core::RunPhase::None;
     bool lastPlacingSocket_ = false;
+    bool lastBoardIntro_ = false;
     bool waitTouchRelease_ = false;
     bool confirmAbandon_ = false;
     bool inspectingDeck_ = false;
@@ -149,6 +155,14 @@ private:
     int metaTab_ = 0;
     int metaPoolPage_ = 0;
     uint8_t selectedModeFlags_ = 0;
+    int codexTab_ = 0;
+    int codexCursor_ = 0;
+    int codexScrollIdx_ = 0;
+    bool rouletteSpinning_ = false;
+    float rouletteSpinTimer_ = 0.0f;
+    float rouletteTickAccum_ = 0.0f;
+    int rouletteVisualPick_ = 0;
+    int rouletteFinalPick_ = 0;
     int logbookTab_ = 0;
     float logbookScrollY_ = 0.0f;
     bool draggingLogbook_ = false;
@@ -207,4 +221,10 @@ void drawCardArt(const GfxEngine& gfx, const data::ItemDef& def, float cx, float
 void drawFocusOutline(const GfxEngine& gfx, float x, float y, float w, float h, float depth = 0.80f);
 
 } // namespace plat
+
+
+
+
+
+
 

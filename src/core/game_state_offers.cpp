@@ -38,30 +38,100 @@ bool GameState::canBuyShopMk2() const {
     return false;
 }
 
+const char* GameState::shopMerchantTitle() const {
+    switch (shopMerchant_) {
+        case ShopMerchantKind::SoloFlipPieces: return "FLIP'S PIECE STASH";
+        case ShopMerchantKind::SoloFlopRelics: return "FLOP'S RELIC ROOM";
+        case ShopMerchantKind::DevilCursed:    return "DIABALLO'S CURSED";
+        default:                               return "FLIP & FLOP SHOP";
+    }
+}
+
+const char* GameState::shopMerchantBanter() const {
+    static constexpr const char* kDual[6] = {
+        "FLIP: MY SIDE HAS BETTER LOOT!",
+        "FLOP: DONT LISTEN TO LEFTY!",
+        "FLIP: IM THE SMART FLIPPER!",
+        "FLOP: WHO SAVED YOUR LAST RUN?",
+        "FLIP: BUY MINE! FLOP CHEATS!",
+        "FLOP: TWO BROS, ONE TAB!"
+    };
+    static constexpr const char* kFlip[4] = {
+        "SHH! DONT TELL FLOP IM HERE!",
+        "SECRET PIECE STASH. CASH ONLY!",
+        "FLOP THINKS IM POLISHING RAILS",
+        "PIECES ONLY! KEEP IT QUIET!"
+    };
+    static constexpr const char* kFlop[4] = {
+        "FLIP IS NAPPING. WANT RELICS?",
+        "DONT TELL FLIP! RELIC DEALS!",
+        "MY SOLO HUSTLE. PURE RELICS!",
+        "SHH! WAY BETTER THAN FLIPS JUNK"
+    };
+    static constexpr const char* kDevil[4] = {
+        "HEH... ONE CURSE WONT HURT!",
+        "DIABALLO DEALS: 20% OFF SOUL!",
+        "SIGN IN BLOOD, HIT LIKE A GOD",
+        "FLIP & FLOP FEAR MY SHELVES!"
+    };
+    switch (shopMerchant_) {
+        case ShopMerchantKind::SoloFlipPieces: return kFlip[shopBanterIdx_ % 4];
+        case ShopMerchantKind::SoloFlopRelics: return kFlop[shopBanterIdx_ % 4];
+        case ShopMerchantKind::DevilCursed:    return kDevil[shopBanterIdx_ % 4];
+        default:                               return kDual[shopBanterIdx_ % 6];
+    }
+}
+
+void GameState::rollShopMerchant(Rng& rng) {
+    const int roll = rng.rangeInt(0, 99);
+    if (roll < 6)       shopMerchant_ = ShopMerchantKind::DevilCursed;
+    else if (roll < 19) shopMerchant_ = ShopMerchantKind::SoloFlipPieces;
+    else if (roll < 32) shopMerchant_ = ShopMerchantKind::SoloFlopRelics;
+    else                shopMerchant_ = ShopMerchantKind::FlipAndFlop;
+    shopBanterIdx_ = static_cast<uint8_t>(rng.rangeInt(0, 11));
+}
+
 void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
     const ActiveRunSave& r = run();
     int pool[data::kItemCatalogCount]{};
     int poolCount = 0;
 
-    for (int i = 0; i < data::kItemCatalogCount; ++i) {
-        const auto& def = data::kItemCatalog[i];
-        if (!isItemPoolUnlocked(i)) continue;
-        if (isStarter && (def.kind == data::ItemKind::CursedRelic || def.rarity == data::ItemRarity::Cursed)) continue;
-        if (def.kind == data::ItemKind::ActiveCard) {
-            bool owned = false;
-            for (int c = 0; c < r.handCardCount; ++c) {
-                if (r.handCardIds[c] == def.id) { owned = true; break; }
+    auto collectPool = [&](bool applyMerchantFilter) {
+        poolCount = 0;
+        for (int i = 0; i < data::kItemCatalogCount; ++i) {
+            const auto& def = data::kItemCatalog[i];
+            const bool isCursed = (def.kind == data::ItemKind::CursedRelic || def.rarity == data::ItemRarity::Cursed);
+            if (applyMerchantFilter && isShop && shopMerchant_ == ShopMerchantKind::DevilCursed) {
+                if (!isCursed) continue;
+                if (def.hardOnly && !isItemPoolUnlocked(i)) continue;
+            } else {
+                if (!isItemPoolUnlocked(i)) continue;
+                if (applyMerchantFilter && isShop) {
+                    if (shopMerchant_ == ShopMerchantKind::SoloFlipPieces && def.kind != data::ItemKind::TablePiece) continue;
+                    if (shopMerchant_ == ShopMerchantKind::SoloFlopRelics &&
+                        def.kind != data::ItemKind::PassiveRelic && def.kind != data::ItemKind::Helper) continue;
+                }
             }
-            if (owned || r.handCardCount >= data::kMaxHandCards) continue;
-        } else if (!isStarter && def.kind != data::ItemKind::TablePiece) {
-            bool owned = false;
-            for (int rl = 0; rl < r.relicCount; ++rl) {
-                if (r.relicIds[rl] == def.id) { owned = true; break; }
+            if (isStarter && isCursed) continue;
+            if (def.kind == data::ItemKind::ActiveCard) {
+                bool owned = false;
+                for (int c = 0; c < r.handCardCount; ++c) {
+                    if (r.handCardIds[c] == def.id) { owned = true; break; }
+                }
+                if (owned || r.handCardCount >= data::kMaxHandCards) continue;
+            } else if (!isStarter && def.kind != data::ItemKind::TablePiece) {
+                bool owned = false;
+                for (int rl = 0; rl < r.relicCount; ++rl) {
+                    if (r.relicIds[rl] == def.id) { owned = true; break; }
+                }
+                if (owned) continue;
             }
-            if (owned) continue;
+            pool[poolCount++] = i;
         }
-        pool[poolCount++] = i;
-    }
+    };
+
+    collectPool(true);
+    if (poolCount < 2 && isShop) collectPool(false);
 
     for (int i = 0; i < kMaxOfferSlots; ++i) offers_[i] = {};
     if (poolCount == 0) return;
@@ -110,7 +180,8 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
         }
     }
     shopDisc = std::min(0.55f, shopDisc);
-    const float shopScale = (1.0f + 0.25f * static_cast<float>(actIdx)) * (1.0f - shopDisc);
+    const float devilDisc = (isShop && shopMerchant_ == ShopMerchantKind::DevilCursed) ? 0.80f : 1.0f;
+    const float shopScale = (1.0f + 0.25f * static_cast<float>(actIdx)) * (1.0f - shopDisc) * devilDisc;
 
     for (int i = 0; i < n; ++i) {
         const auto& def = data::kItemCatalog[pool[i]];
@@ -123,6 +194,10 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
             offers_[i].cost = std::max(20, static_cast<int>(std::lround(static_cast<float>(def.xpCost) * draftScale)));
         }
         offers_[i].sold = false;
+        if (slot_ && !freePlayActive_ && !isItemEncountered(*slot_, def.id)) {
+            markItemEncountered(*slot_, def.id);
+            saveDirty_ = true;
+        }
     }
 }
 
@@ -156,7 +231,12 @@ bool GameState::grantItem(uint16_t itemId) {
         r.relicIds[idx] = itemId;
         r.relicDurations[idx] = static_cast<uint8_t>(def->duration);
     }
+    if (slot_ && !freePlayActive_ && !isItemEncountered(*slot_, itemId)) {
+        markItemEncountered(*slot_, itemId);
+        saveDirty_ = true;
+    }
     const SynergyCounts syn = synergies();
+    recordSynergiesDiscovered();
     if (syn.kinetic >= 4 || syn.swarm >= 4 || syn.volt >= 4 || syn.greed >= 4) r.runSynergyTier4Hit = 1;
     checkChallengesAndPersist();
     return true;
@@ -180,7 +260,8 @@ bool GameState::pickStarterOption(int offerIdx, PinballWorld& world, EventBus& b
     prepareFloorLaunch(world, static_cast<data::BiomeId>(r.currentBiomeId),
                        static_cast<data::FloorMutatorId>(r.currentMutatorId),
                        r.floorNum, r.activeFloorVariant);
-    setStatus("FLOOR 1: HOLD A TO LAUNCH");
+    boardIntroActive_ = true;
+    setStatus("FLOOR 1 OVERVIEW");
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     (void)rng;
     snapshotLaunchCheckpoint();
@@ -254,6 +335,7 @@ bool GameState::buyShopOption(int offerIdx, EventBus& bus) {
     }
     if (!grantItem(off.itemId)) return false;
     r.coins -= off.cost; off.sold = true;
+    shopBanterIdx_ += 1;
     setStatus("BOUGHT %s!", def->name);
     bus.push({EventType::CardCast, 119.0f, 200.0f, 1.0f, 0, 2});
     snapshotLaunchCheckpoint();
@@ -267,6 +349,7 @@ bool GameState::rerollShopOffers(EventBus& bus, Rng& rng) {
     if (r.coins < cost) { setStatus("NEED %dC TO REROLL!", cost); return false; }
     r.coins -= cost;
     r.shopRerollsThisFloor += 1;
+    shopBanterIdx_ += 1;
     rollOffers(true, false, rng);
     setStatus("SHOP REROLLED! (-%dC)", cost);
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
@@ -335,13 +418,14 @@ bool GameState::placePendingSocketPiece(int socketIdx, PinballWorld& world, Even
     bus.push({EventType::CardCast, sock.x, sock.y, 1.15f, socketIdx, 3});
     const PendingSocketPlacement done = pendingSocket_;
     pendingSocket_ = {};
+    recordSynergiesDiscovered();
     if (done.returnPhase == RunPhase::StarterPick) {
         r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
         r.dread01 = 0.0f; r.prepBallsLeft = 3 + computeStats(world).extraPrepBalls;
         prepareFloorLaunch(world, static_cast<data::BiomeId>(r.currentBiomeId),
                            static_cast<data::FloorMutatorId>(r.currentMutatorId), r.floorNum, r.activeFloorVariant);
-        setStatus(replaced ? "REPLACED S%d (+10C)!" : "BOLTED %s S%d!", replaced ? (socketIdx + 1) : 0, socketIdx + 1);
-        if (!replaced) setStatus("BOLTED %s S%d!", def->cardTag, socketIdx + 1);
+        boardIntroActive_ = true;
+        setStatus("FLOOR 1 OVERVIEW");
         snapshotLaunchCheckpoint();
     } else if (done.launchAfterPlace) {
         finishDraftAndLaunch(world, bus, rng);
@@ -437,6 +521,15 @@ bool GameState::buyShopBonusUpgrade(EventBus& bus) {
 }
 
 } // namespace core
+
+
+
+
+
+
+
+
+
 
 
 

@@ -227,5 +227,203 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
     drawLogBox(gfx, font, 14.0f, 190.0f, 292.0f, 32.0f, "B: BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi);
 }
 
+
+namespace {
+
+u32 codexArchColor(data::Archetype arch) {
+    switch (arch) {
+        case data::Archetype::Volt:    return pal::kCyanBright;
+        case data::Archetype::Swarm:   return pal::kVioletBright;
+        case data::Archetype::Kinetic: return pal::kAmber;
+        case data::Archetype::Greed:   return pal::kGoldHi;
+        default:                       return pal::kSteelLight;
+    }
+}
+
+const char* codexArchTag(data::Archetype arch) {
+    switch (arch) {
+        case data::Archetype::Volt:    return "VOLT";
+        case data::Archetype::Swarm:   return "SWARM";
+        case data::Archetype::Kinetic: return "KINETIC";
+        case data::Archetype::Greed:   return "GREED";
+        default:                       return "CORE";
+    }
+}
+
+const char* codexKindTag(data::ItemKind k) {
+    if (k == data::ItemKind::ActiveCard) return "CARD";
+    if (k == data::ItemKind::TablePiece) return "PIECE";
+    if (k == data::ItemKind::CursedRelic) return "CURSED";
+    if (k == data::ItemKind::Helper) return "HELPER";
+    return "RELIC";
+}
+
+const char* codexGateHint(const data::ItemDef& d) {
+    if (d.hardOnly) return "HARD MODE UNLOCK ONLY";
+    switch (d.unlockGate) {
+        case data::UnlockGate::StarterPool: return "STARTER POOL - DRAFT OR SHOP";
+        case data::UnlockGate::MetaShop:    return "UNLOCK IN META SHOP";
+        case data::UnlockGate::TrialReward: return "COMPLETE LOGBOOK TRIAL";
+        case data::UnlockGate::BiomeMega:   return "CLEAR A BIOME MEGA BOSS";
+        case data::UnlockGate::BallMark:    return "EARN BALL COMPLETION MARKS";
+        default:                            return "DISCOVER DURING A RUN";
+    }
+}
+
+} // namespace
+
+void DeckUi::updateCodex(bool touchDown, int tx, int ty, float dtSec, u32 kDown, u32 kHeld,
+                         core::EventBus& bus) {
+    (void)kHeld;
+    if (activeSlotIdx_ < 0) { enterScreen(AppScreen::Title); return; }
+
+    if (kDown & KEY_B) {
+        enterScreen(AppScreen::MainHub);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        return;
+    }
+    if (kDown & (KEY_DLEFT | KEY_DRIGHT)) {
+        codexTab_ ^= 1;
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, codexTab_, 0});
+    }
+
+    menuBtns_[0].x = 14.0f;  menuBtns_[0].y = 26.0f; menuBtns_[0].w = 142.0f; menuBtns_[0].h = 20.0f;
+    menuBtns_[1].x = 164.0f; menuBtns_[1].y = 26.0f; menuBtns_[1].w = 142.0f; menuBtns_[1].h = 20.0f;
+    if (menuBtns_[0].update(touchDown, tx, ty, dtSec)) { codexTab_ = 0; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); return; }
+    if (menuBtns_[1].update(touchDown, tx, ty, dtSec)) { codexTab_ = 1; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 1, 0}); return; }
+
+    if (codexTab_ == 0) {
+        const int n = data::kItemCatalogCount;
+        const int maxTop = std::max(0, n - 4);
+        codexCursor_ = std::max(0, std::min(n - 1, codexCursor_));
+        if (kDown & KEY_DUP)    { codexCursor_ = (codexCursor_ + n - 1) % n; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.7f, 0, 0}); }
+        if (kDown & KEY_DDOWN)  { codexCursor_ = (codexCursor_ + 1) % n;     bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.7f, 0, 0}); }
+        if (kDown & KEY_L)      { codexCursor_ = std::max(0, codexCursor_ - 10); bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+        if (kDown & KEY_R)      { codexCursor_ = std::min(n - 1, codexCursor_ + 10); bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+
+        if (codexCursor_ < codexScrollIdx_) codexScrollIdx_ = codexCursor_;
+        if (codexCursor_ >= codexScrollIdx_ + 4) codexScrollIdx_ = codexCursor_ - 3;
+        codexScrollIdx_ = std::max(0, std::min(maxTop, codexScrollIdx_));
+
+        for (int r = 0; r < 4; ++r) {
+            const int idx = codexScrollIdx_ + r;
+            if (idx >= n) break;
+            offerBtns_[r].x = 14.0f; offerBtns_[r].y = 50.0f + static_cast<float>(r) * 22.0f;
+            offerBtns_[r].w = 284.0f; offerBtns_[r].h = 20.0f;
+            if (offerBtns_[r].update(touchDown, tx, ty, dtSec)) {
+                codexCursor_ = idx;
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, idx, 0});
+                return;
+            }
+        }
+
+        menuBtns_[3].x = 14.0f; menuBtns_[3].y = 190.0f; menuBtns_[3].w = 66.0f; menuBtns_[3].h = 32.0f;
+        menuBtns_[4].x = 86.0f; menuBtns_[4].y = 190.0f; menuBtns_[4].w = 66.0f; menuBtns_[4].h = 32.0f;
+        if (menuBtns_[3].update(touchDown, tx, ty, dtSec)) {
+            codexScrollIdx_ = std::max(0, codexScrollIdx_ - 4);
+            codexCursor_ = codexScrollIdx_;
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 0, 0});
+        }
+        if (menuBtns_[4].update(touchDown, tx, ty, dtSec)) {
+            codexScrollIdx_ = std::min(maxTop, codexScrollIdx_ + 4);
+            codexCursor_ = codexScrollIdx_;
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 0, 0});
+        }
+        backBtn_.x = 160.0f; backBtn_.y = 190.0f; backBtn_.w = 146.0f; backBtn_.h = 32.0f;
+    } else {
+        backBtn_.x = 14.0f; backBtn_.y = 190.0f; backBtn_.w = 292.0f; backBtn_.h = 32.0f;
+    }
+
+    if (backBtn_.update(touchDown, tx, ty, dtSec)) {
+        enterScreen(AppScreen::MainHub);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+    }
+}
+
+void DeckUi::drawCodexScreen(const GfxEngine& gfx, const PixelFont& font) const {
+    if (activeSlotIdx_ < 0) return;
+    const core::SaveSlot& s = slots_[activeSlotIdx_];
+    const int seenItems = core::countEncounteredItems(s);
+    const int seenSyn = core::countDiscoveredSynergies(s);
+
+    font.drawf(160.0f, 11.0f, 1, ui::kHeader, TextAlign::Center, 0.85f,
+               "CODEX  ITEMS %d/%d  SYN %d/8", seenItems, data::kItemCatalogCount, seenSyn);
+
+    drawLogBox(gfx, font, 14.0f, 26.0f, 142.0f, 20.0f, "ITEMS",
+               codexTab_ == 0 ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
+               codexTab_ == 0 ? ui::kActionPrimary : ui::kActionMuted, 0.72f);
+    drawLogBox(gfx, font, 164.0f, 26.0f, 142.0f, 20.0f, "SYNERGIES",
+               codexTab_ == 1 ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
+               codexTab_ == 1 ? ui::kActionPrimary : ui::kActionMuted, 0.72f);
+
+    if (codexTab_ == 0) {
+        const int n = data::kItemCatalogCount;
+        for (int r = 0; r < 4; ++r) {
+            const int idx = codexScrollIdx_ + r;
+            if (idx >= n) break;
+            const auto& item = data::kItemCatalog[idx];
+            const bool seen = core::isItemEncountered(s, item.id);
+            const float ry = 50.0f + static_cast<float>(r) * 22.0f;
+            drawNineSlice(gfx, seen ? sprites_panel_9slice_idx : sprites_panel_9slice_idx,
+                          14.0f, ry, 284.0f, 20.0f, 4, 0.46f);
+            if (codexCursor_ == idx) drawFocusOutline(gfx, 14.0f, ry, 284.0f, 20.0f, 0.78f);
+            if (seen) {
+                drawItemIcon(gfx, item, 26.0f, ry + 10.0f, 14.0f, 0.56f);
+                drawFittedText(font, item.name, 38.0f, ry + 6.0f, 152.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.60f);
+                char tagBuf[18]{};
+                std::snprintf(tagBuf, sizeof(tagBuf), "%s %s", codexArchTag(item.archetype), codexKindTag(item.kind));
+                drawFittedText(font, tagBuf, 292.0f, ry + 6.0f, 100.0f, 1, codexArchColor(item.archetype), TextAlign::Right, 0.60f);
+            } else {
+                font.drawf(22.0f, ry + 6.0f, 1, pal::kSteelMid, TextAlign::Left, 0.60f, "#%03d  ???", idx + 1);
+                font.draw("[UNSEEN]", 292.0f, ry + 6.0f, 1, pal::kSteelMid, TextAlign::Right, 0.60f);
+            }
+        }
+
+        // Scrollbar for 185 items
+        const float maxTop = static_cast<float>(std::max(1, n - 4));
+        const float frac = static_cast<float>(codexScrollIdx_) / maxTop;
+        gfx.drawRectSolid(301.0f, 52.0f, 4.0f, 84.0f, 0.55f, pal::kBgSlate);
+        gfx.drawRectSolid(301.0f, 52.0f + frac * 68.0f, 4.0f, 16.0f, 0.58f, pal::kGoldHi);
+
+        // Inspector Box for focused item (y=140..184)
+        const auto& sel = data::kItemCatalog[std::max(0, std::min(n - 1, codexCursor_))];
+        const bool selSeen = core::isItemEncountered(s, sel.id);
+        drawNineSlice(gfx, selSeen ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
+                      14.0f, 140.0f, 292.0f, 44.0f, 5, 0.48f);
+        if (selSeen) {
+            drawItemIcon(gfx, sel, 36.0f, 162.0f, 26.0f, 0.58f);
+            char hdr[36]{};
+            std::snprintf(hdr, sizeof(hdr), "%s  (%s %s)", sel.name, codexArchTag(sel.archetype), codexKindTag(sel.kind));
+            drawFittedText(font, hdr, 56.0f, 148.0f, 244.0f, 1, codexArchColor(sel.archetype), TextAlign::Left, 0.62f);
+            drawFittedText(font, sel.shortDesc, 56.0f, 164.0f, 244.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.62f);
+        } else {
+            font.draw("UNDISCOVERED ITEM", 160.0f, 149.0f, 1, pal::kSteelLight, TextAlign::Center, 0.62f);
+            drawFittedText(font, codexGateHint(sel), 160.0f, 165.0f, 276.0f, 1, pal::kAmber, TextAlign::Center, 0.62f);
+        }
+
+        drawLogBox(gfx, font, 14.0f, 190.0f, 66.0f, 32.0f, "UP", sprites_panel_9slice_idx, ui::kActionNav);
+        drawLogBox(gfx, font, 86.0f, 190.0f, 66.0f, 32.0f, "DN", sprites_panel_9slice_idx, ui::kActionNav);
+        drawLogBox(gfx, font, 160.0f, 190.0f, 146.0f, 32.0f, "B: BACK", sprites_panel_gold_9slice_idx, ui::kActionPrimary);
+        return;
+    }
+
+    // Tab 1: Synergies (4 archetypes, Tier 2 & Tier 4 discovery)
+    for (int i = 0; i < 4; ++i) {
+        const auto& syn = data::kSynergies[i];
+        const bool d2 = core::isSynergyDiscovered(s, i, false);
+        const bool d4 = core::isSynergyDiscovered(s, i, true);
+        const float ry = 52.0f + static_cast<float>(i) * 33.0f;
+        drawNineSlice(gfx, d4 ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
+                      14.0f, ry, 292.0f, 30.0f, 5, 0.48f);
+        font.draw(syn.name, 22.0f, ry + 11.0f, 1, codexArchColor(syn.archetype), TextAlign::Left, 0.60f);
+        char l2[36]{}, l4[36]{};
+        std::snprintf(l2, sizeof(l2), "2PC: %s", d2 ? syn.tier2Desc : "??? (STACK 2)");
+        std::snprintf(l4, sizeof(l4), "4PC: %s", d4 ? syn.tier4Desc : "??? (STACK 4)");
+        drawFittedText(font, l2, 86.0f, ry + 5.0f,  214.0f, 1, d2 ? pal::kWhiteHi : pal::kSteelMid, TextAlign::Left, 0.60f);
+        drawFittedText(font, l4, 86.0f, ry + 17.0f, 214.0f, 1, d4 ? pal::kGoldHi  : pal::kSteelMid, TextAlign::Left, 0.60f);
+    }
+    drawLogBox(gfx, font, 14.0f, 190.0f, 292.0f, 32.0f, "B: BACK", sprites_panel_gold_9slice_idx, ui::kActionPrimary);
+}
 } // namespace plat
+
 

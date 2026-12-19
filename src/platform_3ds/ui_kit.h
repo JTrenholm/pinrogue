@@ -1,6 +1,7 @@
 #pragma once
 
 #include <3ds.h>
+#include <algorithm>
 #include <cstddef>
 #include "core/tween.h"
 #include "platform_3ds/gfx_engine.h"
@@ -8,16 +9,51 @@
 
 namespace plat {
 
-/**
- * @brief Draws a 9-slice beveled panel without stretching corner caps.
- */
+namespace ui {
+inline constexpr u32 kHeader         = pal::kGoldHi;
+inline constexpr u32 kSubheader      = pal::kCyanHi;
+inline constexpr u32 kActionPrimary  = pal::kGoldHi;
+inline constexpr u32 kActionNav      = pal::kCyanHi;
+inline constexpr u32 kActionShop     = pal::kAmber;
+inline constexpr u32 kActionUtil     = pal::kWhiteHi;
+inline constexpr u32 kActionMuted    = pal::kSteelLight;
+inline constexpr u32 kActionDanger   = pal::kCrimsonHi;
+inline constexpr u32 kCurrencyCoin   = pal::kGoldHi;
+inline constexpr u32 kCurrencyLegend = pal::kCyanBright;
+inline constexpr u32 kFocusOutline   = pal::kCyanBright;
+} // namespace ui
+
 void drawNineSlice(const GfxEngine& gfx, size_t sheetIdx, float x, float y, float w, float h,
                    int cornerPx = 8, float depth = 0.5f,
                    u32 tintColor = 0xFFFFFFFFu, float tintBlend = 0.0f);
 
-/**
- * @brief Touch-enabled 9-slice button with spring-animated press/release bounce.
- */
+inline void drawFittedText(const PixelFont& font, const char* text, float x, float y,
+                           float maxWidthPx, int scale, u32 color, TextAlign align,
+                           float depth = 0.85f) {
+    if (!text) return;
+    if (font.measureWidth(text, scale) <= static_cast<int>(maxWidthPx)) {
+        font.draw(text, x, y, scale, color, align, depth);
+        return;
+    }
+    const int charW = std::max(1, PixelFont::kGlyphSizePx * scale);
+    const int maxChars = std::max(1, static_cast<int>(maxWidthPx) / charW);
+    char buf[64]{};
+    const int lim = std::min(maxChars, static_cast<int>(sizeof(buf)) - 1);
+    int len = 0;
+    while (text[len] != '\0' && len < lim) {
+        buf[len] = text[len];
+        ++len;
+    }
+    if (text[len] != '\0' && lim >= 3) {
+        buf[lim - 2] = '.';
+        buf[lim - 1] = '.';
+        buf[lim] = '\0';
+    } else {
+        buf[len] = '\0';
+    }
+    font.draw(buf, x, y, scale, color, align, depth);
+}
+
 struct TouchButton {
     float x = 0.0f;
     float y = 0.0f;
@@ -41,16 +77,10 @@ struct TouchButton {
     void draw(const GfxEngine& gfx, const PixelFont& font, float depth = 0.6f) const;
 };
 
-/**
- * @brief Draws an outlined pixel progress/charge bar with a subtle top highlight.
- */
 void drawChargeBar(const GfxEngine& gfx, float x, float y, float w, float h,
                    float ratio01, u32 fillColor, u32 bgColor = pal::kBgDeep,
                    float depth = 0.65f);
 
-/**
- * @brief Draws a full-screen fade curtain at the requested opacity [0..1].
- */
 void drawFadeCurtain(const GfxEngine& gfx, float alpha01, float screenW, float screenH,
                      u32 rgbColor = pal::kOutline, float depth = 0.98f);
 

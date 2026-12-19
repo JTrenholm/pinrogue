@@ -98,12 +98,14 @@ bool GameState::applyRouletteChoice(int optIdx, bool isFreeSpin, PinballWorld& w
         enc == data::FloorEncounterKind::VaultHeist ||
         enc == data::FloorEncounterKind::MinionSiege) {
         enterFloorEncounter(world, boss, bus);
+        boardIntroActive_ = true;
         relocatingSockets_ = hasPiece;
         relocateFromSocket_ = -1;
         return true;
     }
 
     r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
+    boardIntroActive_ = true;
     relocatingSockets_ = hasPiece;
     relocateFromSocket_ = -1;
     const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
@@ -125,41 +127,13 @@ bool GameState::pickRouletteOption(int optIdx, PinballWorld& world, BossSystem& 
     return applyRouletteChoice(optIdx, false, world, boss, bus);
 }
 
-void GameState::spinFreeRoulette(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
+void GameState::applyFreeRoulettePick(int optIdx, PinballWorld& world, BossSystem& boss, EventBus& bus) {
     if (phase() != RunPhase::BoardRoulette) return;
-    ActiveRunSave& r = mutRun();
-    const int nextFloor = static_cast<int>(r.floorNum) + 1;
-    const int floorInAct = miniActFloorInAct(nextFloor, isInfiniteMode());
-    const int pick = rng.chance(0.5f) ? 0 : 1;
+    applyRouletteChoice((optIdx == 0) ? 0 : 1, true, world, boss, bus);
+}
 
-    if (floorInAct == 1 && (isInfiniteMode() || nextFloor < 17)) {
-        data::BiomeId pool[data::kBiomeCount]{};
-        int count = 0;
-        const bool allowCosmic = isInfiniteMode();
-        for (int i = 0; i < data::kBiomeCount; ++i) {
-            const auto bid = static_cast<data::BiomeId>(i);
-            if (!allowCosmic && !data::isStandardActBiome(bid)) continue;
-            if (i == static_cast<int>(r.currentBiomeId)) continue;
-            if ((r.visitedBiomesMask & (1u << i)) == 0u) pool[count++] = bid;
-        }
-        if (count == 0) {
-            for (int i = 0; i < data::kBiomeCount; ++i) {
-                const auto bid = static_cast<data::BiomeId>(i);
-                if (!allowCosmic && !data::isStandardActBiome(bid)) continue;
-                if (i != static_cast<int>(r.currentBiomeId)) pool[count++] = bid;
-            }
-        }
-        if (count > 0) {
-            const uint8_t chosen = static_cast<uint8_t>(pool[rng.rangeInt(0, count - 1)]);
-            if (pick == 0) r.nextBiomeA = chosen; else r.nextBiomeB = chosen;
-        }
-    }
-    int mutPick = rng.rangeInt(0, data::kFloorMutatorCount - 1);
-    if (mutPick == static_cast<int>(r.currentMutatorId)) mutPick = (mutPick + 1) % data::kFloorMutatorCount;
-    if (pick == 0) r.nextOptionA = static_cast<uint8_t>(mutPick);
-    else r.nextOptionB = static_cast<uint8_t>(mutPick);
-
-    applyRouletteChoice(pick, true, world, boss, bus);
+void GameState::spinFreeRoulette(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
+    applyFreeRoulettePick(rng.chance(0.5f) ? 0 : 1, world, boss, bus);
 }
 
 void GameState::tickDurations(data::ItemDuration target) {
@@ -252,6 +226,7 @@ void GameState::completeEncounterVictory(PinballWorld& world, BossSystem& boss, 
     tickDurations(data::ItemDuration::OneBoard);
     r.shopRerollsThisFloor = 0;
     r.phase = static_cast<uint8_t>(RunPhase::BetweenShop);
+    rollShopMerchant(rng);
     rollOffers(true, false, rng);
     setStatus(tokens > 0 ? "CLEARED! +%dC +%dL" : "CLEARED! +%dC!", encCoins, tokens);
     bus.push({EventType::CardCast, 119.0f, 140.0f, 1.3f, tokens, 2});
@@ -341,6 +316,7 @@ void GameState::completeBossVictory(PinballWorld& world, BossSystem& boss, Event
     tickDurations(data::ItemDuration::OneBoard);
     r.shopRerollsThisFloor = 0;
     r.phase = static_cast<uint8_t>(RunPhase::BetweenShop);
+    rollShopMerchant(rng);
     rollOffers(true, false, rng);
     setStatus(unlockedModes ? "VICTORY! HARD+INF!" : "WIN! +%dC +%dL", bountyCoins, tokens);
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, tokens, 0});
@@ -366,6 +342,10 @@ void GameState::handleRunDefeat() {
 }
 
 } // namespace core
+
+
+
+
 
 
 

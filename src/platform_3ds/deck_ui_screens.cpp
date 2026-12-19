@@ -183,7 +183,42 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
                               const core::GameState& state, const char* title,
                               const char* subLine, bool isCoins, bool isFree, bool showDeckBtn) const {
     const auto& r = state.run();
-    if (showDeckBtn) {
+    const int nOffers = state.offerCount();
+    const bool compact = (nOffers == 4);
+
+    if (compact && isCoins) {
+        const auto mKind = state.shopMerchant();
+        const bool isDevil = (mKind == core::ShopMerchantKind::DevilCursed);
+        const float textX = (mKind == core::ShopMerchantKind::FlipAndFlop) ? 74.0f : 46.0f;
+        if (mKind == core::ShopMerchantKind::FlipAndFlop) {
+            gfx.drawContentSpriteCentered(content_merchant_flip_idx, 24.0f, 24.0f, 0.62f, 1.0f, 1.0f);
+            gfx.drawContentSpriteCentered(content_merchant_flop_idx, 56.0f, 24.0f, 0.62f, 1.0f, 1.0f);
+        } else if (mKind == core::ShopMerchantKind::SoloFlipPieces) {
+            gfx.drawContentSpriteCentered(content_merchant_flip_idx, 26.0f, 24.0f, 0.62f, 1.0f, 1.0f);
+        } else if (mKind == core::ShopMerchantKind::SoloFlopRelics) {
+            gfx.drawContentSpriteCentered(content_merchant_flop_idx, 26.0f, 24.0f, 0.62f, 1.0f, 1.0f);
+        } else {
+            gfx.drawContentSpriteCentered(content_merchant_devil_idx, 26.0f, 24.0f, 0.62f, 1.0f, 1.0f);
+        }
+
+        drawFittedText(font, title, textX, 9.0f, 228.0f - textX, 1,
+                       isDevil ? pal::kCrimsonHi : pal::kGoldHi, TextAlign::Left, 0.85f);
+        drawFittedText(font, subLine, textX, 19.0f, 228.0f - textX, 1, pal::kCyanHi, TextAlign::Left, 0.85f);
+
+        char deckLbl[14]{};
+        std::snprintf(deckLbl, sizeof(deckLbl), "DECK %d/%d",
+                      static_cast<int>(r.handCardCount), data::kMaxHandCards);
+        drawNineSlice(gfx, sprites_panel_gold_9slice_idx,
+                      deckPeekBtn_.x, deckPeekBtn_.y, deckPeekBtn_.w, deckPeekBtn_.h, 4, 0.50f);
+        font.draw(deckLbl, deckPeekBtn_.x + deckPeekBtn_.w * 0.5f,
+                  deckPeekBtn_.y + (deckPeekBtn_.h - 8.0f) * 0.5f,
+                  1, pal::kGoldHi, TextAlign::Center, 0.85f);
+
+        // Merchant banter bubble across full right strip
+        gfx.drawRectSolid(textX - 2.0f, 29.0f, 310.0f - textX, 12.0f, 0.44f, pal::kBgDeep);
+        drawFittedText(font, state.shopMerchantBanter(), textX, 31.0f, 306.0f - textX, 1,
+                       isDevil ? pal::kCrimsonHi : pal::kAmber, TextAlign::Left, 0.85f);
+    } else if (showDeckBtn) {
         font.draw(title, 16.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
         font.draw(subLine, 16.0f, 22.0f, 1, pal::kCyanHi, TextAlign::Left, 0.85f);
         char deckLbl[16]{};
@@ -199,8 +234,6 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
         font.draw(subLine, 160.0f, 22.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
     }
 
-    const int nOffers = state.offerCount();
-    const bool compact = (nOffers == 4);
     for (int i = 0; i < nOffers; ++i) {
         const core::OfferSlot& off = state.offer(i);
         const TouchButton& b = offerBtns_[i];
@@ -215,15 +248,15 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
         const data::ItemDef* def = data::findItemById(off.itemId);
         if (!def) continue;
         const u32 archCol = colorForArchetype(def->archetype);
-        const float boxPx = compact ? 28.0f : 34.0f;
-        drawItemIcon(gfx, *def, cx, b.y + (compact ? 22.0f : 26.0f), boxPx, 0.55f);
-        font.draw(def->cardTag, cx, b.y + (compact ? 42.0f : 49.0f), 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
-        font.draw(archShort(def->archetype), cx, b.y + (compact ? 53.0f : 62.0f), 1, archCol, TextAlign::Center, 0.85f);
+        const float boxPx = compact ? 26.0f : 34.0f;
+        drawItemIcon(gfx, *def, cx, b.y + (compact ? 19.0f : 26.0f), boxPx, 0.55f);
+        font.draw(def->cardTag, cx, b.y + (compact ? 37.0f : 49.0f), 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
+        font.draw(archShort(def->archetype), cx, b.y + (compact ? 48.0f : 62.0f), 1, archCol, TextAlign::Center, 0.85f);
         font.draw((def->kind == data::ItemKind::TablePiece) ? "SOCKET"
                 : ((def->kind == data::ItemKind::ActiveCard) ? "CARD" : "RELIC"),
-                  cx, b.y + (compact ? 64.0f : 74.0f), 1, pal::kSteelLight, TextAlign::Center, 0.85f);
+                  cx, b.y + (compact ? 59.0f : 74.0f), 1, pal::kSteelLight, TextAlign::Center, 0.85f);
 
-        const float priceY = b.y + (compact ? 78.0f : 90.0f);
+        const float priceY = b.y + (compact ? 73.0f : 90.0f);
         if (off.sold) {
             font.draw("OWNED", cx, priceY, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
         } else if (isFree || off.cost == 0) {
@@ -296,23 +329,35 @@ void DeckUi::drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
         const char* varTag = isNewAct
             ? ((bId == data::BiomeId::CosmicCore) ? "ACT 5 CORE" : "NEW ACT!")
             : data::floorVariantTag(bId, nextFloorInAct, variants[i]);
-        drawNineSlice(gfx, isNewAct ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
+        const bool spinLit = rouletteSpinning_ && (rouletteVisualPick_ == i);
+        drawNineSlice(gfx, (spinLit || (!rouletteSpinning_ && isNewAct)) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                       b.x, b.y, b.w, b.h, 6, 0.45f);
-        if (menuCursor_ == i) drawFocusOutline(gfx, b.x, b.y, b.w, b.h, 0.80f);
+        if (spinLit || (!rouletteSpinning_ && menuCursor_ == i)) drawFocusOutline(gfx, b.x, b.y, b.w, b.h, 0.80f);
         gfx.drawSpriteCentered(sprites_roulette_pointer_idx, cx, b.y + 18.0f, 0.55f);
-        font.draw(data::biomeShortName(bId), cx, b.y + 34.0f, 1,
-                  isNewAct ? pal::kGoldHi : pal::kCyanBright, TextAlign::Center, 0.85f);
-        font.draw(varTag, cx, b.y + 46.0f, 1,
-                  isNewAct ? pal::kAmber : pal::kGoldHi, TextAlign::Center, 0.85f);
-        font.draw(mut.name, cx, b.y + 62.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
-        font.draw(mut.summary, cx, b.y + 76.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+        drawFittedText(font, data::biomeShortName(bId), cx, b.y + 34.0f, b.w - 12.0f, 1,
+                       isNewAct ? pal::kGoldHi : pal::kCyanBright, TextAlign::Center, 0.85f);
+        drawFittedText(font, varTag, cx, b.y + 46.0f, b.w - 12.0f, 1,
+                       isNewAct ? pal::kAmber : pal::kGoldHi, TextAlign::Center, 0.85f);
+        drawFittedText(font, mut.name, cx, b.y + 62.0f, b.w - 12.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
+        drawFittedText(font, mut.summary, cx, b.y + 76.0f, b.w - 12.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
         const int pickCost = state.roulettePickCost();
         font.drawf(cx, b.y + 98.0f, 1, (leg >= pickCost) ? pal::kGoldHi : pal::kCrimsonHi,
                    TextAlign::Center, 0.85f, (leg >= pickCost) ? "PICK (%dL)" : "NEED %dL", pickCost);
     }
-    drawBtnPanel(gfx, font, 34.0f, 182.0f, 252.0f, 38.0f, "FREE RANDOM SPIN!",
-                 sprites_panel_gold_9slice_idx, pal::kGoldHi);
-    if (menuCursor_ == 2) drawFocusOutline(gfx, 34.0f, 182.0f, 252.0f, 38.0f, 0.80f);
+    char spinLbl[28]{};
+    if (rouletteSpinning_) {
+        if (rouletteSpinTimer_ >= 1.25f) {
+            const auto winB = static_cast<data::BiomeId>(biomes[rouletteFinalPick_]);
+            std::snprintf(spinLbl, sizeof(spinLbl), "LOCKED: %s!", data::biomeShortName(winB));
+        } else {
+            std::snprintf(spinLbl, sizeof(spinLbl), "SPINNING...");
+        }
+    } else {
+        std::snprintf(spinLbl, sizeof(spinLbl), "FREE RANDOM SPIN!");
+    }
+    drawBtnPanel(gfx, font, 34.0f, 182.0f, 252.0f, 38.0f, spinLbl,
+                 sprites_panel_gold_9slice_idx, rouletteSpinning_ ? pal::kCyanBright : pal::kGoldHi);
+    if (!rouletteSpinning_ && menuCursor_ == 2) drawFocusOutline(gfx, 34.0f, 182.0f, 252.0f, 38.0f, 0.80f);
 }
 
 void DeckUi::drawSocketBlueprintScreen(const GfxEngine& gfx, const PixelFont& font,
@@ -373,6 +418,68 @@ void DeckUi::drawSocketBlueprintScreen(const GfxEngine& gfx, const PixelFont& fo
     }
 }
 
+void DeckUi::drawBoardOverviewScreen(const GfxEngine& gfx, const PixelFont& font,
+                                     const core::GameState& state) const {
+    const auto& r = state.run();
+    const auto biome = static_cast<data::BiomeId>(r.currentBiomeId);
+    const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
+    const int floorInAct = core::GameState::miniActFloorInAct(r.floorNum, state.isInfiniteMode());
+    const char* varTag = data::floorVariantTag(biome, floorInAct, r.activeFloorVariant);
+
+    char hdr[40]{};
+    std::snprintf(hdr, sizeof(hdr), "FLOOR %d - %s", static_cast<int>(r.floorNum), data::biomeName(biome));
+    drawFittedText(font, hdr, 160.0f, 11.0f, 296.0f, 1, ui::kHeader, TextAlign::Center, 0.85f);
+    font.drawf(160.0f, 24.0f, 1, ui::kSubheader, TextAlign::Center, 0.85f,
+               "LAYOUT: %s   %s", varTag,
+               state.isHardMode() ? "HARD MODE" : (state.isInfiniteMode() ? "INFINITE" : "NORMAL"));
+
+    // Panel 1: Active Floor Modifier & Exact Numbers
+    drawNineSlice(gfx, sprites_panel_gold_9slice_idx, 14.0f, 38.0f, 292.0f, 52.0f, 6, 0.46f);
+    font.drawf(160.0f, 45.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f, "MODIFIER: %s", mut.name);
+    drawFittedText(font, mut.summary, 160.0f, 59.0f, 276.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
+    font.drawf(160.0f, 73.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f,
+               "GRV:%d%% XP:%d%% C:%d%% DRD:%d%%",
+               static_cast<int>(mut.gravityScale * 100.0f + 0.5f),
+               static_cast<int>(mut.xpMult * 100.0f + 0.5f),
+               static_cast<int>(mut.coinMult * 100.0f + 0.5f),
+               static_cast<int>(mut.dreadRateMult * 100.0f + 0.5f));
+
+    // Panel 2: Floor Objective
+    const auto enc = state.activeEncounterKind();
+    const char* objTitle = "FLOOR BOSS BATTLE";
+    const char* objDesc  = "3 PREP BALLS -> FIGHT BOSS";
+    if (enc == data::FloorEncounterKind::SurvivalGauntlet) {
+        objTitle = "SURVIVAL GAUNTLET";
+        objDesc  = "SURVIVE 45S VS MINIONS & ORBS";
+    } else if (enc == data::FloorEncounterKind::VaultHeist) {
+        objTitle = "VAULT HEIST";
+        objDesc  = "HIT RAMPS, DROPS & BUMPERS";
+    } else if (enc == data::FloorEncounterKind::MinionSiege) {
+        objTitle = "MINION SIEGE";
+        objDesc  = "CLEAR ALL MINION WAVES";
+    } else if (r.floorNum >= 20 && (r.floorNum % 20) == 0) {
+        objTitle = "FINAL BOSS - FLOOR 20!";
+        objDesc  = "3 PREP BALLS -> COSMIC BOSS";
+    } else if ((r.floorNum % 4) == 0) {
+        objTitle = "ACT MEGA BOSS FLOOR!";
+        objDesc  = "3 PREP BALLS -> MEGA BOSS";
+    }
+    drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 95.0f, 292.0f, 48.0f, 6, 0.46f);
+    font.draw(objTitle, 160.0f, 104.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
+    drawFittedText(font, objDesc, 160.0f, 121.0f, 276.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
+
+    // Clarity Strip
+    gfx.drawRectSolid(14.0f, 148.0f, 292.0f, 26.0f, 0.44f, pal::kBgDeep);
+    font.draw("COMBO: +5% XP & +14% BOSS DMG", 160.0f, 152.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+    font.draw("2 RAMPS OR DROP BANK RE-ARMS KICK", 160.0f, 163.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+
+    const char* goLbl = state.isRelocatingSockets() ? "A: MOVE PIECES" : "A: START FLOOR";
+    drawBtnPanel(gfx, font, 14.0f, 184.0f, 138.0f, 36.0f, "B: SAVE & QUIT", sprites_panel_9slice_idx, ui::kActionUtil);
+    drawBtnPanel(gfx, font, 160.0f, 184.0f, 146.0f, 36.0f, goLbl, sprites_panel_gold_9slice_idx, ui::kActionPrimary);
+    if (menuCursor_ == 1) drawFocusOutline(gfx, 14.0f, 184.0f, 138.0f, 36.0f, 0.80f);
+    else drawFocusOutline(gfx, 160.0f, 184.0f, 146.0f, 36.0f, 0.80f);
+}
+
 void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
                                const core::GameState& state) const {
     const auto& r = state.run();
@@ -410,5 +517,9 @@ void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+
+
+
+
 
 

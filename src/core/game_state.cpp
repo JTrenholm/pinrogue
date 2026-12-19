@@ -104,6 +104,7 @@ void GameState::resetRuntimeCounters() {
     for (int i = 0; i < data::kMaxHandCards; ++i) handCharge01_[i] = 1.0f;
     cardCastCooldown_ = 0.0f;
     cardPowerBonus01_ = 0.0f;
+    boardIntroActive_ = false;
     relocatingSockets_ = false;
     relocateFromSocket_ = -1;
     for (int i = 0; i < cfg::kMaxSockets; ++i) {
@@ -223,7 +224,7 @@ void GameState::resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng) 
 
     if (p == RunPhase::StarterPick) { rollOffers(false, true, rng); setStatus("PICK A STARTER ITEM"); }
     else if (p == RunPhase::LevelUpDraft) { rollOffers(false, false, rng); setStatus("LEVEL UP DRAFT!"); }
-    else if (p == RunPhase::BetweenShop) { rollOffers(true, false, rng); setStatus("CRYPT SHOP"); }
+    else if (p == RunPhase::BetweenShop) { rollShopMerchant(rng); rollOffers(true, false, rng); setStatus("%s", shopMerchantTitle()); }
     else if (p == RunPhase::BoardRoulette) {
         if (slot_->run.nextOptionA == slot_->run.nextOptionB) rollRouletteOptions(rng);
         setStatus("CHOOSE NEXT BOARD");
@@ -269,6 +270,29 @@ void GameState::prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId,
     dreadCriticalWarned_ = false;
     antimatterPhaseReady_ = true;
     prevInPlayfieldBalls_ = 0;
+}
+
+void GameState::dismissBoardIntro(EventBus& bus) {
+    if (!boardIntroActive_) return;
+    boardIntroActive_ = false;
+    setStatus(relocatingSockets_ ? "MOVE/DEL PIECES OR B:LAUNCH" : "HOLD A TO LAUNCH  L/R:FLIP");
+    bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+}
+
+void GameState::recordSynergiesDiscovered() {
+    if (!slot_ || freePlayActive_) return;
+    const SynergyCounts syn = synergies();
+    const int counts[4] = { syn.kinetic, syn.swarm, syn.volt, syn.greed };
+    for (int i = 0; i < 4; ++i) {
+        if (counts[i] >= 2 && !isSynergyDiscovered(*slot_, i, false)) {
+            markSynergyDiscovered(*slot_, i, false);
+            saveDirty_ = true;
+        }
+        if (counts[i] >= 4 && !isSynergyDiscovered(*slot_, i, true)) {
+            markSynergyDiscovered(*slot_, i, true);
+            saveDirty_ = true;
+        }
+    }
 }
 
 SynergyCounts GameState::synergies() const {
@@ -350,6 +374,9 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
 }
 
 } // namespace core
+
+
+
 
 
 

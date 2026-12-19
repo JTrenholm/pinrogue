@@ -123,7 +123,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                         }
                     }
                 }
-                setStatus("BUMPER COMBO %dX!", combo);
+                setStatus("COMBO %dX! (+%d%% XP)", combo, std::min(100, combo * 5));
                 break;
             }
             case EventType::SlingshotHit:
@@ -157,7 +157,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                     skillChainStage_ = 2;
                     skillChainTimer_ = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 14.0f : 9.0f;
                     setStatus("CHAIN 2/3! HIT DROP!");
-                } else setStatus("RAMP! +20XP +3C");
+                } else setStatus("RAMP! +20XP +3C (2=KICK)");
                 break;
             case EventType::ComboStep:
                 if (e.tag == 1) {
@@ -254,10 +254,10 @@ bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss,
     const float fy = primary ? primary->yPx : kick.y;
 
     uint8_t tag = 0;
-    if (def->archetype == data::Archetype::Swarm) tag = 1;
+    if (def->rarity == data::ItemRarity::Cursed) tag = 8;
+    else if (def->archetype == data::Archetype::Swarm) tag = 1;
     else if (def->archetype == data::Archetype::Kinetic) tag = 2;
     else if (def->archetype == data::Archetype::Greed) tag = 5;
-    else if (def->rarity == data::ItemRarity::Cursed) tag = 8;
     bus.push({EventType::CardCast, fx, fy, 1.0f, handIdx, tag});
 
     BossStepResult bossAccum{};
@@ -376,6 +376,9 @@ void GameState::grantCardShardReward(EventBus& bus, Rng& rng) {
 }
 
 } // namespace core
+
+
+
 
 
 

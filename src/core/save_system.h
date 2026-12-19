@@ -50,6 +50,7 @@ enum class RunPhase : uint8_t {
 
 struct UserSettings {
     bool sfxEnabled = true;
+    bool bgmEnabled = true;
     float sfxVolume01 = 1.0f;       // 0.0, 0.5, 1.0
     float shakeScale = 0.85f;       // 0.0 = off, 0.45 = low, 0.85 = full
     bool hitStopFlash = true;
@@ -194,6 +195,13 @@ void unlockBallIndex(SaveSlot& slot, int idx);
 bool isItemUnlocked(const SaveSlot& slot, uint16_t itemId);
 void unlockItem(SaveSlot& slot, uint16_t itemId);
 
+bool isItemEncountered(const SaveSlot& slot, uint16_t itemId);
+void markItemEncountered(SaveSlot& slot, uint16_t itemId);
+int countEncounteredItems(const SaveSlot& slot);
+bool isSynergyDiscovered(const SaveSlot& slot, int archIdx, bool tier4);
+void markSynergyDiscovered(SaveSlot& slot, int archIdx, bool tier4);
+int countDiscoveredSynergies(const SaveSlot& slot);
+
 bool isChallengeDone(const SaveSlot& slot, int id);
 void setChallengeDone(SaveSlot& slot, int id);
 
@@ -215,5 +223,7 @@ bool deleteSaveSlot(int slotIndex);
 void loadAllSaveSlots(SaveSlot slots[kMaxSaveSlots]);
 
 } // namespace core
+
+
 
 

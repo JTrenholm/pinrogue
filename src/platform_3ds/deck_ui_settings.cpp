@@ -96,6 +96,8 @@ void DeckUi::resetAllButtonStates() {
     draggingCarousel_ = false;
     confirmAbandon_ = false;
     deleteHoldSec_ = 0.0f;
+    rouletteSpinning_ = false;
+    rouletteSpinTimer_ = 0.0f;
 }
 
 void DeckUi::enterScreen(AppScreen next) {
@@ -157,6 +159,7 @@ DeckActions DeckUi::update(bool touchDown, int tx, int ty, float dtSec,
         case AppScreen::MetaShop:   updateMetaShop(touchDown, tx, ty, dtSec, kDown, bus); break;
         case AppScreen::FreePlay:   updateFreePlay(touchDown, tx, ty, dtSec, kDown, kHeld, state, world, boss, bus, rng); break;
         case AppScreen::Logbook:    updateLogbook(touchDown, tx, ty, dtSec, kDown, kHeld, bus); break;
+        case AppScreen::Codex:      updateCodex(touchDown, tx, ty, dtSec, kDown, kHeld, bus); break;
         case AppScreen::Tutorial:   updateTutorial(touchDown, tx, ty, dtSec, kDown, state, world, boss, bus, rng); break;
         case AppScreen::Settings:   updateSettings(touchDown, tx, ty, dtSec, kDown, state, world, boss, tuning, settings, bus, act); break;
         case AppScreen::Pause:      updatePause(touchDown, tx, ty, dtSec, kDown, state, world, boss, bus, act); break;
@@ -190,7 +193,11 @@ void DeckUi::updateSettings(bool touchDown, int tx, int ty, float dtSec, u32 kDo
         if (!setBtns_[i].update(touchDown, tx, ty, dtSec) && !(pressA && menuCursor_ == i)) continue;
         menuCursor_ = i;
         switch (i) {
-            case 0: settings.sfxEnabled = !settings.sfxEnabled; break;
+            case 0:
+                if (settings.sfxEnabled && settings.bgmEnabled) { settings.bgmEnabled = false; }
+                else if (settings.sfxEnabled) { settings.sfxEnabled = false; settings.bgmEnabled = false; }
+                else { settings.sfxEnabled = true; settings.bgmEnabled = true; }
+                break;
             case 1:
                 if (settings.sfxVolume01 < 0.25f) settings.sfxVolume01 = 0.5f;
                 else if (settings.sfxVolume01 < 0.75f) settings.sfxVolume01 = 1.0f;
@@ -292,7 +299,7 @@ void DeckUi::drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
                                 const core::UserSettings& s) const {
     font.draw("SETTINGS", 160.0f, 11.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
     char lbls[8][24]{};
-    std::snprintf(lbls[0], 24, "SFX: %s", s.sfxEnabled ? "ON" : "OFF");
+    std::snprintf(lbls[0], 24, "AUDIO: %s", (s.sfxEnabled && s.bgmEnabled) ? "ALL" : (s.sfxEnabled ? "SFX" : "OFF"));
     std::snprintf(lbls[1], 24, "VOL: %d%%", static_cast<int>(s.sfxVolume01 * 100.0f + 0.5f));
     std::snprintf(lbls[2], 24, "SHAKE: %s", (s.shakeScale < 0.1f) ? "OFF" : ((s.shakeScale < 0.6f) ? "LOW" : "FULL"));
     std::snprintf(lbls[3], 24, "HITSTOP: %s", s.hitStopFlash ? "ON" : "OFF");
@@ -337,4 +344,8 @@ void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font) const 
 }
 
 } // namespace plat
+
+
+
+
 

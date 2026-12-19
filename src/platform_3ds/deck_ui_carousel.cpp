@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #include "data/assets_dims.h"
 #include "data/constants.h"
@@ -187,9 +188,11 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
     } else {
         font.draw(state.statusLine(), 160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
         const int empPct = static_cast<int>(std::lround(state.cardPowerBonus01() * 100.0f));
-        font.drawf(160.0f, 21.0f, 1, empPct > 0 ? pal::kCyanBright : pal::kSteelLight, TextAlign::Center, 0.85f,
-                   "K:%d S:%d V:%d G:%d  SHD:%d/3  PWR:+%d%%",
-                   syn.kinetic, syn.swarm, syn.volt, syn.greed, state.cardShards(), empPct);
+        font.drawf(20.0f,  21.0f, 1, syn.kinetic >= 2 ? pal::kAmber : pal::kSteelLight,       TextAlign::Left, 0.85f, "KIN:%d", syn.kinetic);
+        font.drawf(72.0f,  21.0f, 1, syn.swarm >= 2   ? pal::kVioletBright : pal::kSteelLight, TextAlign::Left, 0.85f, "SWM:%d", syn.swarm);
+        font.drawf(124.0f, 21.0f, 1, syn.volt >= 2    ? pal::kCyanBright : pal::kSteelLight,   TextAlign::Left, 0.85f, "VLT:%d", syn.volt);
+        font.drawf(176.0f, 21.0f, 1, syn.greed >= 2   ? pal::kGoldHi : pal::kSteelLight,       TextAlign::Left, 0.85f, "GRD:%d", syn.greed);
+        font.drawf(302.0f, 21.0f, 1, empPct > 0 ? pal::kCyanBright : pal::kSteelMid,           TextAlign::Right,0.85f, "EMP:+%d%%", empPct);
     }
 
     int order[data::kMaxHandCards]{};
@@ -257,14 +260,15 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
     }
 
     if (count == 0) {
-        drawNineSlice(gfx, sprites_panel_9slice_idx, 36.0f, 84.0f, 248.0f, 44.0f, 6, 0.45f);
-        font.draw("NO CARDS YET - DRAFT OR SHARDS", 160.0f, 102.0f, 1, pal::kSteelLight, TextAlign::Center, 0.60f);
-    }
-
-    if (focusedCard_ >= 0 && focusedCard_ < count) {
+        drawNineSlice(gfx, sprites_panel_9slice_idx, 28.0f, 82.0f, 264.0f, 48.0f, 6, 0.45f);
+        font.draw("NO 1-USE CARDS IN HAND", 160.0f, 94.0f, 1, pal::kSteelLight, TextAlign::Center, 0.60f);
+        font.draw("DRAFT OR BUY IN CRYPT SHOP", 160.0f, 110.0f, 1, pal::kCyanHi, TextAlign::Center, 0.60f);
+        font.draw("COMBO:+XP/DMG  2 RAMPS=KICKBACK", 160.0f, 169.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+    } else if (focusedCard_ >= 0 && focusedCard_ < count) {
         if (const auto* fdef = data::findItemById(r.handCardIds[focusedCard_])) {
-            font.drawf(160.0f, 169.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f,
-                       "%d/%d: %s", focusedCard_ + 1, count, fdef->shortDesc);
+            char descBuf[56]{};
+            std::snprintf(descBuf, sizeof(descBuf), "%d/%d: %s", focusedCard_ + 1, count, fdef->shortDesc);
+            drawFittedText(font, descBuf, 160.0f, 169.0f, 296.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
         }
     }
 
@@ -282,6 +286,9 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+
+
+
 
 
 
