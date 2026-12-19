@@ -248,7 +248,7 @@ void BossSystem::resolveMinions(float dtSec, PinballWorld& world, const BossDama
                 mn.active = false;
                 out.minionsKilled += 1;
                 out.xpEarned += 12;
-                out.coinsEarned += 3;
+                out.coinsEarned += 2;
                 out.cardShardsEarned += 1;
                 bus.push({EventType::MinionKilled, mn.xPx, mn.yPx, 1.0f, 1, 0});
                 break;
@@ -336,4 +336,5 @@ void BossSystem::resolveBossHull(PinballWorld& world, const BossDamageModifiers&
 }
 
 } // namespace core
+
 

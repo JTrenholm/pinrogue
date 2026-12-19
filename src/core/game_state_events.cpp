@@ -103,6 +103,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                         if (combo == 25 || combo == 30 || combo == 40 || combo == 60) checkChallengesAndPersist();
                     }
                 }
+                if (starter.gimmick == data::BallGimmick::RicochetComboDouble) world.addCombo(1, 3.2f);
                 addXp(1 * std::min(combo, 3) + teslaCount, world);
                 addChargeAll(0.05f, world);
                 fireRelicTriggers(data::TriggerKind::OnBumper, e.xPx, e.yPx, ctx);
@@ -134,7 +135,10 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 addXp(1, world);
                 addChargeAll(0.015f, world);
                 fireRelicTriggers(data::TriggerKind::OnSpinner, e.xPx, e.yPx, ctx);
-                if (skillChainStage_ == 0) { skillChainStage_ = 1; skillChainTimer_ = 9.0f; }
+                if (skillChainStage_ == 0) {
+                    skillChainStage_ = 1;
+                    skillChainTimer_ = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 14.0f : 9.0f;
+                }
                 break;
             case EventType::RampCleared:
                 r.runRampsCleared += 1;
@@ -145,22 +149,23 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                     slot_->totalRampsCleared += 1;
                     if (slot_->totalRampsCleared == 40 || slot_->totalRampsCleared == 120) checkChallengesAndPersist();
                 }
-                addXp(18, world);
-                addCoins(5, world);
+                addXp(20, world);
+                addCoins(3, world);
                 addChargeAll(0.14f, world);
                 fireRelicTriggers(data::TriggerKind::OnRamp, e.xPx, e.yPx, ctx);
                 if (skillChainStage_ == 1 && skillChainTimer_ > 0.0f) {
-                    skillChainStage_ = 2; skillChainTimer_ = 9.0f;
+                    skillChainStage_ = 2;
+                    skillChainTimer_ = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 14.0f : 9.0f;
                     setStatus("CHAIN 2/3! HIT DROP!");
-                } else setStatus("RAMP! +18XP +5C");
+                } else setStatus("RAMP! +20XP +3C");
                 break;
             case EventType::ComboStep:
                 if (e.tag == 1) {
-                    addCoins(4, world);
+                    addCoins(3, world);
                     if (activeEncounterKind() == data::FloorEncounterKind::VaultHeist && phase() == RunPhase::BossBattle) {
                         encDropsDone_ += 1;
                     }
-                    setStatus("DROP BANK! +4C");
+                    setStatus("DROP BANK! +3C");
                 }
                 break;
             case EventType::BarrierHit:
@@ -170,11 +175,12 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                     fireRelicTriggers(data::TriggerKind::OnDropTarget, e.xPx, e.yPx, ctx);
                     if (skillChainStage_ == 2 && skillChainTimer_ > 0.0f) {
                         skillChainStage_ = 0; skillChainTimer_ = 0.0f;
-                        addXp(55, world); addCoins(24, world);
+                        const int vMult = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 2 : 1;
+                        addXp(50 * vMult, world); addCoins(14 * vMult, world);
                         cardShards_ += 1; r.runSecretVaults += 1;
                         if (slot_) slot_->secretVaultsTriggered += 1;
                         checkChallengesAndPersist();
-                        setStatus("SECRET VAULT! +55XP +24C");
+                        setStatus("SECRET VAULT! +%dXP +%dC", 50 * vMult, 14 * vMult);
                         bus.push({EventType::CardCast, e.xPx, e.yPx, 1.3f, 0, 5});
                         if (cardShards_ >= 3) grantCardShardReward(bus, rng);
                     } else setStatus("DROP TARGETS %d/3", e.valueInt);
@@ -187,14 +193,15 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 addChargeAll(0.10f, world);
                 if (e.tag == static_cast<uint8_t>(data::HoleKind::Shop) ||
                     e.tag == static_cast<uint8_t>(data::HoleKind::Battle)) {
-                    addXp(18, world); addCoins(8, world);
-                    setStatus("ALCOVE +18XP +8C!");
+                    addXp(16, world); addCoins(5, world);
+                    setStatus("ALCOVE +16XP +5C!");
                 } else if (e.tag == static_cast<uint8_t>(data::HoleKind::Secret)) {
-                    addXp(20, world); addCoins(15, world);
+                    const int vMult = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 2 : 1;
+                    addXp(20 * vMult, world); addCoins(10 * vMult, world);
                     r.runSecretVaults += 1;
                     if (slot_) slot_->secretVaultsTriggered += 1;
                     checkChallengesAndPersist();
-                    setStatus("VAULT +20XP +15C!");
+                    setStatus("VAULT +%dXP +%dC!", 20 * vMult, 10 * vMult);
                 }
                 break;
             case EventType::HoleEjected:
@@ -258,6 +265,11 @@ bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss,
     ItemActionContext ctx = makeActionCtx(world, boss, bossAccum, bus, rng, st);
     executeActiveCard(handIdx, *def, isMk2, ctx);
     fireRelicTriggers(data::TriggerKind::OnCardCast, fx, fy, ctx);
+    const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
+    if (starter.gimmick == data::BallGimmick::AlchemistEcho && rng.chance(0.35f)) {
+        handCharge01_[handIdx] = 1.0f;
+        setStatus("ALCHEMIST ECHO! FREE CAST!");
+    }
 
     r.runBossDamage += bossAccum.bossDamageDealt;
     r.runMinionsKilled += bossAccum.minionsKilled;
@@ -335,16 +347,20 @@ void GameState::grantCardShardReward(EventBus& bus, Rng& rng) {
     cardShards_ -= 3;
     ActiveRunSave& r = mutRun();
     r.xp += 35;
-    r.coins += 15;
+    r.coins += 10;
     if (slot_ && r.coins > slot_->maxCoinsHeld) slot_->maxCoinsHeld = r.coins;
     for (int c = 0; c < r.handCardCount; ++c) {
         handCharge01_[c] = std::min(1.0f, handCharge01_[c] + 0.50f);
     }
-    setStatus("SHARD BURST! +35XP +15C");
+    setStatus("SHARD BURST! +35XP +10C");
     bus.push({EventType::CardCast, 119.0f, 150.0f, 1.2f, 0, 5});
 }
 
 } // namespace core
+
+
+
+
 
 
 

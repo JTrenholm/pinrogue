@@ -241,16 +241,16 @@ int countTotalBallMarks(const SaveSlot& slot) {
 int freePlayBoardCost(data::BiomeId biome) {
     switch (biome) {
         case data::BiomeId::ArcadeCrypt:      return 0;
-        case data::BiomeId::ClockworkFoundry: return 45;
-        case data::BiomeId::NeonCasino:       return 55;
-        case data::BiomeId::VoidObservatory:  return 65;
-        case data::BiomeId::CosmicCore:       return 95;
-        case data::BiomeId::SunkenReactor:    return 50;
-        case data::BiomeId::ObsidianVault:    return 60;
-        case data::BiomeId::PlagueWarren:     return 55;
-        case data::BiomeId::FrostSpire:       return 65;
-        case data::BiomeId::EmberFurnace:     return 75;
-        default:                              return 60;
+        case data::BiomeId::ClockworkFoundry: return 5;
+        case data::BiomeId::NeonCasino:       return 6;
+        case data::BiomeId::VoidObservatory:  return 8;
+        case data::BiomeId::CosmicCore:       return 14;
+        case data::BiomeId::SunkenReactor:    return 6;
+        case data::BiomeId::ObsidianVault:    return 7;
+        case data::BiomeId::PlagueWarren:     return 7;
+        case data::BiomeId::FrostSpire:       return 9;
+        case data::BiomeId::EmberFurnace:     return 11;
+        default:                              return 8;
     }
 }
 
@@ -351,3 +351,4 @@ void loadAllSaveSlots(SaveSlot slots[kMaxSaveSlots]) {
 }
 
 } // namespace core
+

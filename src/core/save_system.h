@@ -15,7 +15,7 @@ inline constexpr int kPlayerNameMax = 16;
 inline constexpr int kMetaUpgradeCount = 4;
 inline constexpr int kMaxBallMarkSlots = 32;
 inline constexpr int kMaxFreePlayBoards = 16;
-inline constexpr int kFreePlayUnlockTokens = 120;
+inline constexpr int kFreePlayUnlockTokens = 25;
 inline constexpr const char* kSaveDirPath = "sdmc:/3ds/pinrogue";
 inline constexpr const char* kSettingsPath = "sdmc:/3ds/pinrogue/settings.cfg";
 
@@ -119,7 +119,7 @@ struct ActiveRunSave {
     uint8_t runSynergyTier4Hit = 0;
     uint8_t runSecretVaults = 0;
     uint8_t runBossFlawless = 1;
-    uint8_t runPad = 0;
+    uint8_t roulettePicksUsed = 0;
 };
 
 struct SaveSlot {
@@ -215,3 +215,5 @@ bool deleteSaveSlot(int slotIndex);
 void loadAllSaveSlots(SaveSlot slots[kMaxSaveSlots]);
 
 } // namespace core
+
+

@@ -306,8 +306,9 @@ void DeckUi::drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
                   isNewAct ? pal::kAmber : pal::kGoldHi, TextAlign::Center, 0.85f);
         font.draw(mut.name, cx, b.y + 62.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
         font.draw(mut.summary, cx, b.y + 76.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
-        font.draw(leg >= 5 ? "PICK (5L)" : "NEED 5L", cx, b.y + 98.0f, 1,
-                  (leg >= 5) ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
+        const int pickCost = state.roulettePickCost();
+        font.drawf(cx, b.y + 98.0f, 1, (leg >= pickCost) ? pal::kGoldHi : pal::kCrimsonHi,
+                   TextAlign::Center, 0.85f, (leg >= pickCost) ? "PICK (%dL)" : "NEED %dL", pickCost);
     }
     drawBtnPanel(gfx, font, 34.0f, 182.0f, 252.0f, 38.0f, "FREE RANDOM SPIN!",
                  sprites_panel_gold_9slice_idx, pal::kGoldHi);
@@ -391,3 +392,4 @@ void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+

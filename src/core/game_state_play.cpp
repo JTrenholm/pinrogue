@@ -49,7 +49,8 @@ void GameState::addChargeAll(float delta, const PinballWorld& world) {
 void GameState::addXp(int rawXp, const PinballWorld& world) {
     if (rawXp <= 0) return;
     ActiveRunSave& r = mutRun();
-    float mult = computeStats(world).xpMult;
+    const float comboXp = 1.0f + 0.05f * static_cast<float>(std::min(20, std::max(0, world.comboCount())));
+    float mult = computeStats(world).xpMult * comboXp;
     if (phase() == RunPhase::PrepBalls && r.dread01 >= 0.50f) mult *= 0.70f;
     if (overclockActive_) mult *= 2.0f;
     r.xp += std::max(1, static_cast<int>(std::lround(static_cast<float>(rawXp) * mult)));
@@ -304,7 +305,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
         const auto kind = activeEncounterKind();
         if (kind == data::FloorEncounterKind::VaultHeist &&
             encRampsDone_ >= encRampsGoal_ && encDropsDone_ >= encDropsGoal_ && encBumpersDone_ >= encBumpersGoal_) {
-            freeShopPickAvailable_ = true; addCoins(25 + 3 * r.floorNum, world);
+            freeShopPickAvailable_ = true; addCoins(14 + r.floorNum, world);
             completeEncounterVictory(world, boss, bus, rng); return;
         }
         if (kind == data::FloorEncounterKind::MinionSiege && encMinionsDone_ >= encMinionsGoal_) {
@@ -333,6 +334,13 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
     }
 
     if (world.activeBallCount() == 0 && !world.isBallSaveRescuing()) {
+        if (starter.gimmick == data::BallGimmick::PhantomFloorRescue && !phantomRescueUsedFloor_) {
+            phantomRescueUsedFloor_ = true;
+            world.spawnBallInShooter(primaryBallType());
+            setStatus("PHANTOM RESCUE! (1/FLR)");
+            bus.push({EventType::BallSaved, 119.0f, 300.0f, 1.1f, 0, 0});
+            return;
+        }
         tickDurations(data::ItemDuration::OneBall);
         overclockActive_ = false; twinCompanionSpawned_ = false;
         if (phase() == RunPhase::PrepBalls) {
@@ -360,6 +368,9 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 }
 
 } // namespace core
+
+
+
 
 
 

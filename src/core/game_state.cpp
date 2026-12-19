@@ -108,7 +108,7 @@ void GameState::resetRuntimeCounters() {
     voltTimer_ = magnetTimer_ = bulletTimeTimer_ = floatTimer_ = 0.0f;
     plasmaAoeCd_ = flipProcCd_ = bossHitProcCd_ = 0.0f;
     debtTaxTimer_ = gildedHoldTimer_ = skillChainTimer_ = bossFightSec_ = 0.0f;
-    overclockActive_ = twinCompanionSpawned_ = warpAnchorUsedFloor_ = dreadCriticalWarned_ = false;
+    overclockActive_ = twinCompanionSpawned_ = warpAnchorUsedFloor_ = phantomRescueUsedFloor_ = dreadCriticalWarned_ = false;
     antimatterPhaseReady_ = true;
     prevInPlayfieldBalls_ = 0;
     lastCastCardId_ = 0;
@@ -174,7 +174,16 @@ void GameState::beginNewRun(Rng& rng, data::StarterBallId ballId, uint8_t modeFl
     r.nextBiomeA = r.nextBiomeB = r.currentBiomeId;
     const auto& starter = data::getStarterBallDef(ballId);
     r.prepBallsLeft = 3;
-    r.bossHullHearts = (starter.gimmick == data::BallGimmick::ChronoSlowDread) ? 2 : 3;
+    r.bossHullHearts = (starter.gimmick == data::BallGimmick::ChronoSlowDread ||
+                        starter.gimmick == data::BallGimmick::JuggernautDreadFury) ? 2 : 3;
+    if (starter.gimmick == data::BallGimmick::MerchantCoinPower) {
+        r.coins = 40;
+    } else if (starter.gimmick == data::BallGimmick::ArchitectStarterPieces) {
+        r.socketPieces[0] = static_cast<uint8_t>(data::TablePieceKind::RailBooster);
+        r.socketDurations[0] = static_cast<uint8_t>(data::ItemDuration::FullRun);
+        r.socketPieces[1] = static_cast<uint8_t>(data::TablePieceKind::XpSiphon);
+        r.socketDurations[1] = static_cast<uint8_t>(data::ItemDuration::FullRun);
+    }
 
     summaryCache_ = {}; pendingSocket_ = {};
     cardShards_ = voltHitCounter_ = voltCoreHitCounter_ = goldMintCounter_ = hiveQueenCounter_ = 0;
@@ -250,6 +259,7 @@ void GameState::prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId,
     world.setKickbackArmed(true);
     twinCompanionSpawned_ = false;
     warpAnchorUsedFloor_ = false;
+    phantomRescueUsedFloor_ = false;
     dreadCriticalWarned_ = false;
     antimatterPhaseReady_ = true;
     prevInPlayfieldBalls_ = 0;
@@ -323,7 +333,7 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
         if (d && d->op == data::EffectOp::GlassFlippersCrit) mods.glassCritEnabled = true;
         if (d && d->op == data::EffectOp::LeadCoreHeavy) mods.leadCoreHeavy = true;
     }
-    mods.barrierStunBonusSec = stunBonus; mods.barrierBonusCoins = 6 + static_cast<int>(stunCoins);
+    mods.barrierStunBonusSec = stunBonus; mods.barrierBonusCoins = 4 + static_cast<int>(stunCoins);
     mods.critChance01 = st.critChance01; mods.critMult = st.critMult;
     mods.phaseNextBarrier = (starter.gimmick == data::BallGimmick::AntimatterBarrierPhase) && antimatterPhaseReady_;
     mods.powerupTagMask = overclockActive_ ? 0x8u : 0x0u;
@@ -331,6 +341,10 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
 }
 
 } // namespace core
+
+
+
+
 
 
 

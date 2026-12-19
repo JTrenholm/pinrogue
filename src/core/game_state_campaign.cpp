@@ -57,12 +57,16 @@ void GameState::rollRouletteOptions(Rng& rng) {
     r.nextBiomeB = static_cast<uint8_t>((candCount > 1) ? cands[1] : cands[0]);
 }
 
+int GameState::roulettePickCost() const {
+    return 1 << std::min<int>(3, static_cast<int>(run().roulettePicksUsed));
+}
+
 void GameState::enterBoardRoulette(EventBus& bus, Rng& rng) {
     if (phase() != RunPhase::BetweenShop) return;
     ActiveRunSave& r = mutRun();
     rollRouletteOptions(rng);
     r.phase = static_cast<uint8_t>(RunPhase::BoardRoulette);
-    setStatus("PICK BOARD (5L) OR SPIN!");
+    setStatus("PICK BOARD (%dL) OR SPIN!", roulettePickCost());
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     snapshotLaunchCheckpoint();
 }
@@ -102,8 +106,11 @@ bool GameState::applyRouletteChoice(int optIdx, bool isFreeSpin, PinballWorld& w
 
 bool GameState::pickRouletteOption(int optIdx, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
     (void)rng;
-    if (phase() != RunPhase::BoardRoulette || !slot_ || slot_->legendaryTokens < 5) return false;
-    slot_->legendaryTokens -= 5;
+    const int cost = roulettePickCost();
+    if (phase() != RunPhase::BoardRoulette || !slot_ || slot_->legendaryTokens < cost) return false;
+    slot_->legendaryTokens -= cost;
+    ActiveRunSave& r = mutRun();
+    if (r.roulettePicksUsed < 255) r.roulettePicksUsed += 1;
     return applyRouletteChoice(optIdx, false, world, boss, bus);
 }
 
@@ -212,8 +219,9 @@ void GameState::handleDiveSacrifice(PinballWorld& world, BossSystem& boss, Event
 
 void GameState::completeEncounterVictory(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
     ActiveRunSave& r = mutRun();
-    const bool isSurvival = (activeEncounterKind() == data::FloorEncounterKind::SurvivalGauntlet);
-    const int tokens = (isSurvival ? 14 : 12) + static_cast<int>(r.floorNum);
+    const int tokens = isHardMode() ? 1 : 0;
+    const int encCoins = 12 + std::min<int>(8, static_cast<int>(r.floorNum) / 2);
+    r.coins += encCoins;
     r.runLegendEarned += tokens;
     r.runEncountersCleared += 1;
     r.xp = 0;
@@ -234,7 +242,7 @@ void GameState::completeEncounterVictory(PinballWorld& world, BossSystem& boss, 
     r.shopRerollsThisFloor = 0;
     r.phase = static_cast<uint8_t>(RunPhase::BetweenShop);
     rollOffers(true, false, rng);
-    setStatus("CLEARED! +%d LEGEND", tokens);
+    setStatus(tokens > 0 ? "CLEARED! +%dC +%dL" : "CLEARED! +%dC!", encCoins, tokens);
     bus.push({EventType::CardCast, 119.0f, 140.0f, 1.3f, tokens, 2});
     snapshotLaunchCheckpoint();
 }
@@ -243,10 +251,13 @@ void GameState::completeBossVictory(PinballWorld& world, BossSystem& boss, Event
     ActiveRunSave& r = mutRun();
     const SynergyCounts syn = synergies();
     const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
-    int tokens = boss.def().rewardLegendTokens + (r.xp / 25) + (r.coins / 20);
-    if (syn.greed >= 4) tokens = static_cast<int>(std::lround(static_cast<float>(tokens) * 1.35f));
+    const int hardMult = isHardMode() ? 2 : 1;
+    int tokens = 0;
+    if (boss.def().isFinalBoss) tokens = 5 * hardMult;
+    else if (boss.def().isMegaBoss || (r.floorNum % 4) == 0) tokens = 1 * hardMult;
+    if (tokens > 0 && syn.greed >= 4) tokens += (boss.def().isFinalBoss ? 2 : 1);
     const int shards = boss.def().rewardCosmicShards;
-    const int bountyCoins = 18 + std::min<int>(12, static_cast<int>(r.floorNum));
+    const int bountyCoins = 10 + std::min<int>(8, static_cast<int>(r.floorNum) / 2);
     r.coins += bountyCoins;
     r.xp = 0;
     r.runLegendEarned += tokens;
@@ -329,7 +340,7 @@ void GameState::handleRunDefeat() {
     pendingSocket_ = {}; hasLaunchCheckpoint_ = false; launchCheckpoint_ = {};
     if (slot_) {
         ActiveRunSave& r = slot_->run;
-        const int consol = std::max<int>(0, static_cast<int>(r.runBossDamage) / 100);
+        const int consol = (r.floorNum >= 2 && r.runLegendEarned == 0) ? (isHardMode() ? 2 : 1) : 0;
         slot_->legendaryTokens += consol; r.runLegendEarned += consol; slot_->totalRuns += 1;
         slot_->bestFloor = std::max<int32_t>(slot_->bestFloor, r.floorNum);
         if (isHardMode()) slot_->hardBestFloor = std::max<int32_t>(slot_->hardBestFloor, r.floorNum);
@@ -344,3 +355,9 @@ void GameState::handleRunDefeat() {
 }
 
 } // namespace core
+
+
+
+
+
+

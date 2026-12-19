@@ -25,6 +25,11 @@ void drawMetaBox(const GfxEngine& gfx, const PixelFont& font, float x, float y, 
     font.draw(lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, 1, col, TextAlign::Center, 0.85f);
 }
 
+int metaUpgradeCostForLevel(int lv) {
+    static constexpr int kCosts[5] = { 3, 6, 10, 15, 20 };
+    return (lv >= 0 && lv < 5) ? kCosts[lv] : 20;
+}
+
 int collectPoolUnlocks(int outEntries[], int maxEntries) {
     int count = 0;
     if (count < maxEntries) outEntries[count++] = -1;
@@ -33,6 +38,11 @@ int collectPoolUnlocks(int outEntries[], int maxEntries) {
             data::kItemCatalog[i].metaTokenCost > 0) {
             outEntries[count++] = i;
         }
+    }
+    if (count > 2) {
+        std::stable_sort(outEntries + 1, outEntries + count, [](int a, int b) {
+            return data::kItemCatalog[a].metaTokenCost < data::kItemCatalog[b].metaTokenCost;
+        });
     }
     return count;
 }
@@ -89,8 +99,8 @@ void DeckUi::updateMetaShop(bool touchDown, int tx, int ty, float dtSec, u32 kDo
     if (activeSlotIdx_ < 0) { enterScreen(AppScreen::Title); return; }
     core::SaveSlot& slot = slots_[activeSlotIdx_];
 
-    int poolEntries[64]{};
-    const int poolCount = collectPoolUnlocks(poolEntries, 64);
+    int poolEntries[128]{};
+    const int poolCount = collectPoolUnlocks(poolEntries, 128);
     const int totalPages = std::max(1, (poolCount + 3) / 4);
     metaPoolPage_ = std::max(0, std::min(totalPages - 1, metaPoolPage_));
 
@@ -141,7 +151,7 @@ void DeckUi::updateMetaShop(bool touchDown, int tx, int ty, float dtSec, u32 kDo
         menuCursor_ = 1 + r;
         if (metaTab_ == 0) {
             const uint8_t lv = slot.metaLevels[r];
-            const int cost = 10 + static_cast<int>(lv) * 10;
+            const int cost = metaUpgradeCostForLevel(static_cast<int>(lv));
             if (lv < 5 && slot.legendaryTokens >= cost) {
                 slot.legendaryTokens -= cost; slot.metaLevels[r] = lv + 1;
                 core::saveSaveSlot(activeSlotIdx_, slot);
@@ -258,7 +268,7 @@ void DeckUi::drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) con
         for (int r = 0; r < core::kMetaUpgradeCount; ++r) {
             const float ry = 62.0f + static_cast<float>(r) * 30.0f;
             const int lv = static_cast<int>(s.metaLevels[r]);
-            const int cost = 10 + lv * 10;
+            const int cost = metaUpgradeCostForLevel(lv);
             drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, ry, 292.0f, 28.0f, 4, 0.48f);
             if (menuCursor_ == 1 + r) drawFocusOutline(gfx, 14.0f, ry, 292.0f, 28.0f, 0.80f);
             font.drawf(22.0f, ry + 10.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.85f, "%s LV%d/5", kUpNames[r], lv);
@@ -269,8 +279,8 @@ void DeckUi::drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) con
         drawMetaBox(gfx, font, 14.0f, 188.0f, 292.0f, 34.0f, "BACK", sprites_panel_9slice_idx, pal::kCyanHi);
         if (menuCursor_ == core::kMetaUpgradeCount + 1) drawFocusOutline(gfx, 14.0f, 188.0f, 292.0f, 34.0f, 0.80f);
     } else {
-        int poolEntries[64]{};
-        const int count = collectPoolUnlocks(poolEntries, 64);
+        int poolEntries[128]{};
+        const int count = collectPoolUnlocks(poolEntries, 128);
         const int totalPages = std::max(1, (count + 3) / 4);
         const int startIdx = metaPoolPage_ * 4;
         const int rows = std::min(4, count - startIdx);
@@ -311,3 +321,8 @@ void DeckUi::drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) con
 }
 
 } // namespace plat
+
+
+
+
+

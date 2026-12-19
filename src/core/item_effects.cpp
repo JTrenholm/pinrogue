@@ -145,6 +145,16 @@ RunComputedStats computeRunStats(const ActiveRunSave& run, const SaveSlot* slot,
     } else if (starter.gimmick == data::BallGimmick::BloodstarCurseCrit) {
         st.critChance01 += 0.35f * static_cast<float>(st.cursedCount);
         st.ballSpeedScale *= (1.0f + 0.15f * static_cast<float>(st.cursedCount));
+    } else if (starter.gimmick == data::BallGimmick::MerchantCoinPower) {
+        st.bossDmgMult *= (1.0f + std::min(1.50f, static_cast<float>(run.coins) * 0.0025f));
+    } else if (starter.gimmick == data::BallGimmick::JuggernautDreadFury) {
+        st.maxHullHearts = 2;
+        st.dreadRateMult *= 1.40f;
+        if (run.dread01 >= 0.50f) st.bossDmgMult *= 1.65f;
+    } else if (starter.gimmick == data::BallGimmick::OverdriveRampAccel) {
+        const int ramps = std::min<int>(10, std::max<int>(0, static_cast<int>(run.runRampsCleared)));
+        st.bossDmgMult *= (1.0f + 0.12f * static_cast<float>(ramps));
+        st.ballSpeedScale *= (1.0f + 0.025f * static_cast<float>(ramps));
     }
 
     if (kin >= 2) st.bossDmgMult *= (1.0f + 0.25f * st.synergyBoostMult);
@@ -250,3 +260,4 @@ RunComputedStats computeRunStats(const ActiveRunSave& run, const SaveSlot* slot,
 }
 
 } // namespace core
+

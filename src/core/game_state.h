@@ -65,6 +65,7 @@ public:
     bool buyShopHullPatch(EventBus& bus);
     bool buyShopMk2Upgrade(EventBus& bus);
     int shopRerollCost() const;
+    int roulettePickCost() const;
     bool canBuyShopMk2() const;
     int maxHullHearts(const PinballWorld& world) const;
     void enterBoardRoulette(EventBus& bus, Rng& rng);
@@ -202,6 +203,7 @@ private:
     bool overclockActive_ = false;
     bool twinCompanionSpawned_ = false;
     bool warpAnchorUsedFloor_ = false;
+    bool phantomRescueUsedFloor_ = false;
     bool antimatterPhaseReady_ = true;
     bool freeShopPickAvailable_ = false;
     bool saveDirty_ = false;
@@ -236,6 +238,8 @@ private:
 };
 
 } // namespace core
+
+
 
 
 
