@@ -19,7 +19,7 @@ void fireRelicTriggers(data::TriggerKind trig, float srcX, float srcY, ItemActio
         if (d->trigger != trig) continue;
         switch (d->op) {
             case data::EffectOp::BumperCoinMint:
-                if ((++ctx.goldMintCounter % 2) == 0) ctx.addCoinsScaled(1 * procMult);
+                if ((++ctx.goldMintCounter % 4) == 0) ctx.addCoinsScaled(1 * procMult);
                 break;
             case data::EffectOp::BumperChainArc:
                 if (ctx.isEncounterOrBoss && ctx.boss.isActive()) {
@@ -30,8 +30,8 @@ void fireRelicTriggers(data::TriggerKind trig, float srcX, float srcY, ItemActio
                 if (ctx.isEncounterOrBoss && ctx.boss.isActive()) {
                     ctx.dealBossOrMinionDmg(18 * procMult, srcX, srcY, 0x1u);
                 } else {
-                    ctx.addXpScaled(12);
-                    ctx.addCoinsScaled(2);
+                    ctx.addXpScaled(6);
+                    ctx.addCoinsScaled(1);
                 }
                 break;
             case data::EffectOp::DrainShockwave:
@@ -45,7 +45,7 @@ void fireRelicTriggers(data::TriggerKind trig, float srcX, float srcY, ItemActio
                 }
                 break;
             case data::EffectOp::ProcGainCoins:
-                ctx.addCoinsScaled(static_cast<int>(d->valueA) * procMult);
+                ctx.addCoinsScaled(std::min(4, std::max(1, static_cast<int>(d->valueA))) * procMult);
                 break;
             case data::EffectOp::ProcGainXp:
                 ctx.addXpScaled(static_cast<int>(d->valueA) * procMult);
@@ -161,8 +161,9 @@ void triggerSocketPiece(int s, data::TablePieceKind pk, int ballIdx, bool allowE
             }
             ctx.world.addCombo(1, 3.0f); ctx.addXpScaled(6); break;
         case data::TablePieceKind::ChainSpinner:
-            ctx.socketCooldowns[s] = 0.60f; ctx.world.addCombo(1, 3.0f);
-            ctx.addXpScaled(6); ctx.addCoinsScaled(1); ctx.addCharge(0.08f);
+            ctx.socketCooldowns[s] = 0.75f; ctx.world.addCombo(1, 3.0f);
+            ctx.addXpScaled(4); ctx.addCharge(0.08f);
+            if ((++ctx.socketCounters[s] % 3) == 0) ctx.addCoinsScaled(1);
             ctx.bus.push({EventType::SpinnerTick, sx, sy, 1.0f, 1, 0}); break;
         case data::TablePieceKind::Sawblade:
             ctx.socketCooldowns[s] = 0.55f; ctx.addXpScaled(8);
@@ -178,7 +179,7 @@ void triggerSocketPiece(int s, data::TablePieceKind pk, int ballIdx, bool allowE
             }
             ctx.addXpScaled(6); break;
         case data::TablePieceKind::CoinMint:
-            ctx.socketCooldowns[s] = 1.40f; ctx.addCoinsScaled(2); ctx.addXpScaled(4); break;
+            ctx.socketCooldowns[s] = 3.50f; ctx.addCoinsScaled(1); ctx.addXpScaled(3); break;
         case data::TablePieceKind::Flamethrower:
             ctx.socketCooldowns[s] = 1.15f; ctx.dealBossOrMinionDmg(26, sx, sy, 0x2u);
             ctx.boss.shockNearestMinion(18, sx, sy, ctx.bus, ctx.bossAccum); break;
@@ -253,7 +254,7 @@ void triggerSocketPiece(int s, data::TablePieceKind pk, int ballIdx, bool allowE
             if ((++ctx.socketCounters[s] % 4) == 0) ctx.dealBossOrMinionDmg(22, sx, sy, 0x2u);
             break;
         case data::TablePieceKind::GoldAnvil:
-            ctx.socketCooldowns[s] = 1.30f; ctx.addCoinsScaled(2); break;
+            ctx.socketCooldowns[s] = 3.50f; ctx.addCoinsScaled(1); break;
         case data::TablePieceKind::XpSiphon:
             ctx.socketCooldowns[s] = 1.00f; ctx.addXpScaled(8); break;
         case data::TablePieceKind::AegisBumper:
@@ -304,3 +305,9 @@ void stepAutoSockets(float dtSec, ItemActionContext& ctx) {
 }
 
 } // namespace core
+
+
+
+
+
+

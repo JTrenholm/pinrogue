@@ -47,8 +47,8 @@ int BossSystem::executeAllMinions(int dmgPerMinion, EventBus& bus, BossStepResul
         minions_[i].active = false;
         ++killed;
         out.minionsKilled += 1;
-        out.xpEarned += 10;
-        out.coinsEarned += 3;
+        out.xpEarned += 6;
+        out.coinsEarned += 1;
         out.cardShardsEarned += 1;
         bus.push({EventType::MinionKilled, mx, my, 1.1f, 1, 1});
     }
@@ -173,4 +173,5 @@ void BossSystem::resolveHazardOrbs(float dtSec, PinballWorld& world, EventBus& b
 }
 
 } // namespace core
+
 

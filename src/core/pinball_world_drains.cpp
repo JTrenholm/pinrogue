@@ -185,36 +185,42 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
             const float vyMps = bs.body->GetLinearVelocity().y;
             const float kbTop = table_->kickbackCenterPx.y - table_->kickbackHalfH;
             const float kbBot = table_->kickbackCenterPx.y + table_->kickbackHalfH;
-            if (xPx > table_->leftWallXPx && xPx < 25.0f && yPx >= kbTop && yPx <= kbBot && vyMps > 0.2f) {
+            const float kbRight = table_->kickbackCenterPx.x + table_->kickbackHalfW - 1.5f;
+            if (xPx > table_->leftWallXPx && xPx < kbRight && yPx >= kbTop && yPx <= kbBot && vyMps > 0.2f) {
                 fireKickback(bs, bus);
             }
         }
 
-        // Global Anti-Trap Watchdog (catches both dead-stops AND tight bumper oscillation loops)
+        // Global Anti-Trap Watchdog (upward shake at 1.1s, guaranteed warp-unstuck at 2.6s)
         if (bs.inPlayfield) {
             const float spd = bs.body->GetLinearVelocity().Length();
-            if (spd < 0.35f && yPx < table_->funnelTopYPx - 21.0f) {
+            if (spd < 0.45f && yPx < table_->funnelTopYPx - 21.0f) {
                 bs.stuckSec += dtSec;
-                if (bs.stuckSec > 1.0f) {
-                    const float targetX = (xPx < table_->centerlineX) ? 84.0f : 154.0f;
-                    const float dx = targetX - xPx, dy = (table_->funnelTopYPx - 36.0f) - yPx;
-                    const float len = std::max(1.0f, std::hypot(dx, dy));
+                if (bs.stuckSec > 1.1f) {
+                    const float side = (xPx < table_->centerlineX) ? 1.0f : -1.0f;
                     bs.body->SetAwake(true);
-                    bs.body->SetLinearVelocity(b2Vec2((dx / len) * 6.8f, (dy / len) * 6.8f));
+                    bs.body->SetLinearVelocity(b2Vec2(side * 4.2f, -4.5f));
                     bs.stuckSec = 0.0f;
                 }
             } else {
                 bs.stuckSec = 0.0f;
             }
 
-            if (yPx < table_->funnelTopYPx - 51.0f && std::hypot(xPx - bs.trapAnchorPx.x, yPx - bs.trapAnchorPx.y) < 36.0f) {
+            if (yPx < table_->funnelTopYPx - 42.0f && std::hypot(xPx - bs.trapAnchorPx.x, yPx - bs.trapAnchorPx.y) < 24.0f) {
                 bs.trapSec += dtSec;
-                if (bs.trapSec > 2.2f) {
-                    const float side = (xPx < table_->centerlineX) ? -1.0f : 1.0f;
+                if (bs.trapSec > 2.6f) {
+                    const float rx = table_->centerlineX + rng.rangeFloat(-10.0f, 10.0f);
+                    const float ry = table_->funnelTopYPx - 62.0f;
+                    bs.body->SetTransform(b2Vec2(cfg::pxToM(rx), cfg::pxToM(ry)), 0.0f);
+                    bs.body->SetLinearVelocity(b2Vec2(rng.rangeFloat(-1.6f, 1.6f), 2.8f));
+                    bs.body->SetAngularVelocity(0.0f);
                     bs.body->SetAwake(true);
-                    bs.body->SetLinearVelocity(b2Vec2(side * 3.2f, 7.8f));
+                    ballSnaps_[i].trailCount = 0;
                     bs.trapSec = 0.0f;
-                    bs.trapAnchorPx = {xPx, yPx};
+                    bs.stuckSec = 0.0f;
+                    bs.trapAnchorPx = {rx, ry};
+                    lightShow_.triggerFlash(LedColor::Cyan, 0.25f);
+                    bus.push({EventType::PortalEntered, rx, ry, 0.85f, i, 3});
                 }
             } else {
                 bs.trapAnchorPx = {xPx, yPx};
@@ -267,5 +273,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
 }
 
 } // namespace core
+
+
 
 

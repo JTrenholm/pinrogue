@@ -10,8 +10,6 @@ SRC_FILES = [
 ]
 OUT_IMG = os.path.join(ROOT, "assets", "lint_tables.png")
 
-PAIR_RE = re.compile(r"\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}")
-
 
 def point_to_segment_dist(px, py, ax, ay, bx, by):
     dx, dy = bx - ax, by - ay
@@ -22,6 +20,54 @@ def point_to_segment_dist(px, py, ax, ay, bx, by):
     return math.hypot(px - (ax + dx * u), py - (ay + dy * u))
 
 
+def _ccw(ax, ay, bx, by, cx, cy):
+    return (cy - ay) * (bx - ax) > (by - ay) * (cx - ax)
+
+
+def segments_intersect(a, b, c, d):
+    return (_ccw(a[0], a[1], c[0], c[1], d[0], d[1]) != _ccw(b[0], b[1], c[0], c[1], d[0], d[1]) and
+            _ccw(a[0], a[1], b[0], b[1], c[0], c[1]) != _ccw(a[0], a[1], b[0], b[1], d[0], d[1]))
+
+
+def segment_to_segment_dist(a, b, c, d):
+    if segments_intersect(a, b, c, d):
+        return 0.0
+    return min(
+        point_to_segment_dist(a[0], a[1], c[0], c[1], d[0], d[1]),
+        point_to_segment_dist(b[0], b[1], c[0], c[1], d[0], d[1]),
+        point_to_segment_dist(c[0], c[1], a[0], a[1], b[0], b[1]),
+        point_to_segment_dist(d[0], d[1], a[0], a[1], b[0], b[1]),
+    )
+
+
+def eval_dome(segments=20):
+    p0, p1, p2, p3 = (6.0, 56.0), (6.0, -12.0), (254.0, -12.0), (254.0, 56.0)
+    pts = []
+    for i in range(segments + 1):
+        t = i / float(segments)
+        u = 1.0 - t
+        x = u**3 * p0[0] + 3 * u**2 * t * p1[0] + 3 * u * t**2 * p2[0] + t**3 * p3[0]
+        y = u**3 * p0[1] + 3 * u**2 * t * p1[1] + 3 * u * t**2 * p2[1] + t**3 * p3[1]
+        pts.append((x, y))
+    return pts
+
+
+def crypt_right_ramp(board_h):
+    dy = board_h - 380.0
+    return [
+        (220, 124), (220, 84), (214, 48), (184, 38), (154, 54), (146, 98),
+        (120, 148 + dy * 0.25), (78, 188 + dy * 0.50), (44, 228 + dy * 0.80), (40.5, 276 + dy),
+    ]
+
+
+def left_orbit_ramp(ex, ey, board_h):
+    dy = board_h - 380.0
+    return [
+        (ex, ey - 2), (20, 118), (24, 72), (54, 42), (104, 50), (134, 102),
+        (166, 154 + dy * 0.25), (196, 198 + dy * 0.55), (204, 232 + dy * 0.85), (204, 276 + dy),
+    ]
+
+
 def parse_tables():
     tables = []
     full = "\n".join(open(p, "r", encoding="ascii").read() for p in SRC_FILES)
@@ -30,63 +76,99 @@ def parse_tables():
         name, body = m.group(1), m.group(2)
         bh_m = re.search(r"makeBaseCabinetCore\([^,]+,\s*\"[^\"]+\"\s*,\s*(\d+)\s*\)", body)
         board_h = int(bh_m.group(1)) if bh_m else 380
-        dy = board_h - 380
+        dy = board_h - 380.0
+
+        inlane_l = [(23.0, 258.0 + dy), (23.0, 304.2 + dy), (69.0, 329.2 + dy)]
+        inlane_r = [(232.0, 250.0 + dy), (220.0, 270.0 + dy), (220.0, 301.5 + dy), (169.0, 329.2 + dy)]
+        for ov in re.finditer(r"walls\[5\]\.pts\[(\d)\]\s*=\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}", body):
+            inlane_r[int(ov.group(1))] = (float(ov.group(2)), float(ov.group(3)))
+
+        base_posts = [(23.0, 258.0 + dy, 3.0), (inlane_r[1][0], inlane_r[1][1], 3.0)]
+        for ov in re.finditer(r"posts\[1\]\.posPx\s*=\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}", body):
+            base_posts[1] = (float(ov.group(1)), float(ov.group(2)), 3.0)
+
         t = {
             "name": name.replace("build", "").replace("Table", ""),
             "board_h": board_h,
-            "walls": [],
+            "rollover_walls": [
+                [(81.0, 56.0), (81.0, 78.0)],
+                [(106.0, 54.0), (106.0, 78.0)],
+                [(132.0, 54.0), (132.0, 78.0)],
+                [(157.0, 56.0), (157.0, 78.0)],
+            ],
+            "inlanes": [inlane_l, inlane_r],
+            "walls": [],        # list of (pts, retract_in_boss)
+            "guide_walls": [],  # upper flipper feed/bevel walls
             "gates": [],
+            "holes": [],        # (x, y, r, kind)
+            "drops": [],        # (cx, cy, hw, hh, ang)
             "bumpers": [],
             "gears": [],
             "moving": [],
             "sockets": [],
-            "posts": [],
+            "posts": list(base_posts),
             "uppers": [],
+            "warps": [],
+            "ramps": [],
+            "spinner": None,
             "slingshots": [
                 [(52.0, 258.0 + dy), (52.0, 291.0 + dy), (73.0, 297.0 + dy)],
                 [(186.0, 258.0 + dy), (186.0, 291.0 + dy), (165.0, 297.0 + dy)],
             ],
             "rollover_reward": "DefensePostKick",
             "issues": [],
+            "warn_pts": [],
         }
         rr_m = re.search(r"rolloverReward\s*=\s*RolloverRewardKind::(\w+)", body)
         if rr_m:
             t["rollover_reward"] = rr_m.group(1)
 
-        # Custom slingshots
+        # Slingshot count & overrides
+        sc_m = re.search(r"slingshotCount\s*=\s*(\d+)", body)
+        if sc_m:
+            t["slingshots"] = t["slingshots"][:int(sc_m.group(1))]
         for sm in re.finditer(
             r"slingshots\[(\d)\]\s*=\s*\{\s*\{\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}\s*,\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}\s*,\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}\s*\}",
             body,
         ):
             idx = int(sm.group(1))
-            t["slingshots"][idx] = [
-                (float(sm.group(2)), float(sm.group(3))),
-                (float(sm.group(4)), float(sm.group(5))),
-                (float(sm.group(6)), float(sm.group(7))),
-            ]
+            if idx < len(t["slingshots"]):
+                t["slingshots"][idx] = [
+                    (float(sm.group(2)), float(sm.group(3))),
+                    (float(sm.group(4)), float(sm.group(5))),
+                    (float(sm.group(6)), float(sm.group(7))),
+                ]
 
         # Shared pockets
         if "addTopLeftPocket" in body:
-            t["walls"].append([(30, 126), (30, 56), (58, 66), (58, 90)])
-            t["gates"].append(((30, 102), (58, 90)))
+            t["walls"].append(([(30.0, 126.0), (30.0, 56.0), (58.0, 66.0), (58.0, 90.0)], False))
+            t["posts"].extend([(30.0, 126.0, 2.0), (58.0, 90.0, 2.0)])
+            t["gates"].append(((30.0, 102.0), (58.0, 90.0)))
+            t["holes"].append((44.0, 79.0, 8.5, "Shop"))
         if "addTopRightPocket" in body:
-            t["walls"].append([(208, 126), (208, 56), (180, 66), (180, 90)])
-            t["gates"].append(((180, 90), (208, 102)))
-        for sm in re.finditer(r"addSidePocket\([^,]+,\s*(true|false)\s*,\s*(-?\d+(?:\.\d+)?)f?", body):
+            t["walls"].append(([(208.0, 126.0), (208.0, 56.0), (180.0, 66.0), (180.0, 90.0)], False))
+            t["posts"].extend([(208.0, 126.0, 2.0), (180.0, 90.0, 2.0)])
+            t["gates"].append(((180.0, 90.0), (208.0, 102.0)))
+            t["holes"].append((194.0, 79.0, 8.5, "Multiball"))
+        for sm in re.finditer(r"addSidePocket\([^,]+,\s*(true|false)\s*,\s*(-?\d+(?:\.\d+)?)f?\s*,\s*HoleKind::(\w+)", body):
             is_r = (sm.group(1) == "true")
             cy = float(sm.group(2))
-            wx, ix = (232.0, 198.0) if is_r else (6.0, 40.0)
-            t["walls"].append([(wx, cy - 25), (ix, cy - 12), (ix, cy + 8)])
-            t["gates"].append(((ix, cy + 8), (wx, cy + 20)) if is_r else ((wx, cy + 20), (ix, cy + 8)))
+            kind = sm.group(3)
+            wx, ix, hx = (232.0, 198.0, 215.0) if is_r else (6.0, 40.0, 23.0)
+            t["walls"].append(([(wx, cy - 25.0), (ix, cy - 12.0), (ix, cy + 8.0)], False))
+            t["posts"].append((ix, cy + 8.0, 2.0))
+            t["gates"].append(((ix, cy + 8.0), (wx, cy + 20.0)) if is_r else ((wx, cy + 20.0), (ix, cy + 8.0)))
+            t["holes"].append((hx, cy - 1.0, 8.5, kind))
 
-        # Manual hole gates (e.g. ObsidianVault top-center Vault)
+        # Manual holes & gates
         for hm in re.finditer(
-            r"holes\[t\.holeCount\+\+\]\s*=\s*\{\s*\{[^}]+\}\s*,\s*[^,]+,\s*[^,]+,\s*[^,]+,\s*[^,]+,\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}\s*,\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}",
+            r"holes\[t\.holeCount\+\+\]\s*=\s*\{\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}\s*,\s*(-?\d+(?:\.\d+)?)f?\s*,\s*HoleKind::(\w+)\s*,\s*[^,]+,\s*[^,]+,\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}\s*,\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}",
             body,
         ):
-            t["gates"].append(((float(hm.group(1)), float(hm.group(2))), (float(hm.group(3)), float(hm.group(4)))))
+            t["holes"].append((float(hm.group(1)), float(hm.group(2)), float(hm.group(3)), hm.group(4)))
+            t["gates"].append(((float(hm.group(5)), float(hm.group(6))), (float(hm.group(7)), float(hm.group(8)))))
 
-        # Up to 2 upper flippers
+        # Upper flippers + guides
         for um in re.finditer(
             r"addUpperFlipperWithGuide\([^,]+,\s*(true|false)\s*,\s*(-?\d+(?:\.\d+)?)f?(?:,\s*(-?\d+(?:\.\d+)?)f?)?",
             body,
@@ -95,19 +177,21 @@ def parse_tables():
             py = float(um.group(2))
             ln = float(um.group(3)) if um.group(3) else 30.0
             wx, px, bx = (232.0, 221.0, 224.0) if is_r else (6.0, 17.0, 14.0)
-            t["walls"].append([(wx, py - 11.2), (px, py - 6.2)])
-            t["walls"].append([(wx, py + 13.0), (bx, py + 6.5)])
+            t["guide_walls"].append([(wx, py - 11.2), (px, py - 6.2)])
+            t["guide_walls"].append([(wx, py + 13.0), (bx, py + 6.5)])
             t["uppers"].append((px, py, ln, is_r))
 
-        # Custom wall blocks (only walls[t.wallCount], ignoring walls[5] overrides)
+        # Custom wall blocks
         for block in re.split(r"\+\+t\.wallCount;", body)[:-1]:
             pts = [(float(x), float(y)) for x, y in re.findall(r"walls\[t\.wallCount\]\.pts\[\d+\]\s*=\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}", block)]
+            retr = ("retractInBoss = true" in block)
             if len(pts) >= 2:
-                t["walls"].append(pts)
+                t["walls"].append((pts, retr))
 
         for pm in re.finditer(r"posts\[t\.postCount\+\+\]\s*=\s*\{\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}\s*,\s*(-?\d+(?:\.\d+)?)f?", body):
             t["posts"].append((float(pm.group(1)), float(pm.group(2)), float(pm.group(3))))
-
+        for dm in re.finditer(r"dropTargets\[\d+\]\s*=\s*\{\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}\s*,\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?", body):
+            t["drops"].append((float(dm.group(1)), float(dm.group(2)), float(dm.group(3)), float(dm.group(4)), float(dm.group(5))))
         for bm in re.finditer(r"bumpers\[\d+\]\s*=\s*\{\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}\s*,\s*(-?\d+(?:\.\d+)?)f?", body):
             t["bumpers"].append((float(bm.group(1)), float(bm.group(2)), float(bm.group(3))))
         for gm in re.finditer(r"gears\[\d+\]\s*=\s*\{\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}\s*,\s*(-?\d+(?:\.\d+)?)f?", body):
@@ -119,6 +203,28 @@ def parse_tables():
             t["moving"].append((float(mm.group(1)), float(mm.group(2)), float(mm.group(3)), float(mm.group(4)), float(mm.group(5))))
         for sk in re.finditer(r"sockets\[\d+\]\s*=\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}", body):
             t["sockets"].append((float(sk.group(1)), float(sk.group(2))))
+
+        sp_m = re.search(r"spinner\s*=\s*\{\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}\s*,\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?", body)
+        if sp_m:
+            t["spinner"] = (float(sp_m.group(1)), float(sp_m.group(2)), float(sp_m.group(3)), float(sp_m.group(4)))
+
+        wa_m = re.search(r"warpA\s*=\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}", body)
+        wb_m = re.search(r"warpB\s*=\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}", body)
+        wr_m = re.search(r"warpRadiusPx\s*=\s*(-?\d+(?:\.\d+)?)f?", body)
+        if wa_m and wb_m:
+            wr = float(wr_m.group(1)) if wr_m else 11.5
+            t["warps"] = [(float(wa_m.group(1)), float(wa_m.group(2)), wr),
+                          (float(wb_m.group(1)), float(wb_m.group(2)), wr)]
+
+        # Ramps
+        if "setCryptRightRamp(" in body:
+            t["ramps"].append(crypt_right_ramp(board_h))
+        for rm in re.finditer(r"setLeftOrbitRamp\([^,]+,\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?", body):
+            t["ramps"].append(left_orbit_ramp(float(rm.group(1)), float(rm.group(2)), board_h))
+        custom_r = [(float(x), float(y)) for x, y in re.findall(r"r\.pts\[\d+\]\s*=\s*\{\s*(-?\d+(?:\.\d+)?)f?\s*,\s*(-?\d+(?:\.\d+)?)f?\s*\}", body)]
+        if len(custom_r) >= 2:
+            t["ramps"].append(custom_r)
+
         tables.append(t)
     return tables
 
@@ -126,22 +232,62 @@ def parse_tables():
 def lint(tables):
     total_issues = 0
     for t in tables:
-        dy = t["board_h"] - 380
-        lower_inlane_top_r = 250.0 + dy
-        lower_inlane_top_l = 258.0 + dy
-        for poly in t["walls"]:
+        dy = t["board_h"] - 380.0
+        lower_inlane_top_r = t["inlanes"][1][0][1]
+        lower_inlane_top_l = t["inlanes"][0][0][1]
+
+        # 1. Flat wall & gate checks
+        for poly, _ in t["walls"]:
             for (x1, y1), (x2, y2) in zip(poly, poly[1:]):
                 dx, ady = abs(x2 - x1), abs(y2 - y1)
                 if dx >= 14.0:
                     ang = math.degrees(math.atan2(ady, dx))
                     if ang < 15.0:
                         t["issues"].append(f"FLAT WALL ({x1:.0f},{y1:.0f})-({x2:.0f},{y2:.0f}) {ang:.1f}deg")
+                        t["warn_pts"].append(((x1 + x2) * 0.5, (y1 + y2) * 0.5))
         for (x1, y1), (x2, y2) in t["gates"]:
             dx, ady = abs(x2 - x1), abs(y2 - y1)
             ang = math.degrees(math.atan2(ady, max(0.1, dx)))
             if dx >= 14.0 and ang < 15.0:
                 t["issues"].append(f"FLAT GATE ({x1:.0f},{y1:.0f})-({x2:.0f},{y2:.0f}) {ang:.1f}deg")
+                t["warn_pts"].append(((x1 + x2) * 0.5, (y1 + y2) * 0.5))
 
+        # 2. Wall-to-wall & rollover-divider pinch checks (ball diameter = 12px)
+        wall_groups = (
+            [("ROLL", w) for w in t["rollover_walls"]] +
+            [("INLN", w) for w in t["inlanes"]] +
+            [("WALL", w) for w, _ in t["walls"]]
+        )
+        for i in range(len(wall_groups)):
+            ni, pi = wall_groups[i]
+            for j in range(i + 1, len(wall_groups)):
+                nj, pj = wall_groups[j]
+                if ni == "ROLL" and nj == "ROLL":
+                    continue
+                min_d = 999.0
+                hit_pt = None
+                for a, b in zip(pi, pi[1:]):
+                    for c, d_pt in zip(pj, pj[1:]):
+                        dist = segment_to_segment_dist(a, b, c, d_pt)
+                        if dist < min_d:
+                            min_d = dist
+                            hit_pt = ((a[0] + b[0] + c[0] + d_pt[0]) * 0.25, (a[1] + b[1] + c[1] + d_pt[1]) * 0.25)
+                if 0.5 < min_d < 14.5:
+                    t["issues"].append(f"PINCH {ni}-{nj}: {min_d:.1f}px (<14.5px)")
+                    if hit_pt:
+                        t["warn_pts"].append(hit_pt)
+
+        # 3. Closed gate vs drop target pinch
+        for (gx1, gy1), (gx2, gy2) in t["gates"]:
+            for cx, cy, hw, hh, ang in t["drops"]:
+                tx, ty = -math.sin(ang) * hh, math.cos(ang) * hh
+                da, db = (cx - tx, cy - ty), (cx + tx, cy + ty)
+                dist = segment_to_segment_dist((gx1, gy1), (gx2, gy2), da, db) - hw
+                if dist < 14.5:
+                    t["issues"].append(f"PINCH GATE-DROP: {dist:.1f}px (<14.5px)")
+                    t["warn_pts"].append((cx, cy))
+
+        # 4. Circle-to-circle, moving-to-circle, and circle-to-wall checks
         circles = [("BMP", x, y, r) for x, y, r in t["bumpers"]] + [("GEAR", x, y, r) for x, y, r in t["gears"]]
         for i in range(len(circles)):
             for j in range(i + 1, len(circles)):
@@ -150,13 +296,32 @@ def lint(tables):
                 gap = math.hypot(x2 - x1, y2 - y1) - r1 - r2
                 if gap < 16.0:
                     t["issues"].append(f"TIGHT GAP {n1}-{n2}: {gap:.1f}px (<16px)")
+                    t["warn_pts"].append(((x1 + x2) * 0.5, (y1 + y2) * 0.5))
+
+        for name, cx, cy, cr in circles:
+            for wname, poly in wall_groups:
+                for a, b in zip(poly, poly[1:]):
+                    gap = point_to_segment_dist(cx, cy, a[0], a[1], b[0], b[1]) - cr
+                    if gap < 14.5:
+                        t["issues"].append(f"TIGHT {name}-{wname}: {gap:.1f}px (<14.5px)")
+                        t["warn_pts"].append((cx, cy))
+                        break
 
         for sx, sy, ex, ey, mr in t["moving"]:
             for name, cx, cy, cr in circles:
                 gap = point_to_segment_dist(cx, cy, sx, sy, ex, ey) - cr - mr
                 if gap < 16.0:
                     t["issues"].append(f"TIGHT MOVING-{name}: {gap:.1f}px (<16px)")
+                    t["warn_pts"].append((cx, cy))
+            for wname, poly in wall_groups:
+                for a, b in zip(poly, poly[1:]):
+                    gap = segment_to_segment_dist((sx, sy), (ex, ey), a, b) - mr
+                    if gap < 14.5:
+                        t["issues"].append(f"TIGHT MOVING-{wname}: {gap:.1f}px (<14.5px)")
+                        t["warn_pts"].append(((sx + ex) * 0.5, (sy + ey) * 0.5))
+                        break
 
+        # 5. Upper flipper placement
         for px, py, ln, is_r in t["uppers"]:
             wall_gap = (232.0 - px) if is_r else (px - 6.0)
             if wall_gap >= 13.5:
@@ -170,7 +335,7 @@ def lint(tables):
         print(
             f"[{status:10}] {t['name']:18} h={t['board_h']:3} | "
             f"bumps={len(t['bumpers'])} gears={len(t['gears'])} mov={len(t['moving'])} "
-            f"upper={len(t['uppers'])} rr={t['rollover_reward']}"
+            f"posts={len(t['posts'])} slng={len(t['slingshots'])} upper={len(t['uppers'])}"
         )
         for iss in t["issues"]:
             print(f"    -> {iss}")
@@ -181,12 +346,23 @@ def render_board_sheet(tables):
     bw = 260
     max_bh = max(t["board_h"] for t in tables) if tables else 444
     cols, rows = 5, 2
-    sheet = Image.new("RGB", (cols * bw, rows * (max_bh + 28)), (12, 15, 24))
+    legend_h = 26
+    sheet = Image.new("RGB", (cols * bw, legend_h + rows * (max_bh + 28)), (12, 15, 24))
     d = ImageDraw.Draw(sheet)
+
+    # Top legend strip
+    d.rectangle((0, 0, cols * bw - 1, legend_h - 1), fill=(18, 22, 34))
+    d.text(
+        (10, 7),
+        "LEGEND:  WHITE=Walls  SLATE=BossRetract  PINK=Gates  YELLOW=Drops/Pins  CYAN=Bumpers/Rollovers  ORANGE=Gears  CORAL=Moving  PURPLE=Sockets/Holes/Warps  GREEN=UpperFlip  AMBER=Ramps",
+        fill=(195, 215, 240),
+    )
+
+    dome_pts = eval_dome()
     for idx, t in enumerate(tables):
         bh = t["board_h"]
-        dy = bh - 380
-        ox, oy = (idx % cols) * bw, (idx // cols) * (max_bh + 28)
+        dy = bh - 380.0
+        ox, oy = (idx % cols) * bw, legend_h + (idx // cols) * (max_bh + 28)
         d.rectangle((ox + 2, oy + 2, ox + bw - 3, oy + bh + 24), outline=(60, 75, 100))
         d.text(
             (ox + 8, oy + 6),
@@ -194,25 +370,73 @@ def render_board_sheet(tables):
             fill=(100, 240, 255) if not t["issues"] else (255, 90, 90),
         )
         ty = oy + 22
-        # Playfield outer walls + shooter lane
-        d.rectangle((ox + 6, ty + 20, ox + 232, ty + 350 + dy), outline=(45, 55, 75))
-        d.line((ox + 29, ty + 258 + dy, ox + 29, ty + 307 + dy, ox + 69, ty + 329 + dy), fill=(120, 140, 170), width=2)
-        inlane_r_top = 222 if t["name"] == "EmberFurnace" else 250 + dy
-        inlane_r_mid = 240 if t["name"] == "EmberFurnace" else 270 + dy
-        d.line((ox + 232, ty + inlane_r_top, ox + 220, ty + inlane_r_mid, ox + 220, ty + 301 + dy, ox + 169, ty + 329 + dy), fill=(120, 140, 170), width=2)
-        d.rectangle((ox + 11, ty + 288 + dy, ox + 24, ty + 316 + dy), outline=(80, 220, 255))
-        # Slingshots
+
+        # Outer cabinet dome, walls, shooter lane, funnels & drain line
+        for a, b in zip(dome_pts, dome_pts[1:]):
+            d.line((ox + a[0], ty + a[1], ox + b[0], ty + b[1]), fill=(85, 105, 140), width=1)
+        d.line((ox + 6, ty + 56, ox + 6, ty + 326 + dy, ox + 92, ty + 378 + dy), fill=(85, 105, 140), width=2)
+        d.line((ox + 232, ty + 56, ox + 232, ty + 326 + dy, ox + 146, ty + 378 + dy), fill=(85, 105, 140), width=2)
+        d.line((ox + 236, ty + 56, ox + 236, ty + 354 + dy, ox + 254, ty + 354 + dy, ox + 254, ty + 56), fill=(65, 80, 105), width=1)
+        d.line((ox + 234, ty + 24, ox + 234, ty + 54), fill=(255, 180, 60), width=2)  # One-way gate
+        d.line((ox + 92, ty + 376 + dy, ox + 146, ty + 376 + dy), fill=(180, 50, 70), width=1)  # Drain line
+
+        # Wireform ramps (subtle thin amber underneath playfield items)
+        for ramp in t["ramps"]:
+            for a, b in zip(ramp, ramp[1:]):
+                d.line((ox + a[0], ty + a[1], ox + b[0], ty + b[1]), fill=(115, 88, 36), width=1)
+
+        # Rollover dividers & sensors
+        for rw in t["rollover_walls"]:
+            d.line((ox + rw[0][0], ty + rw[0][1], ox + rw[1][0], ty + rw[1][1]), fill=(200, 215, 240), width=2)
+        for rx in (93.5, 119.0, 144.5):
+            d.line((ox + rx, ty + 60, ox + rx, ty + 72), fill=(70, 220, 255), width=2)
+
+        # Inlanes + kickback
+        for inl in t["inlanes"]:
+            pts = [(ox + x, ty + y) for x, y in inl]
+            d.line(pts, fill=(140, 160, 195), width=2)
+        d.rectangle((ox + 7, ty + 288 + dy, ox + 22, ty + 316 + dy), outline=(80, 220, 255))
+
+        # Buildable sockets (purple ring + crosshair)
+        for x, y in t["sockets"]:
+            d.ellipse((ox + x - 8, ty + y - 8, ox + x + 8, ty + y + 8), outline=(170, 110, 255), width=1)
+            d.line((ox + x - 4, ty + y, ox + x + 4, ty + y), fill=(170, 110, 255), width=1)
+            d.line((ox + x, ty + y - 4, ox + x, ty + y + 4), fill=(170, 110, 255), width=1)
+
+        # Warps & spinner
+        for wx, wy, wr in t["warps"]:
+            d.ellipse((ox + wx - wr, ty + wy - wr, ox + wx + wr, ty + wy + wr), outline=(190, 110, 255), width=2)
+            d.ellipse((ox + wx - wr * 0.55, ty + wy - wr * 0.55, ox + wx + wr * 0.55, ty + wy + wr * 0.55), outline=(80, 240, 255), width=1)
+        if t["spinner"]:
+            sx, sy, shw, shh = t["spinner"]
+            d.rectangle((ox + sx - shw, ty + sy - shh, ox + sx + shw, ty + sy + shh), outline=(90, 240, 255), width=1)
+
+        # Slingshots (exact count)
         for tri in t["slingshots"]:
             pts = [(ox + x, ty + y) for x, y in tri]
-            d.polygon(pts, outline=(180, 140, 80))
+            d.polygon(pts, outline=(200, 155, 85))
+
         # Main flippers
         d.line((ox + 70, ty + 336 + dy, ox + 70 + 42.5 * math.cos(0.44), ty + 336 + dy + 42.5 * math.sin(0.44)), fill=(80, 240, 255), width=4)
         d.line((ox + 168, ty + 336 + dy, ox + 168 - 42.5 * math.cos(0.44), ty + 336 + dy + 42.5 * math.sin(0.44)), fill=(255, 190, 70), width=4)
-        for poly in t["walls"]:
+
+        # Walls, upper-flipper guides, gates, holes & drop targets
+        for poly, retr in t["walls"]:
+            col = (145, 175, 225) if retr else (225, 232, 245)
             for (x1, y1), (x2, y2) in zip(poly, poly[1:]):
-                d.line((ox + x1, ty + y1, ox + x2, ty + y2), fill=(210, 220, 240), width=2)
+                d.line((ox + x1, ty + y1, ox + x2, ty + y2), fill=col, width=2)
+        for poly in t["guide_walls"]:
+            d.line((ox + poly[0][0], ty + poly[0][1], ox + poly[1][0], ty + poly[1][1]), fill=(120, 220, 160), width=2)
         for (x1, y1), (x2, y2) in t["gates"]:
-            d.line((ox + x1, ty + y1, ox + x2, ty + y2), fill=(255, 80, 120), width=2)
+            d.line((ox + x1, ty + y1, ox + x2, ty + y2), fill=(255, 75, 120), width=2)
+        for hx, hy, hr, kind in t["holes"]:
+            col = (255, 200, 70) if kind == "Shop" else ((255, 90, 90) if kind == "Battle" else (200, 110, 255))
+            d.ellipse((ox + hx - hr, ty + hy - hr, ox + hx + hr, ty + hy + hr), outline=col, width=2)
+        for cx, cy, hw, hh, ang in t["drops"]:
+            tx, ty_v = -math.sin(ang) * hh, math.cos(ang) * hh
+            d.line((ox + cx - tx, ty + cy - ty_v, ox + cx + tx, ty + cy + ty_v), fill=(255, 220, 70), width=4)
+
+        # Bumpers, gears, moving obstacles
         for x, y, r in t["bumpers"]:
             d.ellipse((ox + x - r, ty + y - r, ox + x + r, ty + y + r), outline=(80, 230, 255), width=2)
         for x, y, r in t["gears"]:
@@ -221,15 +445,23 @@ def render_board_sheet(tables):
             d.line((ox + sx, ty + sy, ox + ex, ty + ey), fill=(255, 90, 110), width=3)
             d.ellipse((ox + sx - mr, ty + sy - mr, ox + sx + mr, ty + sy + mr), outline=(255, 130, 140), width=1)
             d.ellipse((ox + ex - mr, ty + ey - mr, ox + ex + mr, ty + ey + mr), outline=(255, 130, 140), width=1)
-        for x, y, r in t["posts"]:
-            d.ellipse((ox + x - r, ty + y - r, ox + x + r, ty + y + r), fill=(255, 210, 100), outline=(255, 240, 180))
-        for x, y in t["sockets"]:
-            d.ellipse((ox + x - 5, ty + y - 5, ox + x + 5, ty + y + 5), outline=(170, 110, 255))
+
+        # Upper flippers
         for px, py, ln, is_r in t["uppers"]:
             dir_x = -1.0 if is_r else 1.0
             a0, a1 = (-0.42, 0.56) if is_r else (0.42, -0.56)
             d.line((ox + px, ty + py, ox + px + dir_x * ln * math.cos(a0), ty + py + dir_x * ln * math.sin(a0)), fill=(100, 255, 160), width=4)
             d.line((ox + px, ty + py, ox + px + dir_x * ln * math.cos(a1), ty + py + dir_x * ln * math.sin(a1)), fill=(60, 160, 110), width=2)
+
+        # ALL pins / rubber posts (bright gold fill + white outline)
+        for x, y, r in t["posts"]:
+            rr = max(2.5, r)
+            d.ellipse((ox + x - rr, ty + y - rr, ox + x + rr, ty + y + rr), fill=(255, 225, 90), outline=(255, 255, 255))
+
+        # Highlight any lint warnings in bright red
+        for wx, wy in t["warn_pts"]:
+            d.ellipse((ox + wx - 11, ty + wy - 11, ox + wx + 11, ty + wy + 11), outline=(255, 40, 40), width=2)
+
     sheet.save(OUT_IMG)
     print(f"Saved visual board audit: {OUT_IMG}")
 
@@ -239,3 +471,6 @@ if __name__ == "__main__":
     issues = lint(tables)
     render_board_sheet(tables)
     print(f"Total geometry warnings: {issues}")
+
+
+

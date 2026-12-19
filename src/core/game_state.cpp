@@ -152,6 +152,9 @@ void GameState::resetRuntimeCounters() {
     clearPrepDrones();
     clearBonusRoomState();
     arenaBannerTimer_ = 0.0f;
+    secretPortalUsedFloor_ = false;
+    floorPortalRamps_ = 0;
+    floorPortalDropBank_ = false;
 }
 
 void GameState::persistCheckpoint() {
@@ -308,6 +311,10 @@ void GameState::prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId,
     clearPrepDrones();
     clearBonusRoomState();
     arenaBannerTimer_ = 0.0f;
+    prepSurvivorDmgBonus_ = 0.0f;
+    secretPortalUsedFloor_ = false;
+    floorPortalRamps_ = 0;
+    floorPortalDropBank_ = false;
 }
 
 void GameState::dismissBoardIntro(EventBus& bus) {
@@ -356,10 +363,16 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
     world.clearBalls();
     world.spawnBallInShooter(primaryBallType());
     twinCompanionSpawned_ = false;
+    const int savedBalls = enragedBarrier ? std::max<int>(0, static_cast<int>(r.prepBallsLeft)) : 0;
+    const int bonusHearts = std::min(3, savedBalls);
+    const int xpCashout = (savedBalls > 0) ? std::min(8, static_cast<int>(r.xp) / 40) : 0;
+    const int survivorCoins = savedBalls * 5 + xpCashout;
+    prepSurvivorDmgBonus_ = 0.15f * static_cast<float>(bonusHearts);
+    if (survivorCoins > 0) r.coins += survivorCoins;
+
     const int kbMax = std::min(3, 1 + shopKickbackLevel() + computeStats(world).bonusKickbackLevels);
     world.setMaxKickbackCharges(kbMax);
-    if (enragedBarrier) world.setKickbackArmed(false);
-    else world.refillKickbackCharges();
+    world.refillKickbackCharges();
     const data::BossId bid = data::bossIdForFloorAndBiome(
         r.floorNum, static_cast<data::BiomeId>(r.currentBiomeId), r.runSeed, r.foughtBossesMask);
     r.activeBossId = static_cast<uint8_t>(bid);
@@ -367,19 +380,23 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
         ? data::FloorEncounterKind::FinalBoss
         : ((r.floorNum % 4 == 0) ? data::FloorEncounterKind::MegaBoss : data::FloorEncounterKind::StandardBoss));
     r.prepBallsLeft = 0;
-    r.bossHullHearts = computeStats(world).maxHullHearts;
+    r.bossHullHearts = std::min<int32_t>(6, computeStats(world).maxHullHearts + bonusHearts);
     r.runBossFlawless = 1;
     bossFightSec_ = 0.0f;
     r.phase = static_cast<uint8_t>(RunPhase::BossBattle);
     const SynergyCounts syn = synergies();
     const bool oneHit = (syn.kinetic >= 4) ||
         (r.starterBallId == static_cast<uint8_t>(data::StarterBallId::Ironclad));
-    boss.startEncounter(bid, r.floorNum, enragedBarrier, oneHit, isHardMode());
+    boss.startEncounter(bid, r.floorNum, enragedBarrier && savedBalls == 0, oneHit, isHardMode());
     clearPrepDrones();
     clearBonusRoomState();
     arenaBannerTimer_ = 2.8f;
     world.setBossArenaActive(true, &bus);
-    setStatus(enragedBarrier ? "DREAD MAX! ENRAGED %s!" : "BOSS: %s!", boss.def().name);
+    if (savedBalls > 0) {
+        setStatus("SURVIVED! +%dHULL +%d%%DMG +%dC", bonusHearts, bonusHearts * 15, survivorCoins);
+    } else {
+        setStatus("BOSS: %s!", boss.def().name);
+    }
     bus.push({EventType::CardCast, 119.0f, 130.0f, 1.3f, 0, 2});
     snapshotLaunchCheckpoint();
 }
@@ -408,7 +425,7 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
         if (d && d->op == data::EffectOp::GlassFlippersCrit) mods.glassCritEnabled = true;
         if (d && d->op == data::EffectOp::LeadCoreHeavy) mods.leadCoreHeavy = true;
     }
-    mods.barrierStunBonusSec = stunBonus; mods.barrierBonusCoins = 4 + static_cast<int>(stunCoins);
+    mods.barrierStunBonusSec = stunBonus; mods.barrierBonusCoins = 2 + static_cast<int>(stunCoins);
     mods.critChance01 = st.critChance01; mods.critMult = st.critMult;
     mods.phaseNextBarrier = (starter.gimmick == data::BallGimmick::AntimatterBarrierPhase) && antimatterPhaseReady_;
     mods.powerupTagMask = overclockActive_ ? 0x8u : 0x0u;
@@ -416,6 +433,10 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
 }
 
 } // namespace core
+
+
+
+
 
 
 

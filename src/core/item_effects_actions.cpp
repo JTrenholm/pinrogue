@@ -60,7 +60,7 @@ void execCardBody(int handIdx, const data::ItemDef& def, float mk2, bool allowMi
             ctx.setStatusFmt("AEGIS + KICKBACK!");
             break;
         case data::EffectOp::CoinBurstHit: {
-            const int gain = std::max(static_cast<int>(def.valueB), ctx.world.comboCount() * scaleI(def.valueA));
+            const int gain = std::min(28, std::max(static_cast<int>(def.valueB), ctx.world.comboCount() * scaleI(def.valueA)));
             ctx.addCoinsScaled(gain);
             if (def.id == 64) ctx.addCharge(0.30f * mk2, handIdx);
             if (def.id == 68) ctx.overclockActive = true;
@@ -82,12 +82,12 @@ void execCardBody(int handIdx, const data::ItemDef& def, float mk2, bool allowMi
             if (ctx.isEncounterOrBoss && ctx.boss.isActive()) {
                 ctx.dealBossOrMinionDmg(shotDmg * shots, ctx.boss.xPx(), ctx.boss.yPx(), 0x2u);
                 ctx.boss.shockNearestMinion(shotDmg, fx, fy, ctx.bus, ctx.bossAccum);
-            } else { ctx.addXpScaled(25); ctx.addCoinsScaled(6); ctx.world.addCombo(2, 4.0f); }
+            } else { ctx.addXpScaled(10); ctx.addCoinsScaled(2); ctx.world.addCombo(2, 4.0f); }
             ctx.setStatusFmt("SALVO %dX%dD!", shots, shotDmg);
             break;
         }
         case data::EffectOp::CursedPactCast: {
-            const int coins = std::max(0, static_cast<int>(std::lround(def.valueB * mk2)));
+            const int coins = std::min(30, std::max(0, static_cast<int>(std::lround(def.valueB * mk2))));
             if (coins > 0) ctx.addCoinsScaled(coins);
             const float dreadAdd = (def.id == 73) ? 0.25f : ((def.id == 69) ? 0.20f : 0.18f);
             if (ctx.isEncounterOrBoss && ctx.boss.isActive()) {
@@ -172,7 +172,7 @@ void execCardBody(int handIdx, const data::ItemDef& def, float mk2, bool allowMi
         case data::EffectOp::CardGambleWild: {
             const int roll = ctx.rng.rangeInt(0, 2);
             if (roll == 0) {
-                const int gain = scaleI(def.valueB);
+                const int gain = std::min(25, scaleI(def.valueB));
                 ctx.addCoinsScaled(gain);
                 ctx.setStatusFmt("JACKPOT! +%d COINS", gain);
             } else if (roll == 1) {
@@ -244,6 +244,10 @@ void executeActiveCard(int handIdx, const data::ItemDef& def, bool isMk2, ItemAc
 }
 
 } // namespace core
+
+
+
+
 
 
 

@@ -367,7 +367,7 @@ void drawSecretPortalAndBonus(const GfxEngine& gfx, const PixelFont& font,
 
     if (state->isSecretPortalOpen()) {
         const float px = boardX + core::GameState::kSecretPortalXPx * scale;
-        const float py = boardY + core::GameState::kSecretPortalYPx * scale;
+        const float py = boardY + state->secretPortalYPx() * scale;
         const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 8.5f);
         gfx.drawCircleOutline(px, py, (19.0f + 4.0f * pulse) * scale, std::max(1.0f, 2.0f * scale), 0.505f,
                               withAlpha(cbColor(pal::kVioletBright, cb), 0.65f + 0.35f * pulse), 24);
@@ -536,6 +536,7 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
     drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kTopScreenWidthPx), static_cast<float>(cfg::kTopScreenHeightPx));
 }
 } // namespace plat
+
 
 
 

@@ -163,8 +163,8 @@ bool BossSystem::shockNearestMinion(int dmg, float srcX, float srcY, EventBus& b
     if (bestIdx >= 0) {
         minions_[bestIdx].active = false;
         out.minionsKilled += 1;
-        out.xpEarned += 12;
-        out.coinsEarned += 2;
+        out.xpEarned += 6;
+        out.coinsEarned += 1;
         out.cardShardsEarned += 1;
         bus.push({EventType::MinionKilled, minions_[bestIdx].xPx, minions_[bestIdx].yPx, 1.0f, 1, 1});
         return true;
@@ -342,5 +342,6 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
 }
 
 } // namespace core
+
 
 

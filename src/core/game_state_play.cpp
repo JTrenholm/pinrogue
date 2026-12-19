@@ -280,7 +280,7 @@ void GameState::enterBonusRoom(PinballWorld& world, EventBus& bus, Rng& rng) {
         bonusTargets_[0] = { true, 119.0f, 132.0f, dirVx, 15.0f, 5, 5 };
         setStatus("BONUS: SHADOW MINI-BOSS!");
     }
-    bus.push({EventType::PortalEntered, kSecretPortalXPx, kSecretPortalYPx, 1.35f, 0, 2});
+    bus.push({EventType::PortalEntered, kSecretPortalXPx, secretPortalYPx_, 1.35f, 0, 2});
 }
 
 void GameState::exitBonusRoom(PinballWorld& world, EventBus& bus, bool completedEarly) {
@@ -294,7 +294,7 @@ void GameState::exitBonusRoom(PinballWorld& world, EventBus& bus, bool completed
     world.addBallSaveTime(4.0f);
     setStatus(completedEarly ? "PERFECT! +%dC +%dXP +SHD" : "BONUS END! +%dC +%dXP", coins, xp);
     if (!completedEarly) {
-        bus.push({EventType::PortalEntered, kSecretPortalXPx, kSecretPortalYPx, 1.0f, 0, 2});
+        bus.push({EventType::PortalEntered, kSecretPortalXPx, secretPortalYPx_, 1.0f, 0, 2});
     }
 }
 
@@ -323,7 +323,7 @@ void GameState::stepSecretPortalAndBonusRoom(float dtSec, PinballWorld& world, E
         for (int b = 0; b < world.maxBalls(); ++b) {
             const BallSnapshot& ball = world.ball(b);
             if (!ball.active || !ball.inPlayfield || ball.captured || ball.onRail || ball.rescuing) continue;
-            if (std::hypot(ball.xPx - kSecretPortalXPx, ball.yPx - kSecretPortalYPx) <= 16.0f + ball.radiusPx) {
+            if (std::hypot(ball.xPx - kSecretPortalXPx, ball.yPx - secretPortalYPx_) <= 16.0f + ball.radiusPx) {
                 enterBonusRoom(world, bus, rng);
                 return;
             }
@@ -469,7 +469,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
     if (curPlayBalls > 0) {
         if (starter.holdDrainCoinsPerSec > 0) {
             gildedHoldTimer_ += dtSec;
-            if (gildedHoldTimer_ >= 1.0f) { gildedHoldTimer_ -= 1.0f; addCoins(starter.holdDrainCoinsPerSec, world); }
+            if (gildedHoldTimer_ >= 4.0f) { gildedHoldTimer_ -= 4.0f; addCoins(starter.holdDrainCoinsPerSec, world); }
         }
         bool hasDebt = false;
         for (int i = 0; i < r.relicCount; ++i) {
@@ -643,6 +643,8 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 }
 
 } // namespace core
+
+
 
 
 

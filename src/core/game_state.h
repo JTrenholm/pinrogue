@@ -177,6 +177,7 @@ public:
     const PrepLootDrone& prepDrone(int i) const;
     bool isSecretPortalOpen() const { return secretPortalOpen_; }
     float secretPortalTimer() const { return secretPortalTimer_; }
+    float secretPortalYPx() const { return secretPortalYPx_; }
     bool isInBonusRoom() const { return bonusRoomKind_ != BonusRoomKind::None; }
     BonusRoomKind bonusRoomKind() const { return bonusRoomKind_; }
     float bonusRoomTimer() const { return bonusRoomTimer_; }
@@ -328,6 +329,7 @@ private:
 
     bool secretPortalOpen_ = false;
     float secretPortalTimer_ = 0.0f;
+    float secretPortalYPx_ = 234.0f;
     BonusRoomKind bonusRoomKind_ = BonusRoomKind::None;
     float bonusRoomTimer_ = 0.0f;
     BonusTarget bonusTargets_[kMaxBonusTargets]{};
@@ -347,6 +349,7 @@ private:
 };
 
 } // namespace core
+
 
 
 

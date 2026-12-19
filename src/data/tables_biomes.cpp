@@ -16,7 +16,7 @@ void setCryptRightRamp(WireformRampDef& r, int boardH) {
     r.pts[2] = {214.0f, 48.0f};  r.pts[3] = {184.0f, 38.0f};
     r.pts[4] = {154.0f, 54.0f};  r.pts[5] = {146.0f, 98.0f};
     r.pts[6] = {120.0f, 148.0f + dy * 0.25f}; r.pts[7] = {78.0f, 188.0f + dy * 0.50f};
-    r.pts[8] = {44.0f, 228.0f + dy * 0.80f};  r.pts[9] = {40.5f, 276.0f + dy};
+    r.pts[8] = {42.0f, 228.0f + dy * 0.80f};  r.pts[9] = {37.5f, 276.0f + dy};
 }
 
 void setLeftOrbitRamp(WireformRampDef& r, float entryX, float entryY, float minVy, int boardH) {
@@ -73,7 +73,9 @@ TableDef makeBaseCabinetCore(BiomeId id, const char* name, int boardH) {
     t.plungerZoneMinYPx = 300.0f + dy;
     t.funnelTopYPx = 326.0f + dy;
     t.centerPostPosPx = {119.0f, 346.0f + dy};
-    t.kickbackCenterPx = {17.5f, 302.0f + dy};
+    // Fair 17px left outlane (x=6..23) with matching kickback zone
+    t.kickbackCenterPx = {14.5f, 302.0f + dy};
+    t.kickbackHalfW = 8.5f;
     t.dome = { {6.0f, 56.0f}, {6.0f, -12.0f}, {254.0f, -12.0f}, {254.0f, 56.0f}, kDomeSegments };
 
     t.walls[0].count = 2; t.walls[0].pts[0] = {81.0f, 56.0f};  t.walls[0].pts[1] = {81.0f, 78.0f};
@@ -81,7 +83,7 @@ TableDef makeBaseCabinetCore(BiomeId id, const char* name, int boardH) {
     t.walls[2].count = 2; t.walls[2].pts[0] = {132.0f, 54.0f}; t.walls[2].pts[1] = {132.0f, 78.0f};
     t.walls[3].count = 2; t.walls[3].pts[0] = {157.0f, 56.0f}; t.walls[3].pts[1] = {157.0f, 78.0f};
     t.walls[4].count = 3;
-    t.walls[4].pts[0] = {29.0f, 258.0f + dy}; t.walls[4].pts[1] = {29.0f, 307.5f + dy}; t.walls[4].pts[2] = {69.0f, 329.2f + dy};
+    t.walls[4].pts[0] = {23.0f, 258.0f + dy}; t.walls[4].pts[1] = {23.0f, 304.2f + dy}; t.walls[4].pts[2] = {69.0f, 329.2f + dy};
     t.walls[5].count = 4;
     t.walls[5].pts[0] = {232.0f, 250.0f + dy}; t.walls[5].pts[1] = {220.0f, 270.0f + dy};
     t.walls[5].pts[2] = {220.0f, 301.5f + dy}; t.walls[5].pts[3] = {169.0f, 329.2f + dy};
@@ -107,7 +109,7 @@ TableDef makeBaseCabinetCore(BiomeId id, const char* name, int boardH) {
     };
 
     t.postCount = 2;
-    t.posts[0] = { {29.0f, 258.0f + dy}, 3.0f, true };
+    t.posts[0] = { {23.0f, 258.0f + dy}, 3.0f, true };
     t.posts[1] = { {220.0f, 270.0f + dy}, 3.0f, true };
     return t;
 }
@@ -194,6 +196,7 @@ void addUpperFlipperWithGuide(TableDef& t, bool isRight, float pivotY, float len
 }
 
 TableDef buildArcadeCryptTable() {
+    // 380px Classic Fan Layout: 5 clean shot lanes + upper bumper triangle + flared orbit dividers
     TableDef t = detail::makeBaseCabinetCore(BiomeId::ArcadeCrypt, "ARCADE CRYPT", 380);
     t.bossArenaStyle = BossArenaStyle::CleanOpen;
     t.rolloverReward = RolloverRewardKind::DefensePostKick;
@@ -201,223 +204,192 @@ TableDef buildArcadeCryptTable() {
     detail::addTopRightPocket(t, HoleKind::Multiball, true);
 
     t.walls[t.wallCount].count = 4;
-    t.walls[t.wallCount].pts[0] = {6.0f, 148.0f};  t.walls[t.wallCount].pts[1] = {16.0f, 156.0f};
-    t.walls[t.wallCount].pts[2] = {24.0f, 220.0f}; t.walls[t.wallCount].pts[3] = {6.0f, 232.0f};
+    t.walls[t.wallCount].pts[0] = {6.0f, 152.0f};  t.walls[t.wallCount].pts[1] = {15.0f, 160.0f};
+    t.walls[t.wallCount].pts[2] = {22.0f, 214.0f}; t.walls[t.wallCount].pts[3] = {6.0f, 224.0f};
     ++t.wallCount;
-    t.walls[t.wallCount].count = 4;
-    t.walls[t.wallCount].pts[0] = {232.0f, 162.0f}; t.walls[t.wallCount].pts[1] = {223.0f, 176.0f};
-    t.walls[t.wallCount].pts[2] = {226.0f, 212.0f}; t.walls[t.wallCount].pts[3] = {232.0f, 224.0f};
+
+    // Symmetrical flared shot-lane dividers framing left/right scoop & orbit alleys
+    t.walls[t.wallCount].count = 2;
+    t.walls[t.wallCount].retractInBoss = true;
+    t.walls[t.wallCount].pts[0] = {58.0f, 148.0f}; t.walls[t.wallCount].pts[1] = {66.0f, 174.0f};
+    ++t.wallCount;
+    t.walls[t.wallCount].count = 2;
+    t.walls[t.wallCount].retractInBoss = true;
+    t.walls[t.wallCount].pts[0] = {180.0f, 148.0f}; t.walls[t.wallCount].pts[1] = {172.0f, 174.0f};
     ++t.wallCount;
 
     t.dropTargetCount = 3;
-    t.dropTargets[0] = { {20.5f, 166.0f}, 3.5f, 8.0f, -0.124f, {0.992f, -0.124f} };
-    t.dropTargets[1] = { {23.0f, 186.0f}, 3.5f, 8.0f, -0.124f, {0.992f, -0.124f} };
-    t.dropTargets[2] = { {25.5f, 206.0f}, 3.5f, 8.0f, -0.124f, {0.992f, -0.124f} };
+    t.dropTargets[0] = { {19.0f, 168.0f}, 3.5f, 7.5f, -0.124f, {0.992f, -0.124f} };
+    t.dropTargets[1] = { {21.0f, 187.0f}, 3.5f, 7.5f, -0.124f, {0.992f, -0.124f} };
+    t.dropTargets[2] = { {23.0f, 206.0f}, 3.5f, 7.5f, -0.124f, {0.992f, -0.124f} };
 
     t.bumperCount = 3;
-    t.bumpers[0] = { {86.0f, 122.0f}, 13.0f, false };
-    t.bumpers[1] = { {152.0f, 122.0f}, 13.0f, false };
-    t.bumpers[2] = { {113.0f, 168.0f}, 13.0f, true };
+    t.bumpers[0] = { {90.0f, 118.0f}, 12.5f, false };
+    t.bumpers[1] = { {148.0f, 118.0f}, 12.5f, false };
+    t.bumpers[2] = { {119.0f, 156.0f}, 12.5f, true };
 
-    t.spinner = { {18.0f, 106.0f}, 10.0f, 5.0f };
+    t.spinner = { {18.0f, 108.0f}, 10.0f, 5.0f };
     t.rampCount = 1;
     detail::setCryptRightRamp(t.ramps[0], t.boardH);
 
     t.socketCount = 6;
-    t.sockets[0] = {52.0f, 152.0f};  t.sockets[1] = {186.0f, 152.0f};
-    t.sockets[2] = {66.0f, 212.0f};  t.sockets[3] = {119.0f, 214.0f};
-    t.sockets[4] = {172.0f, 212.0f}; t.sockets[5] = {119.0f, 266.0f};
-    detail::setStandardLeds(t, {220.0f, 144.0f}, {18.0f, 126.0f});
+    t.sockets[0] = {50.0f, 198.0f};  t.sockets[1] = {188.0f, 198.0f};
+    t.sockets[2] = {82.0f, 222.0f};  t.sockets[3] = {156.0f, 222.0f};
+    t.sockets[4] = {119.0f, 206.0f}; t.sockets[5] = {119.0f, 256.0f};
+    detail::setStandardLeds(t, {220.0f, 144.0f}, {18.0f, 128.0f});
     return t;
 }
 
 TableDef buildClockworkFoundryTable() {
-    // 444px Asymmetric Two-Tier Workshop: diagonal baffle chute -> right upper flipper + diagonal piston
+    // 444px 3-Flipper Cross-Shot: open right orbit -> right upper flipper -> left drop bank & ramp
     TableDef t = detail::makeBaseCabinetCore(BiomeId::ClockworkFoundry, "CLOCKWORK FOUNDRY", 444);
     t.bossArenaStyle = BossArenaStyle::GearArena;
+    t.baseGravityScale = 0.92f;
     t.rolloverReward = RolloverRewardKind::EmpowerSurge;
     detail::addTopLeftPocket(t, HoleKind::Shop, true);
-    detail::addSidePocket(t, true, 160.0f, HoleKind::Multiball, true);
+    detail::addTopRightPocket(t, HoleKind::Multiball, true);
 
-    // Left drop bank wall
+    // Left drop bank positioned directly across the sweep arc of the right upper flipper
     t.walls[t.wallCount].count = 4;
-    t.walls[t.wallCount].pts[0] = {6.0f, 206.0f};  t.walls[t.wallCount].pts[1] = {16.0f, 214.0f};
-    t.walls[t.wallCount].pts[2] = {24.0f, 268.0f}; t.walls[t.wallCount].pts[3] = {6.0f, 278.0f};
+    t.walls[t.wallCount].pts[0] = {6.0f, 204.0f};  t.walls[t.wallCount].pts[1] = {16.0f, 212.0f};
+    t.walls[t.wallCount].pts[2] = {22.0f, 264.0f}; t.walls[t.wallCount].pts[3] = {6.0f, 274.0f};
     ++t.wallCount;
 
-    // 28-deg mid-left workshop divider rail feeding balls across toward the right upper flipper
+    // Inner guide wall framing the left cross-shot ramp alley
     t.walls[t.wallCount].count = 2;
-    t.walls[t.wallCount].pts[0] = {54.0f, 224.0f}; t.walls[t.wallCount].pts[1] = {96.0f, 248.0f};
     t.walls[t.wallCount].retractInBoss = true;
+    t.walls[t.wallCount].pts[0] = {46.0f, 152.0f}; t.walls[t.wallCount].pts[1] = {52.0f, 178.0f};
     ++t.wallCount;
-    t.posts[t.postCount++] = { {54.0f, 224.0f}, 3.0f, true };
-    t.posts[t.postCount++] = { {96.0f, 248.0f}, 3.0f, true };
 
-    detail::addUpperFlipperWithGuide(t, true, 276.0f, 34.0f);
+    detail::addUpperFlipperWithGuide(t, true, 268.0f, 34.0f);
 
     t.dropTargetCount = 3;
-    t.dropTargets[0] = { {21.0f, 220.0f}, 3.5f, 8.0f, -0.13f, {0.991f, -0.13f} };
-    t.dropTargets[1] = { {23.5f, 240.0f}, 3.5f, 8.0f, -0.13f, {0.991f, -0.13f} };
-    t.dropTargets[2] = { {26.0f, 260.0f}, 3.5f, 8.0f, -0.13f, {0.991f, -0.13f} };
+    t.dropTargets[0] = { {20.0f, 218.0f}, 3.5f, 7.5f, -0.11f, {0.994f, -0.11f} };
+    t.dropTargets[1] = { {22.0f, 237.0f}, 3.5f, 7.5f, -0.11f, {0.994f, -0.11f} };
+    t.dropTargets[2] = { {24.0f, 256.0f}, 3.5f, 7.5f, -0.11f, {0.994f, -0.11f} };
 
     t.bumperCount = 2;
-    t.bumpers[0] = { {86.0f, 112.0f}, 13.0f, true };
-    t.bumpers[1] = { {146.0f, 112.0f}, 13.0f, true };
+    t.bumpers[0] = { {88.0f, 114.0f}, 12.5f, true };
+    t.bumpers[1] = { {150.0f, 114.0f}, 12.5f, true };
 
     t.gearCount = 2;
-    t.gears[0] = { {66.0f, 174.0f}, 13.0f, 3.6f, 2.8f, 2.2f };
-    t.gears[1] = { {162.0f, 158.0f}, 13.0f, -3.6f, 2.8f, 2.2f };
+    t.gears[0] = { {82.0f, 168.0f}, 12.5f, 3.4f, 2.5f, 2.0f };
+    t.gears[1] = { {160.0f, 168.0f}, 12.5f, -3.4f, 2.5f, 2.0f };
 
-    // Steep diagonal foundry piston sweeping across the upper-mid gear shaft
+    // High-mounted foundry piston keeping the entire lower 180px open for aiming
     t.movingObstacleCount = 1;
-    t.movingObstacles[0] = { {110.0f, 166.0f}, {152.0f, 218.0f}, 11.0f, 1.9f, 0.0f, 2.8f, true };
+    t.movingObstacles[0] = { {104.0f, 208.0f}, {146.0f, 208.0f}, 10.5f, 1.9f, 0.0f, 2.8f, true };
 
-    t.spinner = { {218.0f, 110.0f}, 10.0f, 5.0f };
+    t.spinner = { {220.0f, 148.0f}, 10.0f, 5.0f };
     t.rampCount = 1;
-    detail::setLeftOrbitRamp(t.ramps[0], 24.0f, 194.0f, -3.0f, t.boardH);
+    detail::setLeftOrbitRamp(t.ramps[0], 22.0f, 184.0f, -3.0f, t.boardH);
 
     t.socketCount = 6;
-    t.sockets[0] = {119.0f, 92.0f};  t.sockets[1] = {119.0f, 140.0f};
-    t.sockets[2] = {66.0f, 286.0f};  t.sockets[3] = {119.0f, 304.0f};
-    t.sockets[4] = {166.0f, 304.0f}; t.sockets[5] = {119.0f, 354.0f};
-    detail::setStandardLeds(t, {24.0f, 206.0f}, {218.0f, 130.0f});
+    t.sockets[0] = {119.0f, 138.0f}; t.sockets[1] = {119.0f, 250.0f};
+    t.sockets[2] = {72.0f, 286.0f};  t.sockets[3] = {164.0f, 294.0f};
+    t.sockets[4] = {119.0f, 314.0f}; t.sockets[5] = {119.0f, 356.0f};
+    detail::setStandardLeds(t, {22.0f, 196.0f}, {220.0f, 166.0f});
     return t;
 }
 
 TableDef buildNeonCasinoTable() {
-    // 348px Roulette Pin-Deck: 5-bumper semicircular roulette arc + twin angled wing rails
+    // 348px Upper Roulette Nest + Open Turbo Twin-Ramp Deck
     TableDef t = detail::makeBaseCabinetCore(BiomeId::NeonCasino, "NEON CASINO", 348);
     t.bossArenaStyle = BossArenaStyle::OuterBumpers;
     t.rolloverReward = RolloverRewardKind::CoinJackpot;
-    detail::addSidePocket(t, false, 186.0f, HoleKind::Shop, true);
+    detail::addTopLeftPocket(t, HoleKind::Shop, true);
     detail::addTopRightPocket(t, HoleKind::Multiball, true);
 
     t.walls[t.wallCount].count = 4;
-    t.walls[t.wallCount].pts[0] = {232.0f, 138.0f}; t.walls[t.wallCount].pts[1] = {222.0f, 146.0f};
-    t.walls[t.wallCount].pts[2] = {216.0f, 198.0f}; t.walls[t.wallCount].pts[3] = {232.0f, 208.0f};
+    t.walls[t.wallCount].pts[0] = {232.0f, 142.0f}; t.walls[t.wallCount].pts[1] = {222.0f, 150.0f};
+    t.walls[t.wallCount].pts[2] = {218.0f, 190.0f}; t.walls[t.wallCount].pts[3] = {232.0f, 198.0f};
     ++t.wallCount;
-
-    // Twin 31-deg casino wing rails funneling into a fast center chute above the slingshots
-    t.walls[t.wallCount].count = 2;
-    t.walls[t.wallCount].pts[0] = {50.0f, 186.0f}; t.walls[t.wallCount].pts[1] = {74.0f, 200.0f};
-    t.walls[t.wallCount].retractInBoss = true;
-    ++t.wallCount;
-    t.walls[t.wallCount].count = 2;
-    t.walls[t.wallCount].pts[0] = {188.0f, 186.0f}; t.walls[t.wallCount].pts[1] = {164.0f, 200.0f};
-    t.walls[t.wallCount].retractInBoss = true;
-    ++t.wallCount;
-    t.posts[t.postCount++] = { {50.0f, 186.0f}, 3.0f, true };
-    t.posts[t.postCount++] = { {188.0f, 186.0f}, 3.0f, true };
 
     t.dropTargetCount = 3;
-    t.dropTargets[0] = { {214.0f, 152.0f}, 3.5f, 7.5f, 0.10f, {-0.995f, -0.10f} };
-    t.dropTargets[1] = { {212.0f, 171.0f}, 3.5f, 7.5f, 0.10f, {-0.995f, -0.10f} };
-    t.dropTargets[2] = { {210.0f, 190.0f}, 3.5f, 7.5f, 0.10f, {-0.995f, -0.10f} };
+    t.dropTargets[0] = { {216.0f, 154.0f}, 3.5f, 6.5f, 0.10f, {-0.995f, -0.10f} };
+    t.dropTargets[1] = { {214.0f, 170.0f}, 3.5f, 6.5f, 0.10f, {-0.995f, -0.10f} };
+    t.dropTargets[2] = { {212.0f, 186.0f}, 3.5f, 6.5f, 0.10f, {-0.995f, -0.10f} };
 
-    // 5-bumper semicircular roulette crown + center spindle
-    t.bumperCount = 5;
-    t.bumpers[0] = { {62.0f, 146.0f}, 12.0f, false };
-    t.bumpers[1] = { {92.0f, 110.0f}, 12.0f, true };
-    t.bumpers[2] = { {146.0f, 110.0f}, 12.0f, true };
-    t.bumpers[3] = { {176.0f, 146.0f}, 12.0f, false };
-    t.bumpers[4] = { {119.0f, 166.0f}, 12.0f, true };
+    // Compact 4-bumper upper roulette diamond; lower half stays 100% open for twin-ramp flow
+    t.bumperCount = 4;
+    t.bumpers[0] = { {78.0f, 128.0f}, 12.0f, false };
+    t.bumpers[1] = { {119.0f, 108.0f}, 12.0f, true };
+    t.bumpers[2] = { {160.0f, 128.0f}, 12.0f, false };
+    t.bumpers[3] = { {119.0f, 166.0f}, 12.0f, true };
 
-    t.spinner = { {18.0f, 132.0f}, 10.0f, 5.0f };
+    t.spinner = { {18.0f, 140.0f}, 10.0f, 5.0f };
     t.rampCount = 2;
     detail::setCryptRightRamp(t.ramps[0], t.boardH);
-    t.ramps[0].entryCenterPx = {218.0f, 122.0f};
-    t.ramps[0].pts[0] = {218.0f, 120.0f};
-    detail::setLeftOrbitRamp(t.ramps[1], 20.0f, 120.0f, -3.6f, t.boardH);
+    t.ramps[0].entryCenterPx = {220.0f, 122.0f};
+    t.ramps[0].pts[0] = {220.0f, 120.0f};
+    detail::setLeftOrbitRamp(t.ramps[1], 20.0f, 120.0f, -3.5f, t.boardH);
 
     t.socketCount = 6;
-    t.sockets[0] = {88.0f, 178.0f};  t.sockets[1] = {150.0f, 178.0f};
-    t.sockets[2] = {119.0f, 206.0f}; t.sockets[3] = {88.0f, 234.0f};
-    t.sockets[4] = {150.0f, 234.0f}; t.sockets[5] = {119.0f, 258.0f};
-    detail::setStandardLeds(t, {218.0f, 136.0f}, {18.0f, 148.0f});
+    t.sockets[0] = {54.0f, 178.0f};  t.sockets[1] = {184.0f, 178.0f};
+    t.sockets[2] = {82.0f, 204.0f};  t.sockets[3] = {156.0f, 204.0f};
+    t.sockets[4] = {119.0f, 204.0f}; t.sockets[5] = {119.0f, 240.0f};
+    detail::setStandardLeds(t, {220.0f, 134.0f}, {18.0f, 156.0f});
     return t;
 }
 
 TableDef buildVoidObservatoryTable() {
-    // 380px Twin-Orbit Split Chamber: central diamond prism island + 2 opposing diagonal asteroids
+    // 380px Stop-and-Go Orbit & Warp Table: central prism island + twin warps + open lower deck
     TableDef t = detail::makeBaseCabinetCore(BiomeId::VoidObservatory, "VOID OBSERVATORY", 380);
     t.bossArenaStyle = BossArenaStyle::CleanOpen;
     t.baseGravityScale = 0.84f;
     t.rolloverReward = RolloverRewardKind::MultiballFastLock;
     detail::addTopLeftPocket(t, HoleKind::Shop, true);
-    detail::addSidePocket(t, true, 172.0f, HoleKind::Multiball, true);
+    detail::addTopRightPocket(t, HoleKind::Multiball, true);
 
     t.walls[t.wallCount].count = 4;
-    t.walls[t.wallCount].pts[0] = {6.0f, 158.0f};  t.walls[t.wallCount].pts[1] = {16.0f, 166.0f};
-    t.walls[t.wallCount].pts[2] = {24.0f, 224.0f}; t.walls[t.wallCount].pts[3] = {6.0f, 236.0f};
-    ++t.wallCount;
-    t.walls[t.wallCount].count = 3;
-    t.walls[t.wallCount].pts[0] = {232.0f, 206.0f}; t.walls[t.wallCount].pts[1] = {222.0f, 222.0f};
-    t.walls[t.wallCount].pts[2] = {232.0f, 236.0f};
+    t.walls[t.wallCount].pts[0] = {6.0f, 156.0f};  t.walls[t.wallCount].pts[1] = {16.0f, 164.0f};
+    t.walls[t.wallCount].pts[2] = {22.0f, 218.0f}; t.walls[t.wallCount].pts[3] = {6.0f, 228.0f};
     ++t.wallCount;
 
-    // Central 39-deg diamond prism island splitting left & right orbital lanes
+    // Central 41-deg diamond prism splitting left & right orbital alleys
     t.walls[t.wallCount].count = 3;
-    t.walls[t.wallCount].pts[0] = {94.0f, 146.0f};
-    t.walls[t.wallCount].pts[1] = {119.0f, 126.0f};
-    t.walls[t.wallCount].pts[2] = {144.0f, 146.0f};
     t.walls[t.wallCount].retractInBoss = true;
+    t.walls[t.wallCount].pts[0] = {98.0f, 138.0f};
+    t.walls[t.wallCount].pts[1] = {119.0f, 120.0f};
+    t.walls[t.wallCount].pts[2] = {140.0f, 138.0f};
     ++t.wallCount;
     t.walls[t.wallCount].count = 3;
-    t.walls[t.wallCount].pts[0] = {94.0f, 146.0f};
-    t.walls[t.wallCount].pts[1] = {119.0f, 166.0f};
-    t.walls[t.wallCount].pts[2] = {144.0f, 146.0f};
     t.walls[t.wallCount].retractInBoss = true;
+    t.walls[t.wallCount].pts[0] = {98.0f, 138.0f};
+    t.walls[t.wallCount].pts[1] = {119.0f, 156.0f};
+    t.walls[t.wallCount].pts[2] = {140.0f, 138.0f};
     ++t.wallCount;
 
     t.dropTargetCount = 3;
-    t.dropTargets[0] = { {20.5f, 174.0f}, 3.5f, 8.0f, -0.124f, {0.992f, -0.124f} };
-    t.dropTargets[1] = { {23.0f, 194.0f}, 3.5f, 8.0f, -0.124f, {0.992f, -0.124f} };
-    t.dropTargets[2] = { {25.5f, 214.0f}, 3.5f, 8.0f, -0.124f, {0.992f, -0.124f} };
+    t.dropTargets[0] = { {20.0f, 172.0f}, 3.5f, 7.5f, -0.11f, {0.994f, -0.11f} };
+    t.dropTargets[1] = { {22.0f, 191.0f}, 3.5f, 7.5f, -0.11f, {0.994f, -0.11f} };
+    t.dropTargets[2] = { {24.0f, 210.0f}, 3.5f, 7.5f, -0.11f, {0.994f, -0.11f} };
 
-    // 3 asymmetric orbital moon bumpers
-    t.bumperCount = 3;
-    t.bumpers[0] = { {60.0f, 144.0f}, 12.0f, false };
-    t.bumpers[1] = { {174.0f, 112.0f}, 12.0f, true };
-    t.bumpers[2] = { {119.0f, 206.0f}, 12.0f, false };
+    t.bumperCount = 2;
+    t.bumpers[0] = { {62.0f, 146.0f}, 12.0f, false };
+    t.bumpers[1] = { {176.0f, 146.0f}, 12.0f, true };
 
-    // 2 counter-phased diagonal orbiting asteroids on opposite flanks
-    t.movingObstacleCount = 2;
-    t.movingObstacles[0] = { {70.0f, 198.0f}, {82.0f, 238.0f}, 10.5f, 1.9f, 0.0f, 3.0f, false };
-    t.movingObstacles[1] = { {168.0f, 198.0f}, {156.0f, 238.0f}, 10.5f, 1.9f, 3.14f, 3.0f, true };
+    t.movingObstacleCount = 1;
+    t.movingObstacles[0] = { {92.0f, 186.0f}, {146.0f, 186.0f}, 10.0f, 1.7f, 0.0f, 2.6f, false };
 
     t.hasWarpPair = true;
-    t.warpA = {202.0f, 226.0f};
-    t.warpB = {119.0f, 102.0f};
+    t.warpA = {196.0f, 198.0f};
+    t.warpB = {119.0f, 98.0f};
     t.warpRadiusPx = 11.5f;
 
-    t.spinner = { {18.0f, 146.0f}, 10.0f, 5.0f };
+    t.spinner = { {18.0f, 138.0f}, 10.0f, 5.0f };
     t.rampCount = 1;
-    WireformRampDef& r = t.ramps[0];
-    r.enabled = true;
-    r.entryCenterPx = {218.0f, 124.0f};
-    r.entryHalfW = 10.0f; r.entryHalfH = 6.0f;
-    r.minEntryVyMps = -3.6f; r.exitVxMps = 0.25f; r.exitVyMps = 6.0f;
-    r.ptCount = 10;
-    r.pts[0] = {218.0f, 122.0f}; r.pts[1] = {218.0f, 84.0f};
-    r.pts[2] = {206.0f, 46.0f};  r.pts[3] = {146.0f, 36.0f};
-    r.pts[4] = {82.0f, 46.0f};   r.pts[5] = {48.0f, 88.0f};
-    r.pts[6] = {72.0f, 152.0f};  r.pts[7] = {128.0f, 198.0f};
-    r.pts[8] = {82.0f, 238.0f};  r.pts[9] = {40.5f, 276.0f};
+    detail::setCryptRightRamp(t.ramps[0], t.boardH);
 
     t.socketCount = 6;
-    t.sockets[0] = {64.0f, 114.0f};  t.sockets[1] = {174.0f, 148.0f};
-    t.sockets[2] = {48.0f, 218.0f};  t.sockets[3] = {190.0f, 218.0f};
-    t.sockets[4] = {119.0f, 254.0f}; t.sockets[5] = {119.0f, 286.0f};
-    detail::setStandardLeds(t, {218.0f, 144.0f}, {18.0f, 134.0f});
+    t.sockets[0] = {64.0f, 108.0f};  t.sockets[1] = {174.0f, 108.0f};
+    t.sockets[2] = {64.0f, 214.0f};  t.sockets[3] = {119.0f, 224.0f};
+    t.sockets[4] = {174.0f, 230.0f}; t.sockets[5] = {119.0f, 264.0f};
+    detail::setStandardLeds(t, {220.0f, 144.0f}, {18.0f, 122.0f});
     return t;
 }
 
 } // namespace detail
 } // namespace data
-
-
-
-
-
 
 

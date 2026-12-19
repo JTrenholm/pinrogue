@@ -102,9 +102,10 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
         if (phase() == RunPhase::PrepBalls) {
             if (cardShards_ >= 3) grantCardShardReward(bus, rng);
             secretPortalOpen_ = true;
+            secretPortalYPx_ = world.table().funnelTopYPx - 92.0f;
             secretPortalTimer_ = isVoid ? (kSecretPortalDurationSec + 6.0f) : kSecretPortalDurationSec;
             setStatus(isVoid ? "VOID PORTAL OPEN! (24S)" : "SECRET PORTAL OPEN! (18S)");
-            bus.push({EventType::PortalEntered, kSecretPortalXPx, kSecretPortalYPx, 1.2f, 0, 1});
+            bus.push({EventType::PortalEntered, kSecretPortalXPx, secretPortalYPx_, 1.2f, 0, 1});
         } else {
             const int vMult = isVoid ? 2 : 1;
             addXp(25 * vMult, world);
@@ -415,15 +416,17 @@ void GameState::grantCardShardReward(EventBus& bus, Rng& rng) {
     if (cardShards_ < 3) return;
     cardShards_ -= 3;
     ActiveRunSave& r = mutRun();
-    r.xp += 35;
-    r.coins += 10;
+    r.xp += 15;
+    r.coins += 4;
     if (slot_ && r.coins > slot_->maxCoinsHeld) slot_->maxCoinsHeld = r.coins;
     cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.40f);
-    setStatus("SHARD BURST! +35XP +10C +PWR");
+    setStatus("SHARD BURST! +15XP +4C +PWR");
     bus.push({EventType::CardCast, 119.0f, 150.0f, 1.2f, 0, 5});
 }
 
 } // namespace core
+
+
 
 
 

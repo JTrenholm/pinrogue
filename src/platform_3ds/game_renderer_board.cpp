@@ -158,7 +158,7 @@ void GameRenderer::drawTableHardware(const GfxEngine& gfx, const core::PinballWo
 
     {
         const float ky = boardY + table.kickbackCenterPx.y * s;
-        const float lx = boardX + 6.5f * s, rx = boardX + 28.5f * s;
+        const float lx = boardX + 6.5f * s, rx = boardX + (table.kickbackCenterPx.x + table.kickbackHalfW - 0.5f) * s;
         gfx.drawLine(lx, ky, lx + 3.0f * s, ky, std::max(1.5f, 5.0f * s), 0.39f, pal::kOutline);
         gfx.drawLine(rx - 3.0f * s, ky, rx, ky, std::max(1.5f, 5.0f * s), 0.39f, pal::kOutline);
         gfx.drawLine(lx, ky, lx + 2.5f * s, ky, std::max(1.0f, 3.0f * s), 0.40f, pal::kSteelMid);
@@ -422,22 +422,64 @@ void GameRenderer::drawTrailsAndWireframes(const GfxEngine& gfx, const core::Pin
                          boardX + b.x * scale, boardY + b.y * scale, 1.2f, 0.83f, col);
         }
     }
-    if (world.isCenterPostRaised()) {
-        gfx.drawCircleOutline(boardX + tbl.centerPostPosPx.x * scale, boardY + tbl.centerPostPosPx.y * scale,
-                              tbl.centerPostRadiusPx * scale, 1.2f, 0.83f, pal::kGoldHi, 16);
+    // All rubber pins/posts (high-contrast gold core + white rim)
+    for (int i = 0; i < tbl.postCount; ++i) {
+        const float px = boardX + tbl.posts[i].posPx.x * scale;
+        const float py = boardY + tbl.posts[i].posPx.y * scale;
+        const float pr = std::max(2.2f, tbl.posts[i].radiusPx) * scale;
+        C2D_DrawCircleSolid(px, py, 0.835f, pr, pal::kGoldHi);
+        gfx.drawCircleOutline(px, py, pr + 0.8f * scale, 1.2f, 0.84f, pal::kWhiteHi, 12);
     }
-    if (world.isKickbackArmed()) {
+    // Wall vertex pins & funnel shoulder pins
+    for (int w = 0; w < tbl.wallCount; ++w) {
+        if (tbl.walls[w].retractInBoss && arenaHidden) continue;
+        for (int p = 0; p < tbl.walls[w].count; ++p) {
+            C2D_DrawCircleSolid(boardX + tbl.walls[w].pts[p].x * scale,
+                                boardY + tbl.walls[w].pts[p].y * scale,
+                                0.832f, std::max(1.5f, 2.0f * scale), pal::kCyanHi);
+        }
+    }
+    C2D_DrawCircleSolid(boardX + tbl.leftWallXPx * scale, boardY + tbl.funnelTopYPx * scale, 0.835f, 2.4f * scale, pal::kGoldHi);
+    C2D_DrawCircleSolid(boardX + tbl.rightPlayfieldXPx * scale, boardY + tbl.funnelTopYPx * scale, 0.835f, 2.4f * scale, pal::kGoldHi);
+    // Wireform ramp centerlines
+    for (int r = 0; r < tbl.rampCount && r < data::kMaxRamps; ++r) {
+        if (!tbl.ramps[r].enabled) continue;
+        for (int p = 0; p + 1 < tbl.ramps[r].ptCount; ++p) {
+            gfx.drawLine(boardX + tbl.ramps[r].pts[p].x * scale, boardY + tbl.ramps[r].pts[p].y * scale,
+                         boardX + tbl.ramps[r].pts[p + 1].x * scale, boardY + tbl.ramps[r].pts[p + 1].y * scale,
+                         1.0f, 0.815f, withAlphaBoard(pal::kAmber, 0.70f));
+        }
+    }
+    // Flipper pivots (main + upper)
+    for (int i = 0; i < world.flipperCount(); ++i) {
+        const auto& fl = world.flipper(i);
+        C2D_DrawCircleSolid(boardX + fl.pivotXPx * scale, boardY + fl.pivotYPx * scale,
+                            0.84f, 2.6f * scale, pal::kWhiteHi);
+    }
+    // Center save post (gold when raised, dim steel when lowered)
+    gfx.drawCircleOutline(boardX + tbl.centerPostPosPx.x * scale, boardY + tbl.centerPostPosPx.y * scale,
+                          tbl.centerPostRadiusPx * scale, world.isCenterPostRaised() ? 1.6f : 1.0f,
+                          0.835f, world.isCenterPostRaised() ? pal::kGoldHi : pal::kSteelLight, 16);
+    // Kickback sensor zone (always shown; bright cyan when armed)
+    {
+        const u32 kbCol = world.isKickbackArmed() ? pal::kCyanBright : pal::kSteelLight;
         const float x0 = boardX + (tbl.kickbackCenterPx.x - tbl.kickbackHalfW) * scale;
         const float x1 = boardX + (tbl.kickbackCenterPx.x + tbl.kickbackHalfW) * scale;
         const float y0 = boardY + (tbl.kickbackCenterPx.y - tbl.kickbackHalfH) * scale;
         const float y1 = boardY + (tbl.kickbackCenterPx.y + tbl.kickbackHalfH) * scale;
-        gfx.drawLine(x0, y0, x1, y0, 1.2f, 0.83f, pal::kCyanBright);
-        gfx.drawLine(x1, y0, x1, y1, 1.2f, 0.83f, pal::kCyanBright);
-        gfx.drawLine(x1, y1, x0, y1, 1.2f, 0.83f, pal::kCyanBright);
-        gfx.drawLine(x0, y1, x0, y0, 1.2f, 0.83f, pal::kCyanBright);
+        gfx.drawLine(x0, y0, x1, y0, 1.2f, 0.83f, kbCol);
+        gfx.drawLine(x1, y0, x1, y1, 1.2f, 0.83f, kbCol);
+        gfx.drawLine(x1, y1, x0, y1, 1.2f, 0.83f, kbCol);
+        gfx.drawLine(x0, y1, x0, y0, 1.2f, 0.83f, kbCol);
     }
+    // Drain threshold line
+    gfx.drawLine(boardX + tbl.drainLeftXPx * scale, boardY + tbl.drainYPx * scale,
+                 boardX + tbl.drainRightXPx * scale, boardY + tbl.drainYPx * scale,
+                 1.5f, 0.83f, cbColor(pal::kCrimsonHi, cb));
 }
 
 } // namespace plat
+
+
 
 
