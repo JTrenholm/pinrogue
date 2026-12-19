@@ -139,7 +139,8 @@ void BossSystem::openVictoryPortal() {
 
 int BossSystem::dealExternalDamage(int dmg, float srcX, float srcY, uint8_t tag, EventBus& bus) {
     if (!active_ || encounterOnly_ || defeated_ || isSpawning() || dmg <= 0) return 0;
-    const int applied = std::min(hp_, dmg);
+    const int hitCap = std::max(28, std::min(350, static_cast<int>(std::lround(static_cast<float>(maxHp_) * 0.28f))));
+    const int applied = std::min(hp_, std::min(dmg, hitCap));
     hp_ -= applied;
     hitFlashTimer_ = 0.14f;
     const float inten = clampf(0.75f + static_cast<float>(applied) / 85.0f, 0.8f, 2.2f);
@@ -341,3 +342,4 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
 }
 
 } // namespace core
+

@@ -32,7 +32,7 @@ RunChallengeSnapshot GameState::buildChallengeSnapshot() const {
 void GameState::checkChallengesAndPersist() {
     if (!slot_ || freePlayActive_) return;
     if (evaluateChallenges(*slot_, buildChallengeSnapshot(), toasts_)) {
-        persistCheckpoint();
+        saveDirty_ = true;
     }
 }
 
@@ -215,7 +215,14 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
     if (phase() == RunPhase::PrepBalls && curPlayBalls > 0 && !world.isBallSaveRescuing()) {
         const int actIdx = std::max<int>(0, (static_cast<int>(r.floorNum) - 1) / 4);
         const float actMult = (1.0f + 0.10f * static_cast<float>(actIdx)) * (isHardMode() ? 1.25f : 1.0f);
-        r.dread01 = std::min(1.0f, r.dread01 + (dtSec / 75.0f) * st.dreadRateMult * actMult);
+        const float dreadPerSec = (1.0f / 75.0f) * st.dreadRateMult * actMult;
+        r.dread01 = std::min(1.0f, r.dread01 + dtSec * dreadPerSec);
+        const float secToMax = (dreadPerSec > 0.0001f) ? ((1.0f - r.dread01) / dreadPerSec) : 99.0f;
+        if (!dreadCriticalWarned_ && secToMax <= 5.0f && r.dread01 < 1.0f) {
+            dreadCriticalWarned_ = true;
+            setStatus("DREAD MAX IN 5S! BOSS INCOMING!");
+            bus.push({EventType::NudgeWarn, 119.0f, 160.0f, 1.2f, 0, 11});
+        }
         if (r.dread01 >= 1.0f) {
             world.setKickbackArmed(false);
             enterBossBattle(world, boss, true, bus);
@@ -338,11 +345,14 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
             } else enterBossBattle(world, boss, false, bus);
         } else if (phase() == RunPhase::BossBattle && !boss.isPortalOpen()) {
             r.bossHullHearts = std::max<int32_t>(0, r.bossHullHearts - 1);
+            const bool isNonBossEnc = isNonBossEncounterActive();
+            if (isNonBossEnc) r.prepBallsLeft = r.bossHullHearts;
             r.runBossFlawless = 0;
             bus.push({EventType::BallDrained, 119.0f, 300.0f, 1.4f, static_cast<int>(r.bossHullHearts), 1});
             if (r.bossHullHearts > 0) {
                 world.spawnBallInShooter(primaryBallType());
-                setStatus("HULL BREACHED! %d LEFT", static_cast<int>(r.bossHullHearts));
+                setStatus(isNonBossEnc ? "BALL LOST! %d LEFT" : "HULL BREACHED! %d LEFT",
+                          static_cast<int>(r.bossHullHearts));
                 snapshotLaunchCheckpoint();
             } else { boss.reset(); handleRunDefeat(); }
         }
@@ -350,3 +360,6 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 }
 
 } // namespace core
+
+
+

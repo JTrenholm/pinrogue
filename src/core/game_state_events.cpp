@@ -324,6 +324,7 @@ bool GameState::devApplyGrant(int grantId, EventBus& bus) {
             return false;
     }
     checkChallengesAndPersist();
+    persistCheckpoint();
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     return true;
 }
@@ -344,3 +345,4 @@ void GameState::grantCardShardReward(EventBus& bus, Rng& rng) {
 }
 
 } // namespace core
+

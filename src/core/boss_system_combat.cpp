@@ -297,7 +297,8 @@ bool BossSystem::checkSingleBossHull(float hx, float hy, int ballIdx, const Ball
     const float rawDmg = mods.baseBallDamage * mods.tableMult * mods.comboMult *
                          mods.starterBallMult * mods.relicAndSynergyMult *
                          velFactor * ballKindMult * plateMult * critMult;
-    const int dmg = std::min(450, std::max(6, static_cast<int>(std::lround(rawDmg))));
+    const int hitCap = std::max(28, std::min(350, static_cast<int>(std::lround(static_cast<float>(maxHp_) * 0.28f))));
+    const int dmg = std::min(hitCap, std::max(6, static_cast<int>(std::lround(rawDmg))));
     const int applied = std::min(hp_, dmg);
     hp_ -= applied;
     hitFlashTimer_ = 0.14f;
@@ -335,3 +336,4 @@ void BossSystem::resolveBossHull(PinballWorld& world, const BossDamageModifiers&
 }
 
 } // namespace core
+

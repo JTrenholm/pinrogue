@@ -43,6 +43,7 @@ public:
     void beginNewRun(Rng& rng, data::StarterBallId ballId = data::StarterBallId::Steel, uint8_t modeFlags = 0);
     void resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng);
     bool saveLaunchCheckpointToSlot();
+    void flushPendingSave();
     void abandonRun();
 
     void beginFreePlay(Rng& rng, data::BiomeId biome, data::StarterBallId ballId,
@@ -203,6 +204,8 @@ private:
     bool warpAnchorUsedFloor_ = false;
     bool antimatterPhaseReady_ = true;
     bool freeShopPickAvailable_ = false;
+    bool saveDirty_ = false;
+    bool dreadCriticalWarned_ = false;
     int prevInPlayfieldBalls_ = 0;
     uint16_t lastCastCardId_ = 0;
     float gamblerGravMult_ = 1.0f;
@@ -233,4 +236,6 @@ private:
 };
 
 } // namespace core
+
+
 

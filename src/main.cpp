@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 
 #include "core/boss_system.h"
@@ -129,6 +130,7 @@ int main() {
 
     float elapsedSec = 0.0f;
     float prevCpadMag = 0.0f;
+    int prevCpadCardDir = 0;
     float diveHold01 = 0.0f;
 
     while (aptMainLoop()) {
@@ -152,6 +154,7 @@ int main() {
                 devMenu.setOpen(false);
                 deckUi->notifyPhaseChanged();
             } else if (deckUi->isInRun() || deckUi->screen() == plat::AppScreen::Pause) {
+                gameState.flushPendingSave();
                 deckUi->togglePause(gameState, bus);
             }
         }
@@ -169,28 +172,45 @@ int main() {
         }
 
         const bool activePlay = deckUi->isInRun() && gameState.isPlayablePhase() && !devMenu.isOpen();
-        const bool anyDpad = (kHeld & (KEY_DLEFT | KEY_DRIGHT | KEY_DUP | KEY_DDOWN)) != 0;
         core::PinballInput input{};
         if (settings.flipperMap == core::FlipperMap::DpadAndFace) {
             input.leftFlipper = (kHeld & (KEY_DLEFT | KEY_L | KEY_ZL)) != 0;
             input.rightFlipper = (kHeld & (KEY_A | KEY_B | KEY_R | KEY_ZR)) != 0;
+            if (activePlay && cpadMag >= 95.0f && prevCpadMag < 70.0f) {
+                input.nudgeX = static_cast<float>(cpad.dx) / cpadMag;
+                input.nudgeY = -static_cast<float>(cpad.dy) / cpadMag;
+            }
+            prevCpadCardDir = 0;
         } else {
             input.leftFlipper = (kHeld & (KEY_L | KEY_ZL)) != 0;
             input.rightFlipper = (kHeld & (KEY_R | KEY_ZR)) != 0;
-            if (activePlay && !gameState.isFreePlay()) {
-                if (kDown & KEY_DLEFT) deckUi->scrollCarousel(-1, gameState, bus);
-                if (kDown & KEY_DRIGHT) deckUi->scrollCarousel(1, gameState, bus);
+            // Swapped hardware mapping: D-Pad nudges the table, Circle Pad scrolls the card carousel.
+            if (activePlay) {
+                if (kDown & KEY_DLEFT)       { input.nudgeX = -1.0f; input.nudgeY = -0.22f; }
+                else if (kDown & KEY_DRIGHT) { input.nudgeX =  1.0f; input.nudgeY = -0.22f; }
+                else if (kDown & KEY_DUP)    { input.nudgeX =  0.0f; input.nudgeY = -1.00f; }
+
+                if (!gameState.isFreePlay()) {
+                    const int cdx = static_cast<int>(cpad.dx);
+                    if (cdx <= -75 && prevCpadCardDir != -1) {
+                        deckUi->scrollCarousel(-1, gameState, bus);
+                        prevCpadCardDir = -1;
+                    } else if (cdx >= 75 && prevCpadCardDir != 1) {
+                        deckUi->scrollCarousel(1, gameState, bus);
+                        prevCpadCardDir = 1;
+                    } else if (std::abs(cdx) < 40) {
+                        prevCpadCardDir = 0;
+                    }
+                }
+            } else {
+                prevCpadCardDir = 0;
             }
-        }
-        // Nudge strictly reads the analog Circle Pad and ignores any frame with D-Pad held.
-        if (activePlay && !anyDpad && cpadMag >= 95.0f && prevCpadMag < 70.0f) {
-            input.nudgeX = static_cast<float>(cpad.dx) / cpadMag;
-            input.nudgeY = -static_cast<float>(cpad.dy) / cpadMag;
         }
         prevCpadMag = cpadMag;
 
         if (activePlay) {
-            input.plungerHeld = (kHeld & (KEY_A | KEY_DDOWN)) != 0;
+            input.plungerHeld = ((kHeld & KEY_A) != 0) ||
+                                (world->hasBallInShooter() && ((kHeld & KEY_DDOWN) != 0));
             if (!gameState.isFreePlay() && (kDown & (KEY_X | KEY_Y))) {
                 deckUi->castFocusedCard(gameState, *world, bossSystem, bus, rng);
             }
@@ -235,7 +255,10 @@ int main() {
             const plat::DeckActions act = deckUi->update(touchDown, touch.px, touch.py, dt,
                                                          gameState, *world, bossSystem, tuning,
                                                          settings, bus, rng, kDown, kHeld);
-            if (act.exitApp) break;
+            if (act.exitApp) {
+                gameState.flushPendingSave();
+                break;
+            }
             if (act.openDev) {
                 devMenu.setOpen(true);
                 devMenu.setCurrentBiome(world->table().biomeId);
@@ -258,7 +281,7 @@ int main() {
                              !world->hasBallInShooter() &&
                              world->ballSaveTimer() <= 0.0f &&
                              !world->isBallSaveRescuing();
-        if (canDive && (kHeld & (KEY_A | KEY_DDOWN))) {
+        if (canDive && (kHeld & KEY_A)) {
             diveHold01 = std::min(1.0f, diveHold01 + dt / 1.20f);
             if (diveHold01 >= 1.0f) {
                 diveHold01 = 0.0f;
@@ -343,6 +366,7 @@ int main() {
         gfx.endFrame();
     }
 
+    gameState.flushPendingSave();
     world.reset();
     sfx.shutdown();
     gfx.shutdown();

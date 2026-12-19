@@ -118,6 +118,7 @@ void GameState::enterFloorEncounter(PinballWorld& world, BossSystem& boss, Event
     twinCompanionSpawned_ = false;
     r.dread01 = 0.0f;
     r.bossHullHearts = computeStats(world).maxHullHearts;
+    r.prepBallsLeft = r.bossHullHearts;
     r.phase = static_cast<uint8_t>(RunPhase::BossBattle);
     encSpawnTimer_ = 1.2f; encMortarTimer_ = 4.5f;
     encRampsDone_ = encDropsDone_ = encBumpersDone_ = encMinionsDone_ = 0;
@@ -183,3 +184,4 @@ void GameState::debugJumpToBiome(data::BiomeId biome, PinballWorld& world, BossS
 }
 
 } // namespace core
+

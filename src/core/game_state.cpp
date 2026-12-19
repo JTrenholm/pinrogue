@@ -108,7 +108,7 @@ void GameState::resetRuntimeCounters() {
     voltTimer_ = magnetTimer_ = bulletTimeTimer_ = floatTimer_ = 0.0f;
     plasmaAoeCd_ = flipProcCd_ = bossHitProcCd_ = 0.0f;
     debtTaxTimer_ = gildedHoldTimer_ = skillChainTimer_ = bossFightSec_ = 0.0f;
-    overclockActive_ = twinCompanionSpawned_ = warpAnchorUsedFloor_ = false;
+    overclockActive_ = twinCompanionSpawned_ = warpAnchorUsedFloor_ = dreadCriticalWarned_ = false;
     antimatterPhaseReady_ = true;
     prevInPlayfieldBalls_ = 0;
     lastCastCardId_ = 0;
@@ -116,7 +116,19 @@ void GameState::resetRuntimeCounters() {
     skillChainStage_ = 0;
 }
 
-void GameState::persistCheckpoint() { if (slot_ && !freePlayActive_) saveSaveSlot(slotIndex_, *slot_); }
+void GameState::persistCheckpoint() {
+    if (slot_ && !freePlayActive_) {
+        saveSaveSlot(slotIndex_, *slot_);
+        saveDirty_ = false;
+    }
+}
+
+void GameState::flushPendingSave() {
+    if (saveDirty_ && slot_ && !freePlayActive_) {
+        saveSaveSlot(slotIndex_, *slot_);
+        saveDirty_ = false;
+    }
+}
 
 void GameState::snapshotLaunchCheckpoint() {
     if (freePlayActive_) return;
@@ -128,6 +140,7 @@ void GameState::snapshotLaunchCheckpoint() {
 bool GameState::saveLaunchCheckpointToSlot() {
     if (!slot_ || freePlayActive_) return false;
     if (hasLaunchCheckpoint_ && launchCheckpoint_.active) slot_->run = launchCheckpoint_;
+    saveDirty_ = false;
     return saveSaveSlot(slotIndex_, *slot_);
 }
 
@@ -237,6 +250,7 @@ void GameState::prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId,
     world.setKickbackArmed(true);
     twinCompanionSpawned_ = false;
     warpAnchorUsedFloor_ = false;
+    dreadCriticalWarned_ = false;
     antimatterPhaseReady_ = true;
     prevInPlayfieldBalls_ = 0;
 }
@@ -271,6 +285,7 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
     r.encounterKind = static_cast<uint8_t>((r.floorNum >= 20 && (r.floorNum % 20) == 0)
         ? data::FloorEncounterKind::FinalBoss
         : ((r.floorNum % 4 == 0) ? data::FloorEncounterKind::MegaBoss : data::FloorEncounterKind::StandardBoss));
+    r.prepBallsLeft = 0;
     r.bossHullHearts = computeStats(world).maxHullHearts;
     r.runBossFlawless = 1;
     bossFightSec_ = 0.0f;
@@ -298,9 +313,9 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
     mods.baseBallDamage = 14.0f + static_cast<float>(r.baseDamageBonus) +
                           (slot_ ? static_cast<float>(slot_->metaLevels[3] * 2) : 0.0f);
     mods.tableMult = 1.0f + 0.05f * static_cast<float>(std::max<int>(0, static_cast<int>(r.floorNum) - 1));
-    mods.comboMult = 1.0f + 0.18f * static_cast<float>(std::min<int>(10, std::max<int>(0, world.comboCount())));
+    mods.comboMult = 1.0f + 0.14f * static_cast<float>(std::min<int>(10, std::max<int>(0, world.comboCount())));
     mods.starterBallMult = starter.bossDmgMult;
-    mods.relicAndSynergyMult = st.bossDmgMult;
+    mods.relicAndSynergyMult = std::min(4.5f, st.bossDmgMult);
     mods.oneHitBarriers = (syn.kinetic >= 4) || (starter.id == data::StarterBallId::Ironclad);
     mods.piercesMinions = starter.piercesMinions;
     for (int i = 0; i < r.relicCount; ++i) {
@@ -316,3 +331,9 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
 }
 
 } // namespace core
+
+
+
+
+
+
