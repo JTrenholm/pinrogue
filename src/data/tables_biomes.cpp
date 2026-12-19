@@ -195,6 +195,7 @@ void addUpperFlipperWithGuide(TableDef& t, bool isRight, float pivotY, float len
 
 TableDef buildArcadeCryptTable() {
     TableDef t = detail::makeBaseCabinetCore(BiomeId::ArcadeCrypt, "ARCADE CRYPT", 380);
+    t.bossArenaStyle = BossArenaStyle::CleanOpen;
     t.rolloverReward = RolloverRewardKind::DefensePostKick;
     detail::addTopLeftPocket(t, HoleKind::Shop, true);
     detail::addTopRightPocket(t, HoleKind::Multiball, true);
@@ -233,6 +234,7 @@ TableDef buildArcadeCryptTable() {
 TableDef buildClockworkFoundryTable() {
     // 444px Asymmetric Two-Tier Workshop: diagonal baffle chute -> right upper flipper + diagonal piston
     TableDef t = detail::makeBaseCabinetCore(BiomeId::ClockworkFoundry, "CLOCKWORK FOUNDRY", 444);
+    t.bossArenaStyle = BossArenaStyle::GearArena;
     t.rolloverReward = RolloverRewardKind::EmpowerSurge;
     detail::addTopLeftPocket(t, HoleKind::Shop, true);
     detail::addSidePocket(t, true, 160.0f, HoleKind::Multiball, true);
@@ -246,6 +248,7 @@ TableDef buildClockworkFoundryTable() {
     // 28-deg mid-left workshop divider rail feeding balls across toward the right upper flipper
     t.walls[t.wallCount].count = 2;
     t.walls[t.wallCount].pts[0] = {52.0f, 232.0f}; t.walls[t.wallCount].pts[1] = {112.0f, 264.0f};
+    t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
     t.posts[t.postCount++] = { {52.0f, 232.0f}, 3.0f, true };
     t.posts[t.postCount++] = { {112.0f, 264.0f}, 3.0f, true };
@@ -284,6 +287,7 @@ TableDef buildClockworkFoundryTable() {
 TableDef buildNeonCasinoTable() {
     // 348px Roulette Pin-Deck: 5-bumper semicircular roulette arc + twin angled wing rails
     TableDef t = detail::makeBaseCabinetCore(BiomeId::NeonCasino, "NEON CASINO", 348);
+    t.bossArenaStyle = BossArenaStyle::OuterBumpers;
     t.rolloverReward = RolloverRewardKind::CoinJackpot;
     detail::addSidePocket(t, false, 186.0f, HoleKind::Shop, true);
     detail::addTopRightPocket(t, HoleKind::Multiball, true);
@@ -296,9 +300,11 @@ TableDef buildNeonCasinoTable() {
     // Twin 31-deg casino wing rails funneling into a fast center chute above the slingshots
     t.walls[t.wallCount].count = 2;
     t.walls[t.wallCount].pts[0] = {64.0f, 196.0f}; t.walls[t.wallCount].pts[1] = {94.0f, 214.0f};
+    t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
     t.walls[t.wallCount].count = 2;
     t.walls[t.wallCount].pts[0] = {174.0f, 196.0f}; t.walls[t.wallCount].pts[1] = {144.0f, 214.0f};
+    t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
     t.posts[t.postCount++] = { {64.0f, 196.0f}, 3.0f, true };
     t.posts[t.postCount++] = { {174.0f, 196.0f}, 3.0f, true };
@@ -334,6 +340,7 @@ TableDef buildNeonCasinoTable() {
 TableDef buildVoidObservatoryTable() {
     // 380px Twin-Orbit Split Chamber: central diamond prism island + 2 opposing diagonal asteroids
     TableDef t = detail::makeBaseCabinetCore(BiomeId::VoidObservatory, "VOID OBSERVATORY", 380);
+    t.bossArenaStyle = BossArenaStyle::CleanOpen;
     t.baseGravityScale = 0.84f;
     t.rolloverReward = RolloverRewardKind::MultiballFastLock;
     detail::addTopLeftPocket(t, HoleKind::Shop, true);
@@ -353,11 +360,13 @@ TableDef buildVoidObservatoryTable() {
     t.walls[t.wallCount].pts[0] = {94.0f, 146.0f};
     t.walls[t.wallCount].pts[1] = {119.0f, 126.0f};
     t.walls[t.wallCount].pts[2] = {144.0f, 146.0f};
+    t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
     t.walls[t.wallCount].count = 3;
     t.walls[t.wallCount].pts[0] = {94.0f, 146.0f};
     t.walls[t.wallCount].pts[1] = {119.0f, 166.0f};
     t.walls[t.wallCount].pts[2] = {144.0f, 146.0f};
+    t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
 
     t.dropTargetCount = 3;

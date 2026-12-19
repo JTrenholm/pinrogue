@@ -90,10 +90,35 @@ void drawModSocketBay(const GfxEngine& gfx, float cx, float cy, float pulse01, b
                           withAlpha(pal::kGoldHi, 0.65f + 0.35f * pulse01), 20);
 }
 
+void drawRetractHatch(const GfxEngine& gfx, float cx, float cy, float radiusPx, float r, float s) {
+    const float rs = (radiusPx + 1.5f) * s;
+    const float a = core::clamp01(0.25f + 0.75f * r);
+    C2D_DrawCircleSolid(cx, cy, 0.20f, rs + 1.0f * s, withAlpha(pal::kOutline, a));
+    C2D_DrawCircleSolid(cx, cy, 0.202f, rs, withAlpha(pal::kBgDeep, a));
+    gfx.drawCircleOutline(cx, cy, rs - 0.6f * s, std::max(1.0f, s), 0.204f, withAlpha(pal::kSteelDark, a), 16);
+    const u32 seamCol = withAlpha(pal::kSteelMid, core::clamp01(r * 0.75f));
+    const float inner = rs * 0.70f;
+    gfx.drawLine(cx - inner, cy, cx + inner, cy, std::max(1.0f, s), 0.206f, seamCol);
+    gfx.drawLine(cx, cy - inner, cx, cy + inner, std::max(1.0f, s), 0.206f, seamCol);
+}
+
 void drawTableInserts(const GfxEngine& gfx, const PixelFont& font, const core::PinballWorld& world,
                       const core::LightShow& lightShow, const TopHudInfo& hud,
                       float animTimeSec, float boardX, float boardY, float s) {
     const data::TableDef& table = world.table();
+    const float arenaR = world.arenaRetract01();
+    if (arenaR > 0.05f) {
+        const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 3.8f);
+        const float ax = boardX + 119.0f * s;
+        const float ay = boardY + 148.0f * s;
+        const float baseRad = (62.0f + 16.0f * arenaR) * s;
+        const u32 outerCol = cbColor(pal::kCrimson, hud.colorblind);
+        const u32 innerCol = cbColor(pal::kVioletBright, hud.colorblind);
+        gfx.drawCircleOutline(ax, ay, baseRad + 2.5f * pulse * s, std::max(1.0f, 1.8f * s), 0.19f,
+                              withAlpha(outerCol, arenaR * (0.28f + 0.20f * pulse)), 8);
+        gfx.drawCircleOutline(ax, ay, baseRad - 7.0f * s, std::max(1.0f, 1.2f * s), 0.192f,
+                              withAlpha(innerCol, arenaR * (0.22f + 0.18f * pulse)), 8);
+    }
     const float hcBoost = (hud.colorblind == core::ColorblindMode::HighContrast) ? 0.12f : 0.0f;
     for (int i = 0; i < table.ledCount; ++i) {
         const core::LedState st = evalPurposefulLed(world, lightShow, i, animTimeSec, hud.attractMode);
@@ -201,15 +226,22 @@ void drawShadowsAndEntities(const GfxEngine& gfx, const core::PinballWorld& worl
                             float animTimeSec, float boardX, float boardY, float scale,
                             int16_t primaryBallContentIdx, bool isGildedBall) {
     const data::TableDef& table = world.table();
+    const float arenaR = world.arenaRetract01();
     for (int i = 0; i < world.bumperCount(); ++i) {
         const core::BumperSnapshot& b = world.bumper(i);
-        gfx.drawSpriteCentered(sprites_shadow_circle_idx, boardX + (b.xPx + 3.0f) * scale,
-                               boardY + (b.yPx + 4.0f) * scale, 0.30f, 1.45f * scale, 1.45f * scale);
+        const float bx = boardX + b.xPx * scale;
+        const float by = boardY + b.yPx * scale;
+        const bool retr = world.isBumperRetracting(i) && arenaR > 0.01f;
+        if (retr) drawRetractHatch(gfx, bx, by, b.radiusPx, arenaR, scale);
+        if (retr && arenaR >= 0.95f) continue;
+        const float shrink = retr ? (1.0f - 0.85f * arenaR) : 1.0f;
+        gfx.drawSpriteCentered(sprites_shadow_circle_idx, boardX + (b.xPx + 3.0f * shrink) * scale,
+                               boardY + (b.yPx + 4.0f * shrink) * scale, 0.30f, 1.45f * shrink * scale, 1.45f * shrink * scale);
         const bool lit = b.flashTimer > 0.0f;
         const size_t sprite = b.isAmber ? (lit ? sprites_bumper_amber_on_idx : sprites_bumper_amber_off_idx)
                                         : (lit ? sprites_bumper_cyan_on_idx : sprites_bumper_cyan_off_idx);
-        const float sc = (1.0f + 0.24f * core::clamp01(b.recoil01)) * scale;
-        gfx.drawSpriteCentered(sprite, boardX + b.xPx * scale, boardY + b.yPx * scale, 0.48f, sc, sc);
+        const float sc = (1.0f + 0.24f * core::clamp01(b.recoil01)) * shrink * scale;
+        gfx.drawSpriteCentered(sprite, bx, by, 0.48f, sc, sc);
     }
 
     const float ch = core::clamp01(world.plungerCharge01());
@@ -232,11 +264,17 @@ void drawShadowsAndEntities(const GfxEngine& gfx, const core::PinballWorld& worl
 
     for (int i = 0; i < world.gearCount(); ++i) {
         const core::GearSnapshot& g = world.gear(i);
+        const float gx = boardX + g.xPx * scale;
+        const float gy = boardY + g.yPx * scale;
+        const bool retr = world.isGearRetracting(i) && arenaR > 0.01f;
+        if (retr) drawRetractHatch(gfx, gx, gy, g.radiusPx, arenaR, scale);
+        if (retr && arenaR >= 0.95f) continue;
+        const float shrink = retr ? (1.0f - 0.85f * arenaR) : 1.0f;
         const float flash = core::clamp01(g.flashTimer / 0.18f);
-        const float gsc = (g.radiusPx / 13.0f) * (1.0f + 0.12f * flash) * scale;
-        gfx.drawSpriteCentered(sprites_shadow_circle_idx, boardX + (g.xPx + 3.0f) * scale,
-                               boardY + (g.yPx + 4.0f) * scale, 0.30f, 1.45f * scale, 1.45f * scale);
-        gfx.drawSpriteCentered(sprites_hazard_gear_idx, boardX + g.xPx * scale, boardY + g.yPx * scale,
+        const float gsc = (g.radiusPx / 13.0f) * (1.0f + 0.12f * flash) * shrink * scale;
+        gfx.drawSpriteCentered(sprites_shadow_circle_idx, boardX + (g.xPx + 3.0f * shrink) * scale,
+                               boardY + (g.yPx + 4.0f * shrink) * scale, 0.30f, 1.45f * shrink * scale, 1.45f * shrink * scale);
+        gfx.drawSpriteCentered(sprites_hazard_gear_idx, gx, gy,
                                0.47f, gsc, gsc, g.angleRad, pal::kGoldHi, flash * 0.70f);
     }
 

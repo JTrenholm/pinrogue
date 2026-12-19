@@ -9,6 +9,7 @@ namespace detail {
 TableDef buildCosmicCoreTable() {
     // 444px Grand Cathedral Funnel: hourglass wing cheeks + dual upper flippers + 4-post star diamond
     TableDef t = makeBaseCabinetCore(BiomeId::CosmicCore, "COSMIC CORE", 444);
+    t.bossArenaStyle = BossArenaStyle::GrandArena;
     t.rolloverReward = RolloverRewardKind::EmpowerSurge;
     addSidePocket(t, false, 158.0f, HoleKind::Shop, true);
     addTopRightPocket(t, HoleKind::Multiball, true);
@@ -70,6 +71,7 @@ TableDef buildCosmicCoreTable() {
 TableDef buildSunkenReactorTable() {
     // 444px Vertical Split Shaft: vertical oscillating reactor core + flanking turbine baffles
     TableDef t = makeBaseCabinetCore(BiomeId::SunkenReactor, "SUNKEN REACTOR", 444);
+    t.bossArenaStyle = BossArenaStyle::GearArena;
     t.rolloverReward = RolloverRewardKind::DefensePostKick;
     addTopLeftPocket(t, HoleKind::Shop, true);
     addSidePocket(t, true, 184.0f, HoleKind::Multiball, true);
@@ -82,9 +84,11 @@ TableDef buildSunkenReactorTable() {
     // Angled left & right turbine baffles channeling balls around the vertical reactor core
     t.walls[t.wallCount].count = 2;
     t.walls[t.wallCount].pts[0] = {56.0f, 178.0f}; t.walls[t.wallCount].pts[1] = {80.0f, 206.0f};
+    t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
     t.walls[t.wallCount].count = 2;
     t.walls[t.wallCount].pts[0] = {182.0f, 214.0f}; t.walls[t.wallCount].pts[1] = {158.0f, 242.0f};
+    t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
 
     addUpperFlipperWithGuide(t, false, 268.0f, 34.0f);
@@ -124,6 +128,7 @@ TableDef buildSunkenReactorTable() {
 TableDef buildObsidianVaultTable() {
     // 380px Octagonal Bunker Fortress: chamfered armored upper cheeks + sole horizontal vault guard
     TableDef t = makeBaseCabinetCore(BiomeId::ObsidianVault, "OBSIDIAN VAULT", 380);
+    t.bossArenaStyle = BossArenaStyle::OuterBumpers;
     t.rolloverReward = RolloverRewardKind::CoinJackpot;
 
     // Top-center peaked Vault chamber
@@ -182,6 +187,7 @@ TableDef buildObsidianVaultTable() {
 TableDef buildPlagueWarrenTable() {
     // 348px Cramped Asymmetric Hive: left slingshot only + low-right aggressive bumper + organic rib
     TableDef t = makeBaseCabinetCore(BiomeId::PlagueWarren, "PLAGUE WARREN", 348);
+    t.bossArenaStyle = BossArenaStyle::CleanOpen;
     t.baseGravityScale = 1.06f;
     t.rolloverReward = RolloverRewardKind::MultiballFastLock;
 
@@ -199,11 +205,13 @@ TableDef buildPlagueWarrenTable() {
     // Upper-left 43-deg organic tunnel rib deflecting shots diagonally into the right hive cluster
     t.walls[t.wallCount].count = 2;
     t.walls[t.wallCount].pts[0] = {34.0f, 82.0f}; t.walls[t.wallCount].pts[1] = {68.0f, 114.0f};
+    t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
 
     // Lower-right hive deflector rail feeding shots into the low-right bumper
     t.walls[t.wallCount].count = 2;
     t.walls[t.wallCount].pts[0] = {186.0f, 212.0f}; t.walls[t.wallCount].pts[1] = {206.0f, 224.0f};
+    t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
     t.posts[t.postCount++] = { {144.0f, 268.0f}, 3.5f, true };
 
@@ -236,6 +244,7 @@ TableDef buildPlagueWarrenTable() {
 TableDef buildFrostSpireTable() {
     // 444px Glacial Zigzag Slalom: symmetrical spiky ice-wedge cheeks + lower ice peak + dual upper flippers
     TableDef t = makeBaseCabinetCore(BiomeId::FrostSpire, "FROST SPIRE", 444);
+    t.bossArenaStyle = BossArenaStyle::OuterBumpers;
     t.baseGravityScale = 0.90f;
     t.rolloverReward = RolloverRewardKind::DefensePostKick;
     addTopLeftPocket(t, HoleKind::Shop, true);
@@ -260,6 +269,7 @@ TableDef buildFrostSpireTable() {
     t.walls[t.wallCount].pts[0] = {94.0f, 310.0f};
     t.walls[t.wallCount].pts[1] = {119.0f, 294.0f};
     t.walls[t.wallCount].pts[2] = {144.0f, 310.0f};
+    t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
 
     addUpperFlipperWithGuide(t, false, 266.0f, 32.0f);
@@ -305,6 +315,7 @@ TableDef buildFrostSpireTable() {
 TableDef buildEmberFurnaceTable() {
     // 348px Slingshot-Free Gear Grinder: 0 slingshots, twin lower counter-rotating gears + smelter crucible
     TableDef t = makeBaseCabinetCore(BiomeId::EmberFurnace, "EMBER FURNACE", 348);
+    t.bossArenaStyle = BossArenaStyle::GearArena;
     t.rolloverReward = RolloverRewardKind::EmpowerSurge;
     t.slingshotCount = 0;
 
@@ -323,9 +334,11 @@ TableDef buildEmberFurnaceTable() {
     // Twin 40-deg smelter crucible baffles framing the upper furnace mouth
     t.walls[t.wallCount].count = 2;
     t.walls[t.wallCount].pts[0] = {62.0f, 156.0f}; t.walls[t.wallCount].pts[1] = {88.0f, 178.0f};
+    t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
     t.walls[t.wallCount].count = 2;
     t.walls[t.wallCount].pts[0] = {176.0f, 156.0f}; t.walls[t.wallCount].pts[1] = {150.0f, 178.0f};
+    t.walls[t.wallCount].retractInBoss = true;
     ++t.wallCount;
 
     addUpperFlipperWithGuide(t, true, 200.0f, 28.0f);

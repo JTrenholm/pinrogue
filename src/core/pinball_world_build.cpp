@@ -37,7 +37,14 @@ void PinballWorld::buildTableGeometry() {
     polygonFixtures_.clear();
     circleFixtures_.reserve(40);
     polygonFixtures_.reserve(40);
-    for (int i = 0; i < data::kMaxMovingObstacles; ++i) movingObstacleBodies_[i] = nullptr;
+    for (int i = 0; i < data::kMaxBumpers; ++i) bumperFixtures_[i] = nullptr;
+    for (int i = 0; i < data::kMaxGears; ++i) gearFixtures_[i] = nullptr;
+    for (int i = 0; i < data::kMaxMovingObstacles; ++i) {
+        movingObstacleBodies_[i] = nullptr;
+        movingObstacleFixtures_[i] = nullptr;
+    }
+    for (int i = 0; i < kMaxRetractWallFixtures; ++i) retractWallFixtures_[i] = nullptr;
+    retractWallFixtureCount_ = 0;
     for (int i = 0; i < data::kMaxDropTargets; ++i) dropTargetFixtures_[i] = nullptr;
     for (int i = 0; i < data::kMaxHoles; ++i) alcoveGateFixtures_[i] = nullptr;
     centerPostFixture_ = nullptr;
@@ -100,12 +107,15 @@ void PinballWorld::buildTableGeometry() {
             ef.friction = 0.05f;
             ef.restitution = 0.28f;
             ef.userData.pointer = packFixtureData(FixtureKind::Wall, w + 1);
-            groundBody_->CreateFixture(&ef);
+            b2Fixture* fix = groundBody_->CreateFixture(&ef);
+            if (poly.retractInBoss && retractWallFixtureCount_ < kMaxRetractWallFixtures) {
+                retractWallFixtures_[retractWallFixtureCount_++] = fix;
+            }
 
             wallSegments_.push_back({
                 poly.pts[p].x, poly.pts[p].y,
                 poly.pts[p + 1].x, poly.pts[p + 1].y,
-                static_cast<uint8_t>(WireKind::Wall)
+                static_cast<uint8_t>(poly.retractInBoss ? WireKind::RetractWall : WireKind::Wall)
             });
         }
     }
@@ -141,7 +151,7 @@ void PinballWorld::buildTableGeometry() {
         b2CircleShape circ; circ.m_p = toMeters(b.posPx); circ.m_radius = cfg::pxToM(b.radiusPx);
         b2FixtureDef bf; bf.shape = &circ; bf.restitution = 0.85f; bf.friction = 0.02f;
         bf.userData.pointer = packFixtureData(FixtureKind::Bumper, i);
-        groundBody_->CreateFixture(&bf);
+        bumperFixtures_[i] = groundBody_->CreateFixture(&bf);
         bumperSnaps_[i] = {b.posPx.x, b.posPx.y, b.radiusPx, b.isAmber, 0.0f, 0.0f};
         circleFixtures_.push_back({b.posPx.x, b.posPx.y, b.radiusPx, static_cast<uint8_t>(WireKind::Bumper)});
     }
@@ -197,7 +207,7 @@ void PinballWorld::buildTableGeometry() {
         b2CircleShape circ; circ.m_p = toMeters(gr.centerPx); circ.m_radius = cfg::pxToM(gr.radiusPx);
         b2FixtureDef gf; gf.shape = &circ; gf.restitution = 0.72f; gf.friction = 0.05f;
         gf.userData.pointer = packFixtureData(FixtureKind::GearHazard, g);
-        groundBody_->CreateFixture(&gf);
+        gearFixtures_[g] = groundBody_->CreateFixture(&gf);
         gearSnaps_[g] = {gr.centerPx.x, gr.centerPx.y, gr.radiusPx, 0.0f, 0.0f};
         circleFixtures_.push_back({gr.centerPx.x, gr.centerPx.y, gr.radiusPx, static_cast<uint8_t>(WireKind::GearHazard)});
     }
@@ -218,7 +228,7 @@ void PinballWorld::buildTableGeometry() {
         mf.restitution = 0.85f;
         mf.friction = 0.02f;
         mf.userData.pointer = packFixtureData(FixtureKind::MovingObstacle, m);
-        body->CreateFixture(&mf);
+        movingObstacleFixtures_[m] = body->CreateFixture(&mf);
         movingObstacleBodies_[m] = body;
         movingObstacleSnaps_[m] = {px, py, mo.radiusPx, mo.isAmber, 0.0f, 0.0f};
     }

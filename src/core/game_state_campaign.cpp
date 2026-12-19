@@ -234,6 +234,7 @@ void GameState::completeEncounterVictory(PinballWorld& world, BossSystem& boss, 
 }
 
 void GameState::completeBossVictory(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
+    world.setBossArenaActive(false);
     ActiveRunSave& r = mutRun();
     const SynergyCounts syn = synergies();
     const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));

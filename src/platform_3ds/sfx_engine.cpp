@@ -448,6 +448,24 @@ bool SfxEngine::buildAllClips() {
         return (pulseWave(pa, 0.30f) * 0.45f + triWave(pb) * 0.30f) * env * 0.76f;
     });
 
+    // Mechanical hydraulic retract grind + heavy steel hatch lock clunk
+    synth(SfxId::ArenaShift, 0.620f, [&](float t, float u, float& pa, float& pb, uint32_t& rng) {
+        float rumbleHz = 62.0f - 24.0f * u;
+        float servoHz  = 255.0f - 115.0f * u + 14.0f * std::sin(t * 70.0f);
+        pa += kTwoPi * rumbleHz * dt;
+        pb += kTwoPi * servoHz * dt;
+        float bodyEnv = std::min(1.0f, t / 0.04f) * (u < 0.80f ? 1.0f : std::max(0.0f, 1.0f - (u - 0.80f) / 0.20f));
+        float grind = (pulseWave(pa, 0.32f) * 0.36f + triWave(pb) * 0.24f + nextNoise(rng) * 0.18f) * bodyEnv;
+        float clunk = 0.0f;
+        if (t >= 0.49f) {
+            float ct = t - 0.49f;
+            float thump = std::sin(kTwoPi * (98.0f - 45.0f * std::min(1.0f, ct / 0.12f)) * ct) * std::exp(-ct * 26.0f);
+            float snap = nextNoise(rng) * std::exp(-ct * 55.0f) * 0.42f;
+            clunk = (thump * 0.65f + snap);
+        }
+        return std::max(-0.92f, std::min(0.92f, (grind * 0.72f + clunk * 0.85f)));
+    });
+
     synth(SfxId::UiClick, 0.040f, [&](float t, float u, float& pa, float&, uint32_t&) {
         pa += kTwoPi * ((u < 0.45f) ? 1046.5f : 1318.5f) * dt;
         return std::sin(pa) * std::exp(-t * 65.0f) * 0.60f;
@@ -591,7 +609,8 @@ void SfxEngine::consumeEvents(const core::EventBus& bus, bool sfxEnabled) {
                 else play(SfxId::UiClick, 1.0f, 0.65f, 0.0f);
                 break;
             case core::EventType::NudgeWarn:
-                if (e.tag >= 10u) play(SfxId::BossAttack, (e.tag == 12u) ? 0.82f : 1.05f, 0.82f * intensity, pan);
+                if (e.tag == 13u) play(SfxId::ArenaShift, 1.0f, 0.90f * intensity, 0.0f);
+                else if (e.tag >= 10u) play(SfxId::BossAttack, (e.tag == 12u) ? 0.82f : 1.05f, 0.82f * intensity, pan);
                 else play(SfxId::NudgeWarn, 1.0f, 0.78f * intensity, pan);
                 break;
             case core::EventType::BallDrained:
@@ -607,3 +626,5 @@ void SfxEngine::consumeEvents(const core::EventBus& bus, bool sfxEnabled) {
 }
 
 } // namespace plat
+
+

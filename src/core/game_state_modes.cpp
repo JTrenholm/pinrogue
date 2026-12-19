@@ -76,6 +76,7 @@ void GameState::beginFreePlay(Rng& rng, data::BiomeId biome, data::StarterBallId
     boss.reset();
     const cfg::TuningConfig saved = world.tuning();
     world.init(data::getTableForBiome(biome), saved);
+    world.setBossArenaActive(false);
     world.spawnBallInShooter(primaryBallType());
     const int kbMax = std::min(3, 1 + shopKickbackLevel() + computeStats(world).bonusKickbackLevels);
     world.setMaxKickbackCharges(kbMax);
@@ -112,6 +113,7 @@ void GameState::stepFreePlay(PinballWorld& world, EventBus& bus, Rng& rng) {
 }
 
 void GameState::enterFloorEncounter(PinballWorld& world, BossSystem& boss, EventBus& bus) {
+    world.setBossArenaActive(false);
     ActiveRunSave& r = mutRun();
     pendingSocket_ = {};
     world.clearBalls();

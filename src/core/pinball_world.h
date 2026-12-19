@@ -96,7 +96,7 @@ struct MovingObstacleSnapshot {
 enum class WireKind : uint8_t {
     Wall = 0, OneWayGate, Bumper, Slingshot, Flipper, Ball, Hole, Spinner,
     Rollover, DropTarget, AlcoveGate, Post, RampEntry, GearHazard, WarpPortal,
-    MovingObstacle
+    MovingObstacle, RetractWall
 };
 
 struct WireSegment { float x1 = 0.0f, y1 = 0.0f, x2 = 0.0f, y2 = 0.0f; uint8_t kind = 0; };
@@ -138,6 +138,7 @@ public:
     void setComboDecayScale(float scale);
     void setBallDensityScale(float scale);
     void addCombo(int delta, float decaySec);
+    void setBossArenaActive(bool active, EventBus* bus = nullptr);
 
     void step(float dtSec, const PinballInput& input, EventBus& bus, Rng& rng);
 
@@ -188,6 +189,11 @@ public:
     bool isTilted() const { return tilted_; }
     float nudgeHeat() const { return nudgeHeat_; }
     int comboCount() const { return comboCount_; }
+    bool isBossArenaActive() const { return bossArenaActive_; }
+    float arenaRetract01() const { return arenaRetract01_; }
+    bool isBumperRetracting(int i) const;
+    bool isGearRetracting(int i) const;
+    bool isMovingObstacleRetracting(int i) const;
 
     int ledCount() const { return table_ ? table_->ledCount : 0; }
     LedState ledState(int i) const { return ledStates_[i]; }
@@ -252,8 +258,11 @@ private:
     };
 
     static constexpr int kMaxPendingHits = 32;
+    static constexpr int kMaxRetractWallFixtures = 32;
     static constexpr float kRescueDurationSec = 0.75f;
     static constexpr float kFlipperTorqueScale = 10.0f;
+    static constexpr float kArenaRetractDurationSec = 0.85f;
+    static constexpr float kArenaRetractMaskThreshold = 0.45f;
 
     enum class FixtureKind : uint8_t {
         Wall = 0, OneWayGate, Bumper, Slingshot, Spinner, Hole,
@@ -273,6 +282,10 @@ private:
 
     void buildTableGeometry();
     data::FlipperDef flipperDefAt(int i) const;
+    bool shouldRetractBumper(int i) const;
+    bool shouldRetractGear(int i) const;
+    bool shouldRetractMovingObstacle(int i) const;
+    void syncArenaFixtures(bool retracted);
     void updateMovingObstacles(float dtSec);
     void updateAlcoveGate(int idx);
     void setDropTargetActive(int idx, bool active);
@@ -302,14 +315,22 @@ private:
     FlipperSnapshot flipperSnaps_[data::kMaxFlippers]{};
     int flipperCount_ = 2;
     BumperSnapshot bumperSnaps_[data::kMaxBumpers]{};
+    b2Fixture* bumperFixtures_[data::kMaxBumpers]{};
     float bumperCooldowns_[data::kMaxBumpers]{};
     SlingshotSnapshot slingshotSnaps_[data::kMaxSlingshots]{};
     float slingCooldowns_[data::kMaxSlingshots]{};
     GearSnapshot gearSnaps_[data::kMaxGears]{};
+    b2Fixture* gearFixtures_[data::kMaxGears]{};
     float gearCooldowns_[data::kMaxGears]{};
     b2Body* movingObstacleBodies_[data::kMaxMovingObstacles]{};
+    b2Fixture* movingObstacleFixtures_[data::kMaxMovingObstacles]{};
     MovingObstacleSnapshot movingObstacleSnaps_[data::kMaxMovingObstacles]{};
     float movingObstacleCooldowns_[data::kMaxMovingObstacles]{};
+    b2Fixture* retractWallFixtures_[kMaxRetractWallFixtures]{};
+    int retractWallFixtureCount_ = 0;
+    bool bossArenaActive_ = false;
+    float arenaRetract01_ = 0.0f;
+    bool arenaFixturesRetracted_ = false;
     float simTimeSec_ = 0.0f;
     float warpFlashTimer_[2]{};
     bool rolloverLit_[data::kMaxRollovers]{};

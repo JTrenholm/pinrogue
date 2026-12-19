@@ -53,6 +53,83 @@ bool PinballWorld::alcoveUnlocked(int i) const {
     return (i >= 0 && i < data::kMaxHoles) ? alcoveUnlocked_[i] : false;
 }
 
+bool PinballWorld::shouldRetractBumper(int i) const {
+    if (!table_ || i < 0 || i >= table_->bumperCount) return false;
+    if (table_->bossArenaStyle == data::BossArenaStyle::OuterBumpers) {
+        if (table_->bumperCount <= 2) return false;
+        int minIdx = 0;
+        int maxIdx = 0;
+        for (int b = 1; b < table_->bumperCount; ++b) {
+            if (table_->bumpers[b].posPx.x < table_->bumpers[minIdx].posPx.x) minIdx = b;
+            if (table_->bumpers[b].posPx.x >= table_->bumpers[maxIdx].posPx.x) maxIdx = b;
+        }
+        if (minIdx == maxIdx) maxIdx = (minIdx == 0) ? 1 : 0;
+        return (i != minIdx && i != maxIdx);
+    }
+    return true;
+}
+
+bool PinballWorld::shouldRetractGear(int i) const {
+    if (!table_ || i < 0 || i >= table_->gearCount) return false;
+    return table_->bossArenaStyle != data::BossArenaStyle::GearArena;
+}
+
+bool PinballWorld::shouldRetractMovingObstacle(int i) const {
+    return table_ && i >= 0 && i < table_->movingObstacleCount;
+}
+
+bool PinballWorld::isBumperRetracting(int i) const {
+    return (bossArenaActive_ || arenaRetract01_ > 0.01f) && shouldRetractBumper(i);
+}
+
+bool PinballWorld::isGearRetracting(int i) const {
+    return (bossArenaActive_ || arenaRetract01_ > 0.01f) && shouldRetractGear(i);
+}
+
+bool PinballWorld::isMovingObstacleRetracting(int i) const {
+    return (bossArenaActive_ || arenaRetract01_ > 0.01f) && shouldRetractMovingObstacle(i);
+}
+
+void PinballWorld::syncArenaFixtures(bool retracted) {
+    arenaFixturesRetracted_ = retracted;
+    if (!table_) return;
+    const uint16 mask = retracted ? 0x0000 : 0xFFFF;
+    for (int i = 0; i < table_->bumperCount && i < data::kMaxBumpers; ++i) {
+        if (!bumperFixtures_[i] || !shouldRetractBumper(i)) continue;
+        b2Filter filter = bumperFixtures_[i]->GetFilterData();
+        filter.maskBits = mask;
+        bumperFixtures_[i]->SetFilterData(filter);
+    }
+    for (int i = 0; i < table_->gearCount && i < data::kMaxGears; ++i) {
+        if (!gearFixtures_[i] || !shouldRetractGear(i)) continue;
+        b2Filter filter = gearFixtures_[i]->GetFilterData();
+        filter.maskBits = mask;
+        gearFixtures_[i]->SetFilterData(filter);
+    }
+    for (int i = 0; i < table_->movingObstacleCount && i < data::kMaxMovingObstacles; ++i) {
+        if (!movingObstacleFixtures_[i] || !shouldRetractMovingObstacle(i)) continue;
+        b2Filter filter = movingObstacleFixtures_[i]->GetFilterData();
+        filter.maskBits = mask;
+        movingObstacleFixtures_[i]->SetFilterData(filter);
+        if (retracted && movingObstacleBodies_[i]) {
+            movingObstacleBodies_[i]->SetLinearVelocity(b2Vec2_zero);
+        }
+    }
+    for (int i = 0; i < retractWallFixtureCount_ && i < kMaxRetractWallFixtures; ++i) {
+        if (!retractWallFixtures_[i]) continue;
+        b2Filter filter = retractWallFixtures_[i]->GetFilterData();
+        filter.maskBits = mask;
+        retractWallFixtures_[i]->SetFilterData(filter);
+    }
+}
+
+void PinballWorld::setBossArenaActive(bool active, EventBus* bus) {
+    if (active && !bossArenaActive_ && bus && table_) {
+        bus->push({EventType::NudgeWarn, table_->centerlineX, 160.0f, 1.15f, 0, 13});
+    }
+    bossArenaActive_ = active;
+}
+
 void PinballWorld::updateAlcoveGate(int idx) {
     if (idx < 0 || idx >= data::kMaxHoles || !alcoveGateFixtures_[idx]) return;
     b2Filter filter = alcoveGateFixtures_[idx]->GetFilterData();
@@ -148,6 +225,15 @@ void PinballWorld::updateNudge(float dtSec, const PinballInput& input, EventBus&
 
 void PinballWorld::updateMovingObstacles(float dtSec) {
     if (!table_ || dtSec <= 0.00001f) return;
+    if (arenaRetract01_ >= kArenaRetractMaskThreshold) {
+        for (int i = 0; i < table_->movingObstacleCount && i < data::kMaxMovingObstacles; ++i) {
+            movingObstacleSnaps_[i].flashTimer = std::max(0.0f, movingObstacleSnaps_[i].flashTimer - dtSec);
+            movingObstacleSnaps_[i].recoil01 = std::max(0.0f, movingObstacleSnaps_[i].recoil01 - dtSec * 6.0f);
+            movingObstacleCooldowns_[i] = std::max(0.0f, movingObstacleCooldowns_[i] - dtSec);
+            if (movingObstacleBodies_[i]) movingObstacleBodies_[i]->SetLinearVelocity(b2Vec2_zero);
+        }
+        return;
+    }
     simTimeSec_ += dtSec;
     for (int i = 0; i < table_->movingObstacleCount && i < data::kMaxMovingObstacles; ++i) {
         movingObstacleSnaps_[i].flashTimer = std::max(0.0f, movingObstacleSnaps_[i].flashTimer - dtSec);
@@ -168,6 +254,18 @@ void PinballWorld::updateMovingObstacles(float dtSec) {
 void PinballWorld::step(float dtSec, const PinballInput& input, EventBus& bus, Rng& rng) {
     if (!world_ || !table_) return;
 
+    const float arenaTarget = bossArenaActive_ ? 1.0f : 0.0f;
+    const float arenaDelta = dtSec / kArenaRetractDurationSec;
+    if (arenaRetract01_ < arenaTarget) {
+        arenaRetract01_ = std::min(arenaTarget, arenaRetract01_ + arenaDelta);
+    } else if (arenaRetract01_ > arenaTarget) {
+        arenaRetract01_ = std::max(arenaTarget, arenaRetract01_ - arenaDelta);
+    }
+    const bool shouldBeRetracted = (arenaRetract01_ >= kArenaRetractMaskThreshold);
+    if (shouldBeRetracted != arenaFixturesRetracted_) {
+        syncArenaFixtures(shouldBeRetracted);
+    }
+
     for (int i = 0; i < table_->bumperCount; ++i) {
         bumperSnaps_[i].flashTimer = std::max(0.0f, bumperSnaps_[i].flashTimer - dtSec);
         bumperSnaps_[i].recoil01 = std::max(0.0f, bumperSnaps_[i].recoil01 - dtSec * 6.5f);
@@ -178,7 +276,9 @@ void PinballWorld::step(float dtSec, const PinballInput& input, EventBus& bus, R
         slingCooldowns_[i] = std::max(0.0f, slingCooldowns_[i] - dtSec);
     }
     for (int i = 0; i < table_->gearCount; ++i) {
-        gearSnaps_[i].angleRad += table_->gears[i].angularVelRadPerSec * dtSec;
+        if (!(shouldBeRetracted && shouldRetractGear(i))) {
+            gearSnaps_[i].angleRad += table_->gears[i].angularVelRadPerSec * dtSec;
+        }
         gearSnaps_[i].flashTimer = std::max(0.0f, gearSnaps_[i].flashTimer - dtSec);
         gearCooldowns_[i] = std::max(0.0f, gearCooldowns_[i] - dtSec);
     }

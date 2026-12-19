@@ -23,6 +23,7 @@ enum class SfxId : uint8_t {
     CardCursed,
     BossAttack,
     BossMinion,
+    ArenaShift,
     UiClick,
     NudgeWarn,
     TiltTriggered,
@@ -84,3 +85,4 @@ private:
 };
 
 } // namespace plat
+

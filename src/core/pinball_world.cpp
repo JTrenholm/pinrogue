@@ -52,7 +52,17 @@ void PinballWorld::shutdown() {
     clearBalls();
     for (int i = 0; i < data::kMaxFlippers; ++i) flippers_[i] = {};
     flipperCount_ = 2;
-    for (int i = 0; i < data::kMaxMovingObstacles; ++i) movingObstacleBodies_[i] = nullptr;
+    for (int i = 0; i < data::kMaxBumpers; ++i) bumperFixtures_[i] = nullptr;
+    for (int i = 0; i < data::kMaxGears; ++i) gearFixtures_[i] = nullptr;
+    for (int i = 0; i < data::kMaxMovingObstacles; ++i) {
+        movingObstacleBodies_[i] = nullptr;
+        movingObstacleFixtures_[i] = nullptr;
+    }
+    for (int i = 0; i < kMaxRetractWallFixtures; ++i) retractWallFixtures_[i] = nullptr;
+    retractWallFixtureCount_ = 0;
+    bossArenaActive_ = false;
+    arenaRetract01_ = 0.0f;
+    arenaFixturesRetracted_ = false;
     for (int i = 0; i < data::kMaxDropTargets; ++i) dropTargetFixtures_[i] = nullptr;
     for (int i = 0; i < data::kMaxHoles; ++i) alcoveGateFixtures_[i] = nullptr;
     centerPostFixture_ = nullptr;
@@ -88,6 +98,9 @@ void PinballWorld::reset() {
     kickbackFlashTimer_ = 0.0f;
     lockedBalls_ = 0;
     warpFlashTimer_[0] = warpFlashTimer_[1] = 0.0f;
+    bossArenaActive_ = false;
+    arenaRetract01_ = 0.0f;
+    syncArenaFixtures(false);
     lightShow_.setBaseMode(LightMode::Idle);
     lightShow_.update(0.0f, 0);
 

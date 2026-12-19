@@ -94,6 +94,7 @@ struct WallPolyline {
     Vec2 pts[kMaxPolylinePts]{};
     int count = 0;
     bool closed = false;
+    bool retractInBoss = false;
 };
 
 struct OneWayGateDef {
@@ -219,10 +220,18 @@ enum class LedRole : uint8_t {
     DropProgress
 };
 
+enum class BossArenaStyle : uint8_t {
+    CleanOpen = 0,
+    OuterBumpers,
+    GearArena,
+    GrandArena
+};
+
 struct TableDef {
     BiomeId biomeId = BiomeId::ArcadeCrypt;
     const char* tableName = "ARCADE CRYPT";
     float baseGravityScale = 1.0f;
+    BossArenaStyle bossArenaStyle = BossArenaStyle::CleanOpen;
 
     int boardW = 260;
     int boardH = 380;

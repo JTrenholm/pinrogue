@@ -243,6 +243,7 @@ void GameState::resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng) 
             const bool oneHit = (syn.kinetic >= 4) || (slot_->run.starterBallId == static_cast<uint8_t>(data::StarterBallId::Ironclad));
             boss.startEncounter(static_cast<data::BossId>(slot_->run.activeBossId),
                                 slot_->run.floorNum, slot_->run.dread01 >= 1.0f, oneHit, isHardMode());
+            world.setBossArenaActive(true);
             setStatus("BOSS: %s", boss.def().name);
         }
     } else {
@@ -260,6 +261,7 @@ void GameState::prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId,
     const cfg::TuningConfig saved = world.tuning();
     const int floorInAct = miniActFloorInAct(floorNum, isInfiniteMode());
     world.init(data::buildFloorTable(biomeId, floorInAct, variantSeed, nullptr), saved);
+    world.setBossArenaActive(false);
     world.spawnBallInShooter(primaryBallType());
     const int kbMax = std::min(3, 1 + shopKickbackLevel() + computeStats(world).bonusKickbackLevels);
     world.setMaxKickbackCharges(kbMax);
@@ -337,6 +339,7 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
     const bool oneHit = (syn.kinetic >= 4) ||
         (r.starterBallId == static_cast<uint8_t>(data::StarterBallId::Ironclad));
     boss.startEncounter(bid, r.floorNum, enragedBarrier, oneHit, isHardMode());
+    world.setBossArenaActive(true, &bus);
     setStatus(enragedBarrier ? "DREAD MAX! ENRAGED %s!" : "BOSS: %s!", boss.def().name);
     bus.push({EventType::CardCast, 119.0f, 130.0f, 1.3f, 0, 2});
     snapshotLaunchCheckpoint();
