@@ -466,6 +466,18 @@ bool SfxEngine::buildAllClips() {
         return std::max(-0.92f, std::min(0.92f, (grind * 0.72f + clunk * 0.85f)));
     });
 
+    // Shimmering cosmic portal vortex sweep (distinct from CardCast)
+    synth(SfxId::PortalWarp, 0.420f, [&](float t, float u, float& pa, float& pb, uint32_t&) {
+        float shimmer = std::sin(t * 92.0f) * 65.0f;
+        float fA = 260.0f + 720.0f * (u * u) + shimmer;
+        float fB = fA * 1.505f;
+        pa += kTwoPi * fA * dt;
+        pb += kTwoPi * fB * dt;
+        float env = std::min(1.0f, t / 0.025f) * std::exp(-t * 4.4f);
+        float harmonic = std::sin(pa) * 0.48f + triWave(pb) * 0.30f + pulseWave(pa * 2.0f, 0.25f) * 0.16f;
+        return harmonic * env * 0.86f;
+    });
+
     synth(SfxId::UiClick, 0.040f, [&](float t, float u, float& pa, float&, uint32_t&) {
         pa += kTwoPi * ((u < 0.45f) ? 1046.5f : 1318.5f) * dt;
         return std::sin(pa) * std::exp(-t * 65.0f) * 0.60f;
@@ -591,7 +603,7 @@ void SfxEngine::consumeEvents(const core::EventBus& bus, bool sfxEnabled) {
                 play(SfxId::BumperHit, 1.35f, 0.62f * intensity, pan);
                 break;
             case core::EventType::PortalEntered:
-                play(SfxId::CardCast, (e.tag == 2u) ? 1.25f : 0.90f, 0.88f, pan);
+                play(SfxId::PortalWarp, (e.tag == 2u) ? 1.24f : 0.86f, 0.90f, pan);
                 break;
             case core::EventType::BarrierShattered:
                 play(SfxId::BarrierShattered, 1.0f, 0.88f * intensity, pan);
@@ -626,5 +638,7 @@ void SfxEngine::consumeEvents(const core::EventBus& bus, bool sfxEnabled) {
 }
 
 } // namespace plat
+
+
 
 

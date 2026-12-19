@@ -74,6 +74,22 @@ const PrepLootDrone& GameState::prepDrone(int i) const {
     return (i >= 0 && i < kMaxPrepDrones) ? prepDrones_[i] : kEmpty;
 }
 
+const BonusTarget& GameState::bonusTarget(int i) const {
+    static const BonusTarget kEmpty{};
+    return (i >= 0 && i < kMaxBonusTargets) ? bonusTargets_[i] : kEmpty;
+}
+
+void GameState::clearBonusRoomState() {
+    secretPortalOpen_ = false;
+    secretPortalTimer_ = 0.0f;
+    bonusRoomKind_ = BonusRoomKind::None;
+    bonusRoomTimer_ = 0.0f;
+    bonusCoinsEarned_ = 0;
+    bonusXpEarned_ = 0;
+    for (int i = 0; i < kMaxBonusTargets; ++i) bonusTargets_[i] = BonusTarget{};
+    for (int i = 0; i < cfg::kMaxBalls; ++i) bonusHitCd_[i] = 0.0f;
+}
+
 data::TablePieceKind GameState::socketPiece(int i) const {
     if (i < 0 || i >= cfg::kMaxSockets) return data::TablePieceKind::None;
     return static_cast<data::TablePieceKind>(run().socketPieces[i]);
@@ -134,6 +150,7 @@ void GameState::resetRuntimeCounters() {
     gamblerGravMult_ = gamblerDmgMult_ = gamblerCoinMult_ = 1.0f;
     skillChainStage_ = 0;
     clearPrepDrones();
+    clearBonusRoomState();
     arenaBannerTimer_ = 0.0f;
 }
 
@@ -289,6 +306,7 @@ void GameState::prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId,
     antimatterPhaseReady_ = true;
     prevInPlayfieldBalls_ = 0;
     clearPrepDrones();
+    clearBonusRoomState();
     arenaBannerTimer_ = 0.0f;
 }
 
@@ -358,6 +376,7 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
         (r.starterBallId == static_cast<uint8_t>(data::StarterBallId::Ironclad));
     boss.startEncounter(bid, r.floorNum, enragedBarrier, oneHit, isHardMode());
     clearPrepDrones();
+    clearBonusRoomState();
     arenaBannerTimer_ = 2.8f;
     world.setBossArenaActive(true, &bus);
     setStatus(enragedBarrier ? "DREAD MAX! ENRAGED %s!" : "BOSS: %s!", boss.def().name);

@@ -307,7 +307,10 @@ int main() {
         plat::BgmTrack desiredBgm = plat::BgmTrack::Menu;
         if (!attract) {
             const auto ph = gameState.phase();
-            if (ph == core::RunPhase::BetweenShop || ph == core::RunPhase::BoardRoulette) desiredBgm = plat::BgmTrack::Shop;
+            if (gameState.isInBonusRoom()) {
+                desiredBgm = (gameState.bonusRoomKind() == core::BonusRoomKind::ShadowMiniBoss)
+                    ? plat::BgmTrack::Boss : plat::BgmTrack::Shop;
+            } else if (ph == core::RunPhase::BetweenShop || ph == core::RunPhase::BoardRoulette) desiredBgm = plat::BgmTrack::Shop;
             else if (ph == core::RunPhase::BossBattle && !gameState.isNonBossEncounterActive()) desiredBgm = plat::BgmTrack::Boss;
             else desiredBgm = plat::BgmTrack::Play;
         }
@@ -382,6 +385,7 @@ int main() {
     gfx.shutdown();
     return 0;
 }
+
 
 
 

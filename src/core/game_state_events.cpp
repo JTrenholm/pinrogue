@@ -160,11 +160,14 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 addCoins(3, world);
                 addChargeAll(0.14f, world);
                 fireRelicTriggers(data::TriggerKind::OnRamp, e.xPx, e.yPx, ctx);
-                if (skillChainStage_ == 1 && skillChainTimer_ > 0.0f) {
-                    skillChainStage_ = 2;
-                    skillChainTimer_ = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 14.0f : 9.0f;
-                    setStatus("CHAIN 2/3! HIT DROP!");
-                } else setStatus("RAMP! +20XP +3C (2=KICK)");
+                {
+                    const bool isVoidwalker = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster);
+                    if ((skillChainStage_ == 1 && skillChainTimer_ > 0.0f) || (isVoidwalker && skillChainStage_ == 0)) {
+                        skillChainStage_ = 2;
+                        skillChainTimer_ = isVoidwalker ? 14.0f : 9.0f;
+                        setStatus(isVoidwalker ? "VOID CHAIN 2/3! HIT DROP!" : "CHAIN 2/3! HIT DROP!");
+                    } else setStatus("RAMP! +20XP +3C (2=KICK)");
+                }
                 break;
             case EventType::ComboStep:
                 if (e.tag == 1) {
@@ -190,14 +193,23 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                     fireRelicTriggers(data::TriggerKind::OnDropTarget, e.xPx, e.yPx, ctx);
                     if (skillChainStage_ == 2 && skillChainTimer_ > 0.0f) {
                         skillChainStage_ = 0; skillChainTimer_ = 0.0f;
-                        const int vMult = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 2 : 1;
-                        addXp(50 * vMult, world); addCoins(14 * vMult, world);
                         cardShards_ += 1; r.runSecretVaults += 1;
                         if (slot_) slot_->secretVaultsTriggered += 1;
                         checkChallengesAndPersist();
-                        setStatus("SECRET VAULT! +%dXP +%dC", 50 * vMult, 14 * vMult);
-                        bus.push({EventType::CardCast, e.xPx, e.yPx, 1.3f, 0, 5});
-                        if (cardShards_ >= 3) grantCardShardReward(bus, rng);
+                        if (phase() == RunPhase::PrepBalls && !isInBonusRoom()) {
+                            if (cardShards_ >= 3) grantCardShardReward(bus, rng);
+                            const bool isVoid = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster);
+                            secretPortalOpen_ = true;
+                            secretPortalTimer_ = isVoid ? (kSecretPortalDurationSec + 6.0f) : kSecretPortalDurationSec;
+                            setStatus(isVoid ? "VOID PORTAL OPEN! (24S)" : "SECRET PORTAL OPEN! (18S)");
+                            bus.push({EventType::PortalEntered, kSecretPortalXPx, kSecretPortalYPx, 1.2f, 0, 1});
+                        } else {
+                            const int vMult = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 2 : 1;
+                            addXp(50 * vMult, world); addCoins(14 * vMult, world);
+                            setStatus("SECRET VAULT! +%dXP +%dC", 50 * vMult, 14 * vMult);
+                            bus.push({EventType::CardCast, e.xPx, e.yPx, 1.3f, 0, 5});
+                            if (cardShards_ >= 3) grantCardShardReward(bus, rng);
+                        }
                     } else setStatus("DROP TARGETS %d/3", e.valueInt);
                 } else if (e.tag == 2) {
                     addXp(4, world);
@@ -391,6 +403,9 @@ void GameState::grantCardShardReward(EventBus& bus, Rng& rng) {
 }
 
 } // namespace core
+
+
+
 
 
 

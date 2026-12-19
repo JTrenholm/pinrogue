@@ -13,6 +13,10 @@
 #include "sprites.h"
 
 namespace plat {
+
+void drawBonusRoomHudBanner(const GfxEngine& gfx, const PixelFont& font,
+                            const core::GameState* state, const TopHudInfo& hud);
+
 namespace {
 
 constexpr float kFlipperPivotLocalX = static_cast<float>(asset_dims::kFlipperLW) * 0.5f - 7.5f;
@@ -338,6 +342,84 @@ void drawPrepDrones(const GfxEngine& gfx, const core::GameState* state, core::Co
     }
 }
 
+void drawSecretPortalAndBonus(const GfxEngine& gfx, const PixelFont& font,
+                              const core::GameState* state, core::ColorblindMode cb,
+                              bool attractMode, float animTimeSec,
+                              float boardX, float boardY, float scale) {
+    if (!state || attractMode) return;
+
+    if (state->isSecretPortalOpen()) {
+        const float px = boardX + core::GameState::kSecretPortalXPx * scale;
+        const float py = boardY + core::GameState::kSecretPortalYPx * scale;
+        const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 8.5f);
+        gfx.drawCircleOutline(px, py, (19.0f + 4.0f * pulse) * scale, std::max(1.0f, 2.0f * scale), 0.505f,
+                              withAlpha(cbColor(pal::kVioletBright, cb), 0.65f + 0.35f * pulse), 24);
+        gfx.drawCircleOutline(px, py, (14.0f + 2.5f * (1.0f - pulse)) * scale, std::max(1.0f, 1.5f * scale), 0.515f,
+                              withAlpha(pal::kGoldHi, 0.70f + 0.30f * pulse), 20);
+        gfx.drawSpriteCentered(sprites_portal_void_idx, px, py, 0.525f,
+                               (0.90f + 0.12f * pulse) * scale, (0.90f + 0.12f * pulse) * scale,
+                               animTimeSec * 3.8f, pal::kGoldHi, 0.22f * pulse);
+        const int secLeft = std::max(1, static_cast<int>(std::ceil(state->secretPortalTimer())));
+        font.drawf(px, py - 24.0f * scale, 1, pal::kGoldHi, TextAlign::Center, 0.84f,
+                   "SECRET! %dS", secLeft);
+        return;
+    }
+
+    if (!state->isInBonusRoom()) return;
+
+    if (state->bonusRoomKind() == core::BonusRoomKind::CoinRush) {
+        for (int i = 0; i < core::GameState::kMaxBonusTargets; ++i) {
+            const core::BonusTarget& t = state->bonusTarget(i);
+            if (!t.active) continue;
+            const float tx = boardX + t.xPx * scale;
+            const float ty = boardY + t.yPx * scale;
+            const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 9.0f + static_cast<float>(i) * 1.1f);
+            gfx.drawSpriteCentered(sprites_shadow_circle_idx, tx + 3.0f * scale, ty + 4.0f * scale,
+                                   0.30f, 1.10f * scale, 1.10f * scale);
+            gfx.drawCircleOutline(tx, ty, (t.radiusPx + 2.0f + 1.8f * pulse) * scale,
+                                  std::max(1.0f, 1.5f * scale), 0.49f,
+                                  withAlpha(pal::kGoldHi, 0.55f + 0.40f * pulse), 18);
+            C2D_DrawCircleSolid(tx, ty, 0.495f, (t.radiusPx - 1.0f) * scale, pal::kOutline);
+            C2D_DrawCircleSolid(tx, ty, 0.50f, (t.radiusPx - 2.4f) * scale, pal::kAmber);
+            gfx.drawSpriteCentered(sprites_icon_coin_idx, tx, ty, 0.51f, 1.15f * scale, 1.15f * scale);
+            C2D_DrawCircleSolid(tx - 2.5f * scale, ty - 2.5f * scale, 0.515f,
+                                std::max(0.8f, 1.4f * scale), pal::kWhiteHi);
+        }
+    } else if (state->bonusRoomKind() == core::BonusRoomKind::ShadowMiniBoss) {
+        const core::BonusTarget& t = state->bonusTarget(0);
+        if (!t.active) return;
+        const float tx = boardX + t.xPx * scale;
+        const float ty = boardY + t.yPx * scale;
+        const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 12.0f);
+        gfx.drawSpriteCentered(sprites_shadow_circle_idx, tx + 3.0f * scale, ty + 5.0f * scale,
+                               0.30f, 1.55f * scale, 1.55f * scale);
+        gfx.drawCircleOutline(tx, ty, (t.radiusPx + 3.0f + 2.2f * pulse) * scale,
+                              std::max(1.0f, 1.8f * scale), 0.495f,
+                              withAlpha(cbColor(pal::kCrimsonHi, cb), 0.60f + 0.35f * pulse), 22);
+        gfx.drawCircleOutline(tx, ty, (t.radiusPx - 1.0f + 1.4f * (1.0f - pulse)) * scale,
+                              std::max(1.0f, 1.4f * scale), 0.505f,
+                              withAlpha(cbColor(pal::kVioletBright, cb), 0.60f + 0.35f * pulse), 20);
+        C2D_DrawCircleSolid(tx, ty, 0.508f, t.radiusPx * scale, pal::kOutline);
+        C2D_DrawCircleSolid(tx, ty, 0.512f, (t.radiusPx - 2.0f) * scale, pal::kVioletDark);
+        gfx.drawSpriteCentered(sprites_hazard_orb_idx, tx, ty, 0.52f,
+                               1.55f * scale, 1.55f * scale, -animTimeSec * 5.0f,
+                               cbColor(pal::kCrimsonHi, cb), 0.50f);
+        C2D_DrawCircleSolid(tx - 2.0f * scale, ty - 2.0f * scale, 0.525f,
+                            std::max(1.0f, 2.2f * scale), pal::kWhiteHi);
+
+        const float pipY = ty - (t.radiusPx + 9.0f) * scale;
+        const float spacing = 8.0f * scale;
+        const float startX = tx - 0.5f * static_cast<float>(std::max(0, t.maxHp - 1)) * spacing;
+        for (int p = 0; p < t.maxHp; ++p) {
+            const float px = startX + static_cast<float>(p) * spacing;
+            const bool alive = (p < t.hp);
+            C2D_DrawCircleSolid(px, pipY, 0.53f, 3.0f * scale, pal::kOutline);
+            C2D_DrawCircleSolid(px, pipY, 0.54f, 2.0f * scale,
+                                alive ? cbColor(pal::kCrimsonHi, cb) : pal::kBgDeep);
+        }
+    }
+}
+
 void drawArenaShiftBanner(const GfxEngine& gfx, const PixelFont& font,
                           const core::PinballWorld& world, const core::GameState* state,
                           const TopHudInfo& hud) {
@@ -424,8 +506,10 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
     drawTableHardware(gfx, world, hud.colorblind, boardX, boardY, s);
     drawShadowsAndEntities(gfx, world, animTimeSec_, boardX, boardY, s, ballContentIdx, isGildedBall);
     drawPrepDrones(gfx, state, hud.colorblind, animTimeSec_, boardX, boardY, s);
+    drawSecretPortalAndBonus(gfx, font, state, hud.colorblind, hud.attractMode, animTimeSec_, boardX, boardY, s);
     drawBossLayer(gfx, font, boss, hud, boardX, boardY, s);
     drawEncounterOverlay(gfx, font, hud);
+    drawBonusRoomHudBanner(gfx, font, state, hud);
     drawArenaShiftBanner(gfx, font, world, state, hud);
     drawTrailsAndWireframes(gfx, world, tuning.showWireframes, hud.colorblind, boardX, boardY, s);
     drawOverheadWireformAndBalls(gfx, world, boardX, boardY, s, ballContentIdx, isGildedBall);

@@ -4,12 +4,30 @@
 #include <cmath>
 
 #include "core/boss_system.h"
+#include "core/game_state.h"
 #include "core/tween.h"
 #include "data/constants.h"
 #include "platform_3ds/ui_kit.h"
 #include "sprites.h"
 
 namespace plat {
+
+void drawBonusRoomHudBanner(const GfxEngine& gfx, const PixelFont& font,
+                            const core::GameState* state, const TopHudInfo& hud) {
+    if (!state || !state->isInBonusRoom() || hud.attractMode) return;
+    const bool isCoinRush = (state->bonusRoomKind() == core::BonusRoomKind::CoinRush);
+    const float rem = std::max(0.0f, state->bonusRoomTimer());
+    const float prog = core::clamp01(rem / core::GameState::kBonusRoomDurationSec);
+
+    drawNineSlice(gfx, sprites_panel_gold_9slice_idx, 76.0f, 6.0f, 248.0f, 26.0f, 6, 0.86f);
+    font.draw(isCoinRush ? "COIN RUSH" : "SHADOW MINI-BOSS", 84.0f, 11.0f, 1,
+              isCoinRush ? pal::kGoldHi : cbColor(pal::kCrimsonHi, hud.colorblind),
+              TextAlign::Left, 0.87f);
+    font.drawf(316.0f, 11.0f, 1, pal::kCyanHi, TextAlign::Right, 0.87f, "%.1fS", rem);
+    drawChargeBar(gfx, 84.0f, 21.0f, 232.0f, 6.0f, prog,
+                  isCoinRush ? pal::kGoldHi : cbColor(pal::kVioletBright, hud.colorblind),
+                  pal::kBgDeep, 0.87f);
+}
 
 void GameRenderer::drawEncounterOverlay(const GfxEngine& gfx, const PixelFont& font,
                                         const TopHudInfo& hud) const {

@@ -162,7 +162,7 @@ void GameState::clearPrepDrones() {
 void GameState::stepPrepDrones(float dtSec, PinballWorld& world, BossSystem& boss,
                                BossStepResult& bossAccum, EventBus& bus, Rng& rng) {
     (void)boss;
-    if (phase() != RunPhase::PrepBalls || freePlayActive_) {
+    if (phase() != RunPhase::PrepBalls || freePlayActive_ || isInBonusRoom()) {
         clearPrepDrones();
         return;
     }
@@ -253,6 +253,175 @@ void GameState::stepPrepDrones(float dtSec, PinballWorld& world, BossSystem& bos
     }
 }
 
+void GameState::enterBonusRoom(PinballWorld& world, EventBus& bus, Rng& rng) {
+    secretPortalOpen_ = false;
+    secretPortalTimer_ = 0.0f;
+    bonusRoomTimer_ = kBonusRoomDurationSec;
+    bonusCoinsEarned_ = 0;
+    bonusXpEarned_ = 0;
+    for (int i = 0; i < kMaxBonusTargets; ++i) bonusTargets_[i] = BonusTarget{};
+    for (int i = 0; i < cfg::kMaxBalls; ++i) bonusHitCd_[i] = 0.0f;
+    clearPrepDrones();
+
+    bonusRoomKind_ = rng.chance(0.5f) ? BonusRoomKind::CoinRush : BonusRoomKind::ShadowMiniBoss;
+    world.setBossArenaActive(true, &bus);
+    world.addBallSaveTime(15.5f);
+
+    if (bonusRoomKind_ == BonusRoomKind::CoinRush) {
+        static constexpr float kArcX[kMaxBonusTargets] = { 58.0f, 80.0f, 106.0f, 132.0f, 158.0f, 180.0f };
+        static constexpr float kArcY[kMaxBonusTargets] = { 174.0f, 136.0f, 114.0f, 114.0f, 136.0f, 174.0f };
+        for (int i = 0; i < kMaxBonusTargets; ++i) {
+            bonusTargets_[i] = { true, kArcX[i], kArcY[i], 0.0f, 11.0f, 1, 1 };
+        }
+        setStatus("BONUS: COIN RUSH! (15S)");
+    } else {
+        const float dirVx = rng.chance(0.5f) ? 68.0f : -68.0f;
+        bonusTargets_[0] = { true, 119.0f, 132.0f, dirVx, 15.0f, 5, 5 };
+        setStatus("BONUS: SHADOW MINI-BOSS!");
+    }
+    bus.push({EventType::PortalEntered, kSecretPortalXPx, kSecretPortalYPx, 1.35f, 0, 2});
+}
+
+void GameState::exitBonusRoom(PinballWorld& world, EventBus& bus, bool completedEarly) {
+    const int coins = bonusCoinsEarned_;
+    const int xp = bonusXpEarned_;
+    bonusRoomKind_ = BonusRoomKind::None;
+    bonusRoomTimer_ = 0.0f;
+    for (int i = 0; i < kMaxBonusTargets; ++i) bonusTargets_[i] = BonusTarget{};
+    for (int i = 0; i < cfg::kMaxBalls; ++i) bonusHitCd_[i] = 0.0f;
+    world.setBossArenaActive(false);
+    world.addBallSaveTime(4.0f);
+    setStatus(completedEarly ? "PERFECT! +%dC +%dXP +SHD" : "BONUS END! +%dC +%dXP", coins, xp);
+    if (!completedEarly) {
+        bus.push({EventType::PortalEntered, kSecretPortalXPx, kSecretPortalYPx, 1.0f, 0, 2});
+    }
+}
+
+void GameState::stepSecretPortalAndBonusRoom(float dtSec, PinballWorld& world, EventBus& bus, Rng& rng) {
+    for (int i = 0; i < cfg::kMaxBalls; ++i) {
+        bonusHitCd_[i] = std::max(0.0f, bonusHitCd_[i] - dtSec);
+    }
+
+    if (phase() != RunPhase::PrepBalls) {
+        if (isInBonusRoom()) exitBonusRoom(world, bus, false);
+        else { secretPortalOpen_ = false; secretPortalTimer_ = 0.0f; }
+        return;
+    }
+
+    if (isInBonusRoom() && world.ballSaveTimer() < 4.0f) {
+        world.addBallSaveTime(4.0f);
+    }
+
+    if (secretPortalOpen_ && !isInBonusRoom()) {
+        secretPortalTimer_ = std::max(0.0f, secretPortalTimer_ - dtSec);
+        if (secretPortalTimer_ <= 0.0f) {
+            secretPortalOpen_ = false;
+            setStatus("SECRET PORTAL CLOSED");
+            return;
+        }
+        for (int b = 0; b < world.maxBalls(); ++b) {
+            const BallSnapshot& ball = world.ball(b);
+            if (!ball.active || !ball.inPlayfield || ball.captured || ball.onRail || ball.rescuing) continue;
+            if (std::hypot(ball.xPx - kSecretPortalXPx, ball.yPx - kSecretPortalYPx) <= 16.0f + ball.radiusPx) {
+                enterBonusRoom(world, bus, rng);
+                return;
+            }
+        }
+        return;
+    }
+
+    if (!isInBonusRoom()) return;
+
+    bonusRoomTimer_ = std::max(0.0f, bonusRoomTimer_ - dtSec);
+    const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(run().starterBallId));
+    const int vMult = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 2 : 1;
+    auto awardBonusCoins = [&](int raw) {
+        const int32_t before = mutRun().coins;
+        addCoins(raw * vMult, world);
+        bonusCoinsEarned_ += static_cast<int>(mutRun().coins - before);
+    };
+    auto awardBonusXp = [&](int raw) {
+        const int32_t before = mutRun().xp;
+        addXp(raw * vMult, world);
+        bonusXpEarned_ += static_cast<int>(mutRun().xp - before);
+    };
+
+    if (bonusRoomKind_ == BonusRoomKind::CoinRush) {
+        int remaining = 0;
+        for (int t = 0; t < kMaxBonusTargets; ++t) {
+            BonusTarget& tgt = bonusTargets_[t];
+            if (!tgt.active) continue;
+            bool hit = false;
+            for (int b = 0; b < world.maxBalls(); ++b) {
+                const BallSnapshot& ball = world.ball(b);
+                if (!ball.active || !ball.inPlayfield || ball.captured || ball.onRail || ball.rescuing) continue;
+                if (std::hypot(ball.xPx - tgt.xPx, ball.yPx - tgt.yPx) <= tgt.radiusPx + ball.radiusPx + 2.0f) {
+                    tgt.active = false;
+                    awardBonusCoins(6);
+                    awardBonusXp(12);
+                    world.addCombo(1, 3.2f);
+                    bus.push({EventType::BumperHit, tgt.xPx, tgt.yPx, 1.0f, world.comboCount(), 1});
+                    bus.push({EventType::MinionKilled, tgt.xPx, tgt.yPx, 1.0f, 0, 0});
+                    hit = true;
+                    break;
+                }
+            }
+            if (!hit && tgt.active) ++remaining;
+        }
+        if (remaining == 0) {
+            awardBonusCoins(15);
+            cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.25f);
+            cardShards_ += 1;
+            if (cardShards_ >= 3) grantCardShardReward(bus, rng);
+            bus.push({EventType::CardCast, 119.0f, 130.0f, 1.25f, 15, 5});
+            exitBonusRoom(world, bus, true);
+            return;
+        }
+    } else if (bonusRoomKind_ == BonusRoomKind::ShadowMiniBoss) {
+        BonusTarget& tgt = bonusTargets_[0];
+        if (tgt.active) {
+            tgt.xPx += tgt.vxPx * dtSec;
+            if (tgt.xPx <= 52.0f) { tgt.xPx = 52.0f; tgt.vxPx = std::fabs(tgt.vxPx); }
+            else if (tgt.xPx >= 186.0f) { tgt.xPx = 186.0f; tgt.vxPx = -std::fabs(tgt.vxPx); }
+
+            for (int b = 0; b < world.maxBalls(); ++b) {
+                const BallSnapshot& ball = world.ball(b);
+                if (!ball.active || !ball.inPlayfield || ball.captured || ball.onRail || ball.rescuing) continue;
+                if (bonusHitCd_[b] > 0.0f) continue;
+                const float dx = ball.xPx - tgt.xPx;
+                const float dy = ball.yPx - tgt.yPx;
+                const float dist = std::hypot(dx, dy);
+                if (dist > tgt.radiusPx + ball.radiusPx) continue;
+
+                bonusHitCd_[b] = 0.22f;
+                const float safeDist = std::max(1.0f, dist);
+                world.applyBallImpulse(b, (dx / safeDist) * 0.14f, (dy / safeDist) * 0.14f);
+                tgt.hp -= 1;
+                awardBonusCoins(4);
+                awardBonusXp(15);
+                bus.push({EventType::BossDamaged, tgt.xPx, tgt.yPx, 1.05f, 25,
+                          static_cast<uint8_t>(static_cast<uint8_t>(ball.type) & 0x3u)});
+                if (tgt.hp <= 0) {
+                    tgt.active = false;
+                    awardBonusCoins(20);
+                    awardBonusXp(40);
+                    cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.25f);
+                    cardShards_ += 1;
+                    if (cardShards_ >= 3) grantCardShardReward(bus, rng);
+                    bus.push({EventType::BarrierShattered, tgt.xPx, tgt.yPx, 1.3f, 0, 0});
+                    exitBonusRoom(world, bus, true);
+                    return;
+                }
+                break;
+            }
+        }
+    }
+
+    if (bonusRoomTimer_ <= 0.0f) {
+        exitBonusRoom(world, bus, false);
+    }
+}
+
 void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
                          const cfg::TuningConfig& baseTuning, EventBus& bus, Rng& rng) {
     if (!isPlayablePhase()) return;
@@ -314,7 +483,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
     }
 
     const RunComputedStats st = computeStats(world);
-    if (phase() == RunPhase::PrepBalls && curPlayBalls > 0 && !world.isBallSaveRescuing()) {
+    if (phase() == RunPhase::PrepBalls && !isInBonusRoom() && curPlayBalls > 0 && !world.isBallSaveRescuing()) {
         const int actIdx = std::max<int>(0, (static_cast<int>(r.floorNum) - 1) / 4);
         const float actMult = (1.0f + 0.10f * static_cast<float>(actIdx)) * (isHardMode() ? 1.25f : 1.0f);
         const float dreadPerSec = (1.0f / 75.0f) * st.dreadRateMult * actMult;
@@ -340,6 +509,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
     ItemActionContext gCtx = makeActionCtx(world, boss, bossAccum, bus, rng, st);
     applyBallGimmickStep(dtSec, gCtx);
     processPlayEvents(world, boss, bossAccum, bus, rng);
+    stepSecretPortalAndBonusRoom(dtSec, world, bus, rng);
 
     if (isNonBossEncounterActive()) {
         const auto kind = activeEncounterKind();
@@ -446,6 +616,8 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
         tickDurations(data::ItemDuration::OneBall);
         overclockActive_ = false; twinCompanionSpawned_ = false;
         if (phase() == RunPhase::PrepBalls) {
+            if (isInBonusRoom()) exitBonusRoom(world, bus, false);
+            else if (secretPortalOpen_) clearBonusRoomState();
             r.prepBallsLeft = std::max<int32_t>(0, r.prepBallsLeft - 1);
             if (r.prepBallsLeft > 0) {
                 r.phase = static_cast<uint8_t>(RunPhase::LevelUpDraft);
@@ -470,6 +642,10 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 }
 
 } // namespace core
+
+
+
+
 
 
 

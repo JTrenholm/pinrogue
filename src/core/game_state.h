@@ -50,6 +50,22 @@ struct PrepLootDrone {
     float lifeSec = 0.0f;
 };
 
+enum class BonusRoomKind : uint8_t {
+    None = 0,
+    CoinRush,
+    ShadowMiniBoss
+};
+
+struct BonusTarget {
+    bool active = false;
+    float xPx = 0.0f;
+    float yPx = 0.0f;
+    float vxPx = 0.0f;
+    float radiusPx = 11.0f;
+    int hp = 1;
+    int maxHp = 1;
+};
+
 /**
  * @brief Pure-C++17 roguelite & Free Play arcade state machine.
  */
@@ -57,6 +73,12 @@ class GameState {
 public:
     static constexpr int kMaxOfferSlots = 4;
     static constexpr int kMaxPrepDrones = 2;
+    static constexpr int kMaxBonusTargets = 6;
+    static constexpr float kSecretPortalXPx = 119.0f;
+    static constexpr float kSecretPortalYPx = 126.0f;
+    static constexpr float kSecretPortalRadiusPx = 15.0f;
+    static constexpr float kSecretPortalDurationSec = 18.0f;
+    static constexpr float kBonusRoomDurationSec = 15.0f;
     static int miniActFloorInAct(int floorNum, bool isInfinite);
     static const char* bossArenaStyleLabel(data::BossArenaStyle style);
 
@@ -150,6 +172,12 @@ public:
     float cardCastCooldown() const { return cardCastCooldown_; }
     float cardPowerBonus01() const { return cardPowerBonus01_; }
     const PrepLootDrone& prepDrone(int i) const;
+    bool isSecretPortalOpen() const { return secretPortalOpen_; }
+    float secretPortalTimer() const { return secretPortalTimer_; }
+    bool isInBonusRoom() const { return bonusRoomKind_ != BonusRoomKind::None; }
+    BonusRoomKind bonusRoomKind() const { return bonusRoomKind_; }
+    float bonusRoomTimer() const { return bonusRoomTimer_; }
+    const BonusTarget& bonusTarget(int i) const;
     float arenaBannerTimer() const { return arenaBannerTimer_; }
     const char* statusLine() const { return statusLine_; }
 
@@ -196,6 +224,10 @@ private:
     void clearPrepDrones();
     void stepPrepDrones(float dtSec, PinballWorld& world, BossSystem& boss,
                         BossStepResult& bossAccum, EventBus& bus, Rng& rng);
+    void clearBonusRoomState();
+    void enterBonusRoom(PinballWorld& world, EventBus& bus, Rng& rng);
+    void exitBonusRoom(PinballWorld& world, EventBus& bus, bool completedEarly);
+    void stepSecretPortalAndBonusRoom(float dtSec, PinballWorld& world, EventBus& bus, Rng& rng);
     void stepFreePlay(PinballWorld& world, EventBus& bus, Rng& rng);
     void processFreePlayEvents(PinballWorld& world, EventBus& bus);
     void processPlayEvents(PinballWorld& world, BossSystem& boss,
@@ -284,6 +316,15 @@ private:
     PrepLootDrone prepDrones_[kMaxPrepDrones]{};
     float prepDroneSpawnTimer_ = 3.5f;
     float arenaBannerTimer_ = 0.0f;
+
+    bool secretPortalOpen_ = false;
+    float secretPortalTimer_ = 0.0f;
+    BonusRoomKind bonusRoomKind_ = BonusRoomKind::None;
+    float bonusRoomTimer_ = 0.0f;
+    BonusTarget bonusTargets_[kMaxBonusTargets]{};
+    int bonusCoinsEarned_ = 0;
+    int bonusXpEarned_ = 0;
+    float bonusHitCd_[cfg::kMaxBalls]{};
 
     float encTimerSec_ = 0.0f;
     float encSpawnTimer_ = 0.0f;
