@@ -85,6 +85,21 @@ void BossSystem::executeAttack(data::BossAttackKind kind, const BossDamageModifi
             ironGateXPx_ = 119.0f;
             bus.push({EventType::BarrierHit, 119.0f, kIronGateYPx, 1.0f, 0, 10});
             break;
+        case data::BossAttackKind::SiphonDrain:
+            siphonTimer_ = 3.6f;
+            siphonTickAccum_ = 0.0f;
+            bus.push({EventType::NudgeWarn, xPx_, yPx_, 1.0f, 0, 12});
+            break;
+        case data::BossAttackKind::MortarBarrage:
+            spawnHazardOrb(xPx_ - 16.0f, yPx_ + 18.0f, -22.0f, 52.0f);
+            spawnHazardOrb(xPx_,         yPx_ + 22.0f,   0.0f, 56.0f);
+            spawnHazardOrb(xPx_ + 16.0f, yPx_ + 18.0f,  22.0f, 52.0f);
+            bus.push({EventType::BarrierHit, xPx_, yPx_ + 18.0f, 1.0f, 3, 11});
+            break;
+        case data::BossAttackKind::ShieldPlates:
+            shieldPlatesMask_ = 0x7u;
+            bus.push({EventType::BarrierHit, xPx_, yPx_, 1.0f, 3, 10});
+            break;
     }
 }
 
@@ -127,6 +142,19 @@ void BossSystem::updateMovement(float dtSec, EventBus& bus) {
             ty = 118.0f + std::cos(moveTime_ * 2.2f) * 10.0f;
             break;
         }
+        case data::BossMovePattern::OrbitSplit: {
+            const float ox = std::cos(moveTime_) * def_->moveAmpXPx;
+            const float oy = std::sin(moveTime_ * 2.0f) * (def_->moveAmpYPx * 0.65f);
+            tx = def_->homeXPx + ox;
+            ty = def_->homeYPx + oy;
+            mirrorTwinXPx_ = clampf(def_->homeXPx - ox, 48.0f, 190.0f);
+            mirrorTwinYPx_ = clampf(def_->homeYPx - oy, 92.0f, 176.0f);
+            break;
+        }
+        case data::BossMovePattern::StationaryTurret:
+            tx += std::sin(moveTime_ * 0.55f) * (def_->moveAmpXPx * 0.55f);
+            ty += std::cos(moveTime_) * 4.0f;
+            break;
     }
     xPx_ = clampf(tx, 48.0f, 190.0f);
     yPx_ = clampf(ty, 92.0f, 176.0f);
@@ -166,10 +194,15 @@ void BossSystem::resolveBarriers(PinballWorld& world, const BossDamageModifiers&
                               bar.xPx, bar.yPx, bar.halfWPx, bar.halfHPx, nx, ny)) {
                 continue;
             }
-            world.applyBallImpulse(i, nx * 2.8f, ny * 2.8f);
+            if (mods.phaseNextBarrier && !out.phasedBarrierNow) {
+                bar.hp = 0;
+                out.phasedBarrierNow = true;
+            } else {
+                world.applyBallImpulse(i, nx * 2.8f, ny * 2.8f);
+                bar.hp -= 1;
+            }
             bar.hitCooldown = 0.14f;
             bar.flashTimer = 0.16f;
-            bar.hp -= 1;
             if (bar.hp <= 0) {
                 bar.active = false;
                 stunTimer_ = std::max(stunTimer_, 2.0f + mods.barrierStunBonusSec);
@@ -181,22 +214,6 @@ void BossSystem::resolveBarriers(PinballWorld& world, const BossDamageModifiers&
             } else {
                 bus.push({EventType::BarrierHit, bar.xPx, bar.yPx, 0.9f, bar.hp, 10});
             }
-            break;
-        }
-    }
-}
-
-void BossSystem::resolveIronGate(PinballWorld& world, EventBus& bus) {
-    if (ironGateTimer_ <= 0.0f || ironGateCooldown_ > 0.0f) return;
-    for (int i = 0; i < world.maxBalls(); ++i) {
-        const BallSnapshot& ball = world.ball(i);
-        if (!ball.active || !ball.inPlayfield || ball.captured || ball.onRail || ball.rescuing) continue;
-        float nx = 0.0f, ny = 0.0f;
-        if (circleVsAabb(ball.xPx, ball.yPx, ball.radiusPx + 1.0f,
-                         ironGateXPx_, kIronGateYPx, 22.0f, 5.0f, nx, ny)) {
-            world.applyBallImpulse(i, nx * 2.6f, (ny >= 0.0f ? 1.0f : -1.0f) * 2.8f);
-            ironGateCooldown_ = 0.14f;
-            bus.push({EventType::BarrierHit, ironGateXPx_, kIronGateYPx, 0.85f, 1, 10});
             break;
         }
     }
@@ -231,7 +248,7 @@ void BossSystem::resolveMinions(float dtSec, PinballWorld& world, const BossDama
                 mn.active = false;
                 out.minionsKilled += 1;
                 out.xpEarned += 12;
-                out.coinsEarned += 6;
+                out.coinsEarned += 3;
                 out.cardShardsEarned += 1;
                 bus.push({EventType::MinionKilled, mn.xPx, mn.yPx, 1.0f, 1, 0});
                 break;
@@ -240,69 +257,79 @@ void BossSystem::resolveMinions(float dtSec, PinballWorld& world, const BossDama
     }
 }
 
-void BossSystem::resolveBossHull(PinballWorld& world, const BossDamageModifiers& mods,
-                                 EventBus& bus, BossStepResult& out) {
-    if (defeated_) return;
+bool BossSystem::checkSingleBossHull(float hx, float hy, int ballIdx, const BallSnapshot& ball,
+                                     PinballWorld& world, const BossDamageModifiers& mods,
+                                     EventBus& bus, Rng& rng, BossStepResult& out, bool isMirrorTwin) {
     const float bossR = radiusPx();
+    const float dx = ball.xPx - hx;
+    const float dy = ball.yPx - hy;
+    if (isSpawning()) {
+        const float graceR = ball.radiusPx + bossR + 4.0f;
+        const float d2 = dx * dx + dy * dy;
+        if (d2 <= graceR * graceR) {
+            const float dist = std::max(1.0f, std::sqrt(d2));
+            world.applyBallImpulse(ballIdx, (dx / dist) * 3.4f, (dy / dist) * 3.4f);
+            ballHitCooldowns_[ballIdx] = 0.20f;
+            bus.push({EventType::BarrierHit, hx, hy, 0.65f, 0, 10});
+        }
+        return false;
+    }
+
+    const float hitR = ball.radiusPx + bossR;
+    const float d2 = dx * dx + dy * dy;
+    if (d2 > hitR * hitR) return false;
+
+    const float dist = std::max(1.0f, std::sqrt(d2));
+    world.applyBallImpulse(ballIdx, (dx / dist) * 3.4f, (dy / dist) * 3.4f);
+    ballHitCooldowns_[ballIdx] = kBossHitCooldownSec;
+
+    const float spdPx = std::hypot(ball.vxPx, ball.vyPx);
+    const float velFactor = clampf(0.85f + spdPx / 520.0f, 0.85f, 1.50f);
+    const float ballKindMult = (ball.type == BallType::Mini) ? 0.65f
+                             : ((ball.type == BallType::Iron) ? 1.15f : 1.0f);
+    const float plateMult = (shieldPlatesMask_ != 0u) ? 0.55f : 1.0f;
+    const bool glassCrit = mods.glassCritEnabled && (spdPx >= 300.0f);
+    const bool shieldCrit = (shieldCritWindowTimer_ > 0.0f);
+    const bool statCrit = !glassCrit && !shieldCrit && (mods.critChance01 > 0.001f) && rng.chance(mods.critChance01);
+    const bool isCrit = glassCrit || shieldCrit || statCrit;
+    const float critMult = glassCrit ? 3.0f : (shieldCrit ? 1.75f : (statCrit ? mods.critMult : 1.0f));
+
+    const float rawDmg = mods.baseBallDamage * mods.tableMult * mods.comboMult *
+                         mods.starterBallMult * mods.relicAndSynergyMult *
+                         velFactor * ballKindMult * plateMult * critMult;
+    const int dmg = std::min(450, std::max(6, static_cast<int>(std::lround(rawDmg))));
+    const int applied = std::min(hp_, dmg);
+    hp_ -= applied;
+    hitFlashTimer_ = 0.14f;
+    out.bossDamageDealt += applied;
+    out.maxSingleHit = std::max(out.maxSingleHit, applied);
+    out.xpEarned += std::max(4, applied / 4);
+    if (isMirrorTwin || hasMirrorTwin()) out.extraCharge01 += 0.08f;
+
+    const float inten = clampf(0.75f + static_cast<float>(dmg) / 85.0f, 0.8f, 2.2f);
+    const uint8_t tag = static_cast<uint8_t>((static_cast<uint8_t>(ball.type) & 0x3u) |
+                                             (isCrit ? 0x4u : 0x0u) |
+                                             (mods.powerupTagMask & 0x8u));
+    bus.push({EventType::BossDamaged, hx, hy, inten, dmg, tag});
+
+    if (hp_ <= 0) {
+        if (handleHpDepleted(bus)) out.bossDefeatedNow = true;
+        else out.waveClearedNow = true;
+        return true;
+    }
+    return false;
+}
+
+void BossSystem::resolveBossHull(PinballWorld& world, const BossDamageModifiers& mods,
+                                 EventBus& bus, Rng& rng, BossStepResult& out) {
+    if (defeated_ || encounterOnly_) return;
     for (int i = 0; i < world.maxBalls(); ++i) {
         const BallSnapshot& ball = world.ball(i);
         if (!ball.active || !ball.inPlayfield || ball.captured || ball.onRail || ball.rescuing) continue;
         if (ballHitCooldowns_[i] > 0.0f) continue;
-
-        const float dx = ball.xPx - xPx_;
-        const float dy = ball.yPx - yPx_;
-        if (isSpawning()) {
-            const float graceR = ball.radiusPx + bossR + 4.0f;
-            const float d2 = dx * dx + dy * dy;
-            if (d2 <= graceR * graceR) {
-                const float dist = std::max(1.0f, std::sqrt(d2));
-                world.applyBallImpulse(i, (dx / dist) * 3.4f, (dy / dist) * 3.4f);
-                ballHitCooldowns_[i] = 0.20f;
-                bus.push({EventType::BarrierHit, xPx_, yPx_, 0.65f, 0, 10});
-            }
-            continue;
-        }
-
-        const float hitR = ball.radiusPx + bossR;
-        const float d2 = dx * dx + dy * dy;
-        if (d2 > hitR * hitR) continue;
-
-        const float dist = std::max(1.0f, std::sqrt(d2));
-        const float nx = dx / dist;
-        const float ny = dy / dist;
-        world.applyBallImpulse(i, nx * 3.4f, ny * 3.4f);
-        ballHitCooldowns_[i] = kBossHitCooldownSec;
-
-        const float spdPx = std::hypot(ball.vxPx, ball.vyPx);
-        const float velFactor = clampf(0.85f + spdPx / 520.0f, 0.85f, 1.50f);
-        const float ballKindMult = (ball.type == BallType::Mini) ? 0.65f
-                                 : ((ball.type == BallType::Iron) ? 1.15f : 1.0f);
-        const bool isCrit = mods.glassCritEnabled && (spdPx >= 300.0f);
-        const float critMult = isCrit ? 3.0f : 1.0f;
-
-        const float rawDmg = mods.baseBallDamage * mods.tableMult * mods.comboMult *
-                             mods.starterBallMult * mods.relicAndSynergyMult *
-                             velFactor * ballKindMult * critMult;
-        const int maxSingleHit = (isCrit || mods.leadCoreHeavy) ? 220 : 120;
-        const int dmg = std::min(maxSingleHit, std::max(6, static_cast<int>(std::lround(rawDmg))));
-        const int applied = std::min(hp_, dmg);
-        hp_ -= applied;
-        hitFlashTimer_ = 0.14f;
-        out.bossDamageDealt += applied;
-        out.maxSingleHit = std::max(out.maxSingleHit, applied);
-        out.xpEarned += std::max(4, applied / 4);
-        out.coinsEarned += 2;
-
-        const float inten = clampf(0.75f + static_cast<float>(dmg) / 85.0f, 0.8f, 2.2f);
-        const uint8_t tag = static_cast<uint8_t>((static_cast<uint8_t>(ball.type) & 0x3u) |
-                                                 (isCrit ? 0x4u : 0x0u) |
-                                                 (mods.powerupTagMask & 0x8u));
-        bus.push({EventType::BossDamaged, xPx_, yPx_, inten, dmg, tag});
-
-        if (hp_ <= 0) {
-            if (handleHpDepleted(bus)) out.bossDefeatedNow = true;
-            else out.waveClearedNow = true;
-            break;
+        if (checkSingleBossHull(xPx_, yPx_, i, ball, world, mods, bus, rng, out, false)) break;
+        if (hasMirrorTwin() && ballHitCooldowns_[i] <= 0.0f) {
+            if (checkSingleBossHull(mirrorTwinXPx_, mirrorTwinYPx_, i, ball, world, mods, bus, rng, out, true)) break;
         }
     }
 }

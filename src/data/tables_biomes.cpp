@@ -81,8 +81,9 @@ TableDef makeBaseCabinetCore(BiomeId id, const char* name) {
     t.rollovers[1] = { {119.0f, 66.0f}, 8.0f, 7.0f, {119.0f, 44.0f} };
     t.rollovers[2] = { {144.5f, 66.0f}, 8.0f, 7.0f, {144.5f, 44.0f} };
 
-    t.leftFlipper = { {70.0f, 336.0f}, 40.0f, 0.44f, -0.58f, false };
-    t.rightFlipper = { {168.0f, 336.0f}, 40.0f, -0.44f, 0.58f, true };
+    // Slightly extended reach (42.5px) narrows the raw SDTM gap for aimed shots & cradling
+    t.leftFlipper = { {70.0f, 336.0f}, 42.5f, 0.44f, -0.58f, false };
+    t.rightFlipper = { {168.0f, 336.0f}, 42.5f, -0.44f, 0.58f, true };
 
     t.slingshotCount = 2;
     t.slingshots[0] = {
@@ -101,18 +102,19 @@ TableDef makeBaseCabinetCore(BiomeId id, const char* name) {
 }
 
 void addTopLeftPocket(TableDef& t, HoleKind kind, bool startsLocked) {
+    // 20-deg roof slope + 23-deg closed gate slope prevent top-ledge & mouth ball traps
     if (t.wallCount < kMaxWallPolylines) {
         auto& w = t.walls[t.wallCount++];
         w.count = 4;
-        w.pts[0] = {30.0f, 128.0f}; w.pts[1] = {30.0f, 62.0f};
-        w.pts[2] = {58.0f, 62.0f};  w.pts[3] = {58.0f, 92.0f};
+        w.pts[0] = {30.0f, 126.0f}; w.pts[1] = {30.0f, 56.0f};
+        w.pts[2] = {58.0f, 66.0f};  w.pts[3] = {58.0f, 90.0f};
     }
     if (t.postCount + 2 <= kMaxPosts) {
-        t.posts[t.postCount++] = { {30.0f, 128.0f}, 2.0f, false };
-        t.posts[t.postCount++] = { {58.0f, 92.0f}, 2.0f, true };
+        t.posts[t.postCount++] = { {30.0f, 126.0f}, 2.0f, false };
+        t.posts[t.postCount++] = { {58.0f, 90.0f}, 2.0f, true };
     }
     if (t.holeCount < kMaxHoles) {
-        t.holes[t.holeCount++] = { {44.0f, 77.0f}, 8.5f, kind, 2.8f, 13.7f, {30.0f, 96.0f}, {58.0f, 92.0f}, startsLocked };
+        t.holes[t.holeCount++] = { {44.0f, 79.0f}, 8.5f, kind, 3.0f, 13.5f, {30.0f, 102.0f}, {58.0f, 90.0f}, startsLocked };
     }
 }
 
@@ -120,45 +122,67 @@ void addTopRightPocket(TableDef& t, HoleKind kind, bool startsLocked) {
     if (t.wallCount < kMaxWallPolylines) {
         auto& w = t.walls[t.wallCount++];
         w.count = 4;
-        w.pts[0] = {208.0f, 124.0f}; w.pts[1] = {208.0f, 62.0f};
-        w.pts[2] = {180.0f, 62.0f};  w.pts[3] = {180.0f, 92.0f};
+        w.pts[0] = {208.0f, 126.0f}; w.pts[1] = {208.0f, 56.0f};
+        w.pts[2] = {180.0f, 66.0f};  w.pts[3] = {180.0f, 90.0f};
     }
     if (t.postCount + 2 <= kMaxPosts) {
-        t.posts[t.postCount++] = { {208.0f, 124.0f}, 2.0f, false };
-        t.posts[t.postCount++] = { {180.0f, 92.0f}, 2.0f, true };
+        t.posts[t.postCount++] = { {208.0f, 126.0f}, 2.0f, false };
+        t.posts[t.postCount++] = { {180.0f, 90.0f}, 2.0f, true };
     }
     if (t.holeCount < kMaxHoles) {
-        t.holes[t.holeCount++] = { {194.0f, 77.0f}, 8.5f, kind, -2.8f, 13.7f, {180.0f, 92.0f}, {208.0f, 96.0f}, startsLocked };
+        t.holes[t.holeCount++] = { {194.0f, 79.0f}, 8.5f, kind, -3.0f, 13.5f, {180.0f, 90.0f}, {208.0f, 102.0f}, startsLocked };
     }
 }
 
 void addSidePocket(TableDef& t, bool isRight, float centerY, HoleKind kind, bool startsLocked) {
+    // 21-deg downward roof and 19-deg gate eliminate flat horizontal ball-trap shelves
     const float wallX = isRight ? 232.0f : 6.0f;
     const float innerX = isRight ? 198.0f : 40.0f;
     const float holeX = isRight ? 215.0f : 23.0f;
-    const float topY = centerY - 18.0f;
-    const float botY = centerY + 6.0f;
+    const float roofOuterY = centerY - 25.0f;
+    const float roofInnerY = centerY - 12.0f;
+    const float mouthInnerY = centerY + 8.0f;
+    const float mouthOuterY = centerY + 20.0f;
     if (t.wallCount < kMaxWallPolylines) {
         auto& w = t.walls[t.wallCount++];
         w.count = 3;
-        w.pts[0] = {wallX, topY};
-        w.pts[1] = {innerX, topY};
-        w.pts[2] = {innerX, botY};
+        w.pts[0] = {wallX, roofOuterY};
+        w.pts[1] = {innerX, roofInnerY};
+        w.pts[2] = {innerX, mouthInnerY};
     }
     if (t.postCount < kMaxPosts) {
-        t.posts[t.postCount++] = { {innerX, botY}, 2.0f, true };
+        t.posts[t.postCount++] = { {innerX, mouthInnerY}, 2.0f, true };
     }
     if (t.holeCount < kMaxHoles) {
-        const Vec2 gA = isRight ? Vec2{innerX, botY} : Vec2{wallX, botY + 2.0f};
-        const Vec2 gB = isRight ? Vec2{wallX, botY + 2.0f} : Vec2{innerX, botY};
-        t.holes[t.holeCount++] = { {holeX, centerY - 2.0f}, 8.5f, kind,
-                                   isRight ? -4.5f : 4.5f, 11.5f, gA, gB, startsLocked };
+        const Vec2 gA = isRight ? Vec2{innerX, mouthInnerY} : Vec2{wallX, mouthOuterY};
+        const Vec2 gB = isRight ? Vec2{wallX, mouthOuterY} : Vec2{innerX, mouthInnerY};
+        t.holes[t.holeCount++] = { {holeX, centerY - 1.0f}, 8.5f, kind,
+                                   isRight ? -4.8f : 4.8f, 11.2f, gA, gB, startsLocked };
     }
 }
 
-} // namespace detail
-
-namespace detail {
+void addUpperFlipperWithGuide(TableDef& t, bool isRight, float pivotY, float lengthPx) {
+    // Pivot sits 11px off outer wall (<14px ball diameter) with a flush 24-deg feed rail + rear bevel
+    const float wallX = isRight ? 232.0f : 6.0f;
+    const float pivotX = isRight ? 221.0f : 17.0f;
+    const float backX = isRight ? 224.0f : 14.0f;
+    if (t.wallCount < kMaxWallPolylines) {
+        auto& w = t.walls[t.wallCount++];
+        w.count = 2;
+        w.pts[0] = {wallX, pivotY - 11.2f};
+        w.pts[1] = {pivotX, pivotY - 6.2f};
+    }
+    if (t.wallCount < kMaxWallPolylines) {
+        auto& w = t.walls[t.wallCount++];
+        w.count = 2;
+        w.pts[0] = {wallX, pivotY + 13.0f};
+        w.pts[1] = {backX, pivotY + 6.5f};
+    }
+    t.hasUpperFlipper = true;
+    t.upperFlipper = { {pivotX, pivotY}, lengthPx,
+                       isRight ? -0.42f : 0.42f,
+                       isRight ? 0.56f : -0.56f, isRight };
+}
 
 TableDef buildArcadeCryptTable() {
     TableDef t = detail::makeBaseCabinetCore(BiomeId::ArcadeCrypt, "ARCADE CRYPT");
@@ -205,9 +229,8 @@ TableDef buildClockworkFoundryTable() {
     t.walls[t.wallCount].pts[0] = {6.0f, 174.0f};  t.walls[t.wallCount].pts[1] = {16.0f, 182.0f};
     t.walls[t.wallCount].pts[2] = {24.0f, 236.0f}; t.walls[t.wallCount].pts[3] = {6.0f, 246.0f};
     ++t.wallCount;
-    t.walls[t.wallCount].count = 2;
-    t.walls[t.wallCount].pts[0] = {232.0f, 198.0f}; t.walls[t.wallCount].pts[1] = {222.0f, 218.0f};
-    ++t.wallCount;
+
+    detail::addUpperFlipperWithGuide(t, true, 224.0f, 30.0f);
 
     t.dropTargetCount = 3;
     t.dropTargets[0] = { {21.0f, 188.0f}, 3.5f, 8.0f, -0.13f, {0.991f, -0.13f} };
@@ -221,9 +244,6 @@ TableDef buildClockworkFoundryTable() {
     t.gearCount = 2;
     t.gears[0] = { {66.0f, 168.0f}, 13.0f, 3.6f, 2.8f, 2.2f };
     t.gears[1] = { {162.0f, 174.0f}, 13.0f, -3.6f, 2.8f, 2.2f };
-
-    t.hasUpperFlipper = true;
-    t.upperFlipper = { {218.0f, 224.0f}, 30.0f, -0.42f, 0.56f, true };
 
     t.spinner = { {218.0f, 110.0f}, 10.0f, 5.0f };
     t.rampCount = 1;
@@ -239,16 +259,12 @@ TableDef buildClockworkFoundryTable() {
 
 TableDef buildNeonCasinoTable() {
     TableDef t = detail::makeBaseCabinetCore(BiomeId::NeonCasino, "NEON CASINO");
-    detail::addSidePocket(t, false, 196.0f, HoleKind::Shop, true);
+    detail::addSidePocket(t, false, 194.0f, HoleKind::Shop, true);
     detail::addTopRightPocket(t, HoleKind::Multiball, true);
 
     t.walls[t.wallCount].count = 4;
     t.walls[t.wallCount].pts[0] = {232.0f, 162.0f}; t.walls[t.wallCount].pts[1] = {222.0f, 170.0f};
     t.walls[t.wallCount].pts[2] = {216.0f, 224.0f}; t.walls[t.wallCount].pts[3] = {232.0f, 236.0f};
-    ++t.wallCount;
-    t.walls[t.wallCount].count = 3;
-    t.walls[t.wallCount].pts[0] = {6.0f, 224.0f}; t.walls[t.wallCount].pts[1] = {16.0f, 238.0f};
-    t.walls[t.wallCount].pts[2] = {6.0f, 250.0f};
     ++t.wallCount;
 
     t.dropTargetCount = 3;
@@ -323,7 +339,7 @@ TableDef buildVoidObservatoryTable() {
     r.pts[8] = {82.0f, 238.0f};  r.pts[9] = {40.5f, 276.0f};
 
     t.socketCount = 6;
-    t.sockets[0] = {54.0f, 160.0f};  t.sockets[1] = {184.0f, 150.0f};
+    t.sockets[0] = {46.0f, 178.0f};  t.sockets[1] = {184.0f, 114.0f};
     t.sockets[2] = {74.0f, 224.0f};  t.sockets[3] = {119.0f, 232.0f};
     t.sockets[4] = {162.0f, 224.0f}; t.sockets[5] = {119.0f, 272.0f};
     detail::setStandardLeds(t, {218.0f, 144.0f}, {18.0f, 134.0f});
@@ -332,3 +348,4 @@ TableDef buildVoidObservatoryTable() {
 
 } // namespace detail
 } // namespace data
+

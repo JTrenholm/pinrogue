@@ -15,9 +15,8 @@ TableDef buildCosmicCoreTable() {
     t.walls[t.wallCount].pts[0] = {232.0f, 142.0f}; t.walls[t.wallCount].pts[1] = {222.0f, 150.0f};
     t.walls[t.wallCount].pts[2] = {216.0f, 200.0f}; t.walls[t.wallCount].pts[3] = {232.0f, 212.0f};
     ++t.wallCount;
-    t.walls[t.wallCount].count = 2;
-    t.walls[t.wallCount].pts[0] = {6.0f, 192.0f}; t.walls[t.wallCount].pts[1] = {18.0f, 212.0f};
-    ++t.wallCount;
+
+    addUpperFlipperWithGuide(t, false, 218.0f, 30.0f);
 
     t.dropTargetCount = 3;
     t.dropTargets[0] = { {214.0f, 152.0f}, 3.5f, 8.0f, 0.10f, {-0.995f, -0.10f} };
@@ -30,9 +29,6 @@ TableDef buildCosmicCoreTable() {
 
     t.gearCount = 1;
     t.gears[0] = { {119.0f, 164.0f}, 13.0f, 4.2f, 2.8f, 2.2f };
-
-    t.hasUpperFlipper = true;
-    t.upperFlipper = { {22.0f, 218.0f}, 30.0f, 0.42f, -0.56f, false };
 
     t.hasWarpPair = true;
     t.warpA = {202.0f, 224.0f};
@@ -61,11 +57,10 @@ TableDef buildSunkenReactorTable() {
 
     t.walls[t.wallCount].count = 4;
     t.walls[t.wallCount].pts[0] = {6.0f, 136.0f};  t.walls[t.wallCount].pts[1] = {16.0f, 144.0f};
-    t.walls[t.wallCount].pts[2] = {20.0f, 192.0f}; t.walls[t.wallCount].pts[3] = {6.0f, 200.0f};
+    t.walls[t.wallCount].pts[2] = {20.0f, 196.0f}; t.walls[t.wallCount].pts[3] = {17.0f, 209.8f};
     ++t.wallCount;
-    t.walls[t.wallCount].count = 2;
-    t.walls[t.wallCount].pts[0] = {6.0f, 198.0f};  t.walls[t.wallCount].pts[1] = {18.0f, 210.0f};
-    ++t.wallCount;
+
+    addUpperFlipperWithGuide(t, false, 216.0f, 30.0f);
 
     t.dropTargetCount = 3;
     t.dropTargets[0] = { {20.0f, 150.0f}, 3.5f, 8.0f, -0.08f, {0.997f, -0.08f} };
@@ -78,9 +73,6 @@ TableDef buildSunkenReactorTable() {
 
     t.gearCount = 1;
     t.gears[0] = { {119.0f, 164.0f}, 13.0f, 3.8f, 2.4f, 2.2f };
-
-    t.hasUpperFlipper = true;
-    t.upperFlipper = { {22.0f, 214.0f}, 30.0f, 0.42f, -0.56f, false };
 
     t.spinner = { {18.0f, 108.0f}, 10.0f, 5.0f };
     t.rampCount = 1;
@@ -96,16 +88,16 @@ TableDef buildSunkenReactorTable() {
 
 TableDef buildObsidianVaultTable() {
     TableDef t = makeBaseCabinetCore(BiomeId::ObsidianVault, "OBSIDIAN VAULT");
-    // Top-Center Vault Hole guarded by 3 horizontal Drop Targets
+    // Steep 25-deg peaked top-center Vault roof + staggered bumpers (prevents horizontal trap)
     t.walls[t.wallCount].count = 5;
     t.walls[t.wallCount].pts[0] = {98.0f, 114.0f}; t.walls[t.wallCount].pts[1] = {98.0f, 88.0f};
-    t.walls[t.wallCount].pts[2] = {119.0f, 82.0f}; t.walls[t.wallCount].pts[3] = {140.0f, 88.0f};
+    t.walls[t.wallCount].pts[2] = {119.0f, 78.0f}; t.walls[t.wallCount].pts[3] = {140.0f, 88.0f};
     t.walls[t.wallCount].pts[4] = {140.0f, 114.0f};
     ++t.wallCount;
     t.posts[t.postCount++] = { {98.0f, 114.0f}, 2.0f, true };
     t.posts[t.postCount++] = { {140.0f, 114.0f}, 2.0f, true };
-    t.holes[t.holeCount++] = { {119.0f, 98.0f}, 8.5f, HoleKind::Shop, 2.6f, 12.5f,
-                               {102.0f, 114.0f}, {136.0f, 114.0f}, true };
+    t.holes[t.holeCount++] = { {119.0f, 98.0f}, 8.5f, HoleKind::Shop, 3.2f, 12.2f,
+                               {102.0f, 112.0f}, {136.0f, 116.0f}, true };
     addSidePocket(t, true, 198.0f, HoleKind::Multiball, true);
 
     t.dropTargetCount = 3;
@@ -114,8 +106,8 @@ TableDef buildObsidianVaultTable() {
     t.dropTargets[2] = { {137.0f, 124.0f}, 3.5f, 7.5f, 1.5708f, {0.0f, 1.0f} };
 
     t.bumperCount = 2;
-    t.bumpers[0] = { {64.0f, 152.0f}, 13.0f, true };
-    t.bumpers[1] = { {174.0f, 152.0f}, 13.0f, true };
+    t.bumpers[0] = { {64.0f, 146.0f}, 13.0f, true };
+    t.bumpers[1] = { {174.0f, 158.0f}, 13.0f, true };
 
     t.spinner = { {218.0f, 112.0f}, 10.0f, 5.0f };
     t.rampCount = 1;
@@ -156,7 +148,7 @@ TableDef buildPlagueWarrenTable() {
     setCryptRightRamp(t.ramps[0]);
 
     t.socketCount = 6;
-    t.sockets[0] = {52.0f, 148.0f};  t.sockets[1] = {184.0f, 106.0f};
+    t.sockets[0] = {52.0f, 148.0f};  t.sockets[1] = {48.0f, 104.0f};
     t.sockets[2] = {74.0f, 212.0f};  t.sockets[3] = {119.0f, 216.0f};
     t.sockets[4] = {164.0f, 218.0f}; t.sockets[5] = {119.0f, 268.0f};
     setStandardLeds(t, {220.0f, 144.0f}, {18.0f, 144.0f});
@@ -167,13 +159,13 @@ TableDef buildFrostSpireTable() {
     TableDef t = makeBaseCabinetCore(BiomeId::FrostSpire, "FROST SPIRE");
     t.baseGravityScale = 0.90f;
     addTopLeftPocket(t, HoleKind::Shop, true);
-    addSidePocket(t, true, 216.0f, HoleKind::Multiball, true);
+    addSidePocket(t, true, 202.0f, HoleKind::Multiball, true);
 
     t.walls[t.wallCount].count = 2;
-    t.walls[t.wallCount].pts[0] = {52.0f, 102.0f};  t.walls[t.wallCount].pts[1] = {72.0f, 118.0f};
+    t.walls[t.wallCount].pts[0] = {62.0f, 114.0f};  t.walls[t.wallCount].pts[1] = {80.0f, 128.0f};
     ++t.wallCount;
     t.walls[t.wallCount].count = 2;
-    t.walls[t.wallCount].pts[0] = {186.0f, 102.0f}; t.walls[t.wallCount].pts[1] = {166.0f, 118.0f};
+    t.walls[t.wallCount].pts[0] = {176.0f, 114.0f}; t.walls[t.wallCount].pts[1] = {158.0f, 128.0f};
     ++t.wallCount;
     t.walls[t.wallCount].count = 4;
     t.walls[t.wallCount].pts[0] = {6.0f, 194.0f};   t.walls[t.wallCount].pts[1] = {16.0f, 202.0f};
@@ -209,7 +201,7 @@ TableDef buildFrostSpireTable() {
     r.pts[8] = {48.0f, 250.0f};  r.pts[9] = {40.5f, 276.0f};
 
     t.socketCount = 6;
-    t.sockets[0] = {60.0f, 138.0f};  t.sockets[1] = {178.0f, 138.0f};
+    t.sockets[0] = {54.0f, 148.0f};  t.sockets[1] = {184.0f, 148.0f};
     t.sockets[2] = {74.0f, 214.0f};  t.sockets[3] = {119.0f, 212.0f};
     t.sockets[4] = {164.0f, 214.0f}; t.sockets[5] = {119.0f, 268.0f};
     setStandardLeds(t, {218.0f, 142.0f}, {18.0f, 150.0f});
@@ -223,11 +215,10 @@ TableDef buildEmberFurnaceTable() {
 
     t.walls[t.wallCount].count = 4;
     t.walls[t.wallCount].pts[0] = {232.0f, 142.0f}; t.walls[t.wallCount].pts[1] = {222.0f, 150.0f};
-    t.walls[t.wallCount].pts[2] = {216.0f, 198.0f}; t.walls[t.wallCount].pts[3] = {232.0f, 210.0f};
+    t.walls[t.wallCount].pts[2] = {216.0f, 198.0f}; t.walls[t.wallCount].pts[3] = {221.0f, 217.8f};
     ++t.wallCount;
-    t.walls[t.wallCount].count = 2;
-    t.walls[t.wallCount].pts[0] = {232.0f, 206.0f}; t.walls[t.wallCount].pts[1] = {220.0f, 218.0f};
-    ++t.wallCount;
+
+    addUpperFlipperWithGuide(t, true, 224.0f, 30.0f);
 
     t.dropTargetCount = 3;
     t.dropTargets[0] = { {214.0f, 154.0f}, 3.5f, 7.5f, 0.10f, {-0.995f, -0.10f} };
@@ -241,9 +232,6 @@ TableDef buildEmberFurnaceTable() {
     t.gearCount = 2;
     t.gears[0] = { {74.0f, 166.0f}, 13.0f, 3.8f, 2.6f, 2.2f };
     t.gears[1] = { {164.0f, 166.0f}, 13.0f, -3.8f, 2.6f, 2.2f };
-
-    t.hasUpperFlipper = true;
-    t.upperFlipper = { {216.0f, 222.0f}, 30.0f, -0.42f, 0.56f, true };
 
     t.spinner = { {18.0f, 150.0f}, 10.0f, 5.0f };
     t.rampCount = 2;
@@ -262,3 +250,4 @@ TableDef buildEmberFurnaceTable() {
 
 } // namespace detail
 } // namespace data
+

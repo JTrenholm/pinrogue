@@ -22,58 +22,49 @@ RunChallengeSnapshot GameState::buildChallengeSnapshot() const {
     RunChallengeSnapshot snap{};
     snap.runMultiballs = r.runMultiballs;
     snap.runSacrifices = r.runDivesUsed;
-    int cursed = 0;
-    for (int i = 0; i < r.relicCount; ++i) {
-        if (const auto* d = data::findItemById(r.relicIds[i])) {
-            if (d->kind == data::ItemKind::CursedRelic || d->rarity == data::ItemRarity::Cursed) ++cursed;
-        }
-    }
-    for (int i = 0; i < r.handCardCount; ++i) {
-        if (const auto* d = data::findItemById(r.handCardIds[i])) {
-            if (d->rarity == data::ItemRarity::Cursed) ++cursed;
-        }
-    }
-    snap.runCursedRelics = cursed;
+    snap.runCursedRelics = countCursedItems(r);
     snap.runSynergyTier4 = r.runSynergyTier4Hit;
+    snap.runNoCardActCleared = r.runActNoCardCleared;
+    snap.runHardBossWith3Curses = runHardBossWith3Curses_;
     return snap;
 }
 
 void GameState::checkChallengesAndPersist() {
-    if (!slot_) return;
+    if (!slot_ || freePlayActive_) return;
     if (evaluateChallenges(*slot_, buildChallengeSnapshot(), toasts_)) {
         persistCheckpoint();
     }
 }
 
-void GameState::addChargeAll(float delta) {
-    const int count = run().handCardCount;
-    for (int i = 0; i < count && i < data::kMaxHandCards; ++i) {
-        handCharge01_[i] = std::min(1.0f, handCharge01_[i] + delta);
+void GameState::addChargeAll(float delta, const PinballWorld& world) {
+    const ActiveRunSave& r = run();
+    const RunComputedStats st = computeStats(world);
+    const int count = std::min<int>(r.handCardCount, data::kMaxHandCards);
+    for (int i = 0; i < count; ++i) {
+        const float mk2 = ((r.handCardUpgradedMask & (1u << i)) != 0u) ? 1.18f : 1.0f;
+        handCharge01_[i] = std::min(1.0f, handCharge01_[i] + delta * st.chargeRateMult * mk2);
     }
 }
 
-void GameState::addXp(int rawXp) {
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
-    const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
-    float mult = mut.xpMult;
+void GameState::addXp(int rawXp, const PinballWorld& world) {
+    if (rawXp <= 0) return;
+    ActiveRunSave& r = mutRun();
+    float mult = computeStats(world).xpMult;
     if (phase() == RunPhase::PrepBalls && r.dread01 >= 0.50f) mult *= 0.70f;
     if (overclockActive_) mult *= 2.0f;
-    if (slot_) mult *= (1.0f + 0.08f * static_cast<float>(slot_->metaLevels[0]));
     r.xp += std::max(1, static_cast<int>(std::lround(static_cast<float>(rawXp) * mult)));
 }
 
-void GameState::addCoins(int rawCoins) {
+void GameState::addCoins(int rawCoins, const PinballWorld& world) {
     if (rawCoins <= 0) return;
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
-    const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
-    const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
-    float mult = mut.coinMult * starter.coinYieldMult;
-    if (slot_) mult *= (1.0f + 0.08f * static_cast<float>(slot_->metaLevels[1]));
+    ActiveRunSave& r = mutRun();
+    const float mult = computeStats(world).coinMult;
     r.coins += std::max(1, static_cast<int>(std::lround(static_cast<float>(rawCoins) * mult)));
-    if (slot_ && r.coins > slot_->maxCoinsHeld) {
+    if (slot_ && !freePlayActive_ && r.coins > slot_->maxCoinsHeld) {
         const int32_t prev = slot_->maxCoinsHeld;
         slot_->maxCoinsHeld = r.coins;
-        if ((prev < 250 && r.coins >= 250) || (prev < 450 && r.coins >= 450)) {
+        if ((prev < 500 && r.coins >= 500) || (prev < 600 && r.coins >= 600) ||
+            (prev < 750 && r.coins >= 750) || (prev < 1000 && r.coins >= 1000)) {
             checkChallengesAndPersist();
         }
     }
@@ -83,19 +74,23 @@ cfg::TuningConfig GameState::effectiveTuning(const cfg::TuningConfig& base, cons
     const ActiveRunSave& r = run();
     const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
     const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
+    const RunComputedStats st = computeStats(world);
 
     cfg::TuningConfig t = base;
-    t.gravityMps2 = base.gravityMps2 * mut.gravityScale * starter.gravityScale * world.table().baseGravityScale;
+    t.gravityMps2 = base.gravityMps2 * mut.gravityScale * starter.gravityScale *
+                    world.table().baseGravityScale * st.gravityScale * gamblerGravMult_;
+    if (floatTimer_ > 0.0f) t.gravityMps2 *= 0.55f;
     t.bumperImpulseNs = base.bumperImpulseNs * mut.bumperImpulseScale;
     t.ballRestitution = std::max(0.20f, std::min(0.85f, base.ballRestitution + starter.restitutionDelta));
     t.ballFriction = base.ballFriction * starter.frictionScale;
+    t.ballMaxSpeedMps = base.ballMaxSpeedMps * st.ballSpeedScale;
     if (phase() == RunPhase::BossBattle) {
         t.ballSaveSec = 3.0f;
     } else if (slot_) {
         t.ballSaveSec = base.ballSaveSec + 1.5f * static_cast<float>(slot_->metaLevels[2]);
     }
     if (overclockActive_) {
-        t.ballMaxSpeedMps = base.ballMaxSpeedMps * 1.40f;
+        t.ballMaxSpeedMps *= 1.40f;
         t.bumperImpulseNs *= 1.15f;
     }
     if (voltTimer_ > 0.0f) {
@@ -113,131 +108,114 @@ void GameState::applyPhysicsModifiers(PinballWorld& world, const cfg::TuningConf
                                       const BossSystem& boss) {
     const ActiveRunSave& r = run();
     const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
-    const SynergyCounts syn = synergies();
+    const RunComputedStats st = computeStats(world);
 
     world.applyTuning(effectiveTuning(baseTuning, world));
 
-    float flipScale = hasRelicOp(data::EffectOp::GlassFlippersCrit) ? 0.75f : 1.0f;
-    if (phase() == RunPhase::BossBattle) flipScale *= boss.flipperSpeedScale();
+    float flipScale = st.flipperPowerScale;
+    if (phase() == RunPhase::BossBattle && boss.hasActiveBossHull()) flipScale *= boss.flipperSpeedScale();
     world.setFlipperSpeedScale(flipScale);
 
-    float decayScale = (2.6f / 3.2f) * starter.comboWindowScale * ((syn.volt >= 2) ? 1.54f : 1.0f);
-    world.setComboDecayScale(decayScale);
+    world.setComboDecayScale((2.6f / 3.2f) * st.comboWindowMult);
 
-    float densityScale = starter.densityScale * (hasRelicOp(data::EffectOp::LeadCoreHeavy) ? 1.35f : 1.0f);
-    world.setBallDensityScale(densityScale);
+    bool heavy = false;
+    for (int i = 0; i < r.relicCount; ++i) {
+        if (const auto* d = data::findItemById(r.relicIds[i])) {
+            if (d->op == data::EffectOp::LeadCoreHeavy) { heavy = true; break; }
+        }
+    }
+    world.setBallDensityScale(starter.densityScale * (heavy ? 1.35f : 1.0f));
 }
 
 void GameState::stepMountedSockets(float dtSec, PinballWorld& world, BossSystem& boss,
-                                   BossStepResult& bossAccum, EventBus& bus) {
+                                   BossStepResult& bossAccum, EventBus& bus, Rng& rng) {
     const ActiveRunSave& r = run();
     const auto& table = world.table();
+    const RunComputedStats st = computeStats(world);
+    ItemActionContext ctx = makeActionCtx(world, boss, bossAccum, bus, rng, st);
+
     for (int s = 0; s < cfg::kMaxSockets && s < table.socketCount; ++s) {
         socketCooldowns_[s] = std::max(0.0f, socketCooldowns_[s] - dtSec);
         socketFlash_[s] = std::max(0.0f, socketFlash_[s] - dtSec);
         const auto pk = static_cast<data::TablePieceKind>(r.socketPieces[s]);
         if (pk == data::TablePieceKind::None || socketCooldowns_[s] > 0.0f) continue;
 
-        const float sx = table.sockets[s].x;
-        const float sy = table.sockets[s].y;
-        const float range = (pk == data::TablePieceKind::GravWell) ? 24.0f : 15.0f;
+        const float sx = table.sockets[s].x, sy = table.sockets[s].y;
+        const float range = (pk == data::TablePieceKind::GravWell || pk == data::TablePieceKind::Singularity) ? 24.0f : 15.0f;
         for (int b = 0; b < world.maxBalls(); ++b) {
             const BallSnapshot& ball = world.ball(b);
             if (!ball.active || !ball.inPlayfield || ball.captured || ball.onRail || ball.rescuing) continue;
             if (std::hypot(ball.xPx - sx, ball.yPx - sy) > range) continue;
-
-            socketFlash_[s] = 0.25f;
-            if (pk == data::TablePieceKind::TeslaCoil) {
-                socketCooldowns_[s] = 0.70f;
-                addXp(8);
-                bus.push({EventType::SpinnerTick, sx, sy, 1.0f, 1, 2});
-                if (phase() == RunPhase::BossBattle && boss.isActive()) {
-                    bossAccum.bossDamageDealt += boss.dealExternalDamage(18, sx, sy, 0x1u, bus);
-                }
-            } else if (pk == data::TablePieceKind::RailBooster) {
-                socketCooldowns_[s] = 0.65f;
-                const float spd = std::hypot(ball.vxPx, ball.vyPx);
-                const float nx = (spd > 10.0f) ? (ball.vxPx / spd) : 0.0f;
-                const float ny = (spd > 10.0f) ? (ball.vyPx / spd) : -1.0f;
-                world.boostBallVelocity(b, nx, ny, 1.5f, 0.95f);
-                addXp(5);
-                bus.push({EventType::UiClick, sx, sy, 0.9f, s, 3});
-            } else if (pk == data::TablePieceKind::ChainSpinner) {
-                socketCooldowns_[s] = 0.65f;
-                world.addCombo(1, 2.6f);
-                addXp(6);
-                addCoins(3);
-                addChargeAll(0.04f);
-                bus.push({EventType::SpinnerTick, sx, sy, 1.0f, 1, 0});
-            } else if (pk == data::TablePieceKind::Sawblade) {
-                socketCooldowns_[s] = 0.55f;
-                addXp(10);
-                bus.push({EventType::BarrierHit, sx, sy, 0.95f, s, 0});
-                if (phase() == RunPhase::BossBattle && boss.isActive()) {
-                    const int spdBonus = static_cast<int>(std::hypot(ball.vxPx, ball.vyPx) * 0.03f);
-                    bossAccum.bossDamageDealt += boss.dealExternalDamage(20 + spdBonus, sx, sy, 0x2u, bus);
-                    boss.shockNearestMinion(12, sx, sy, bus, bossAccum);
-                }
-            } else if (pk == data::TablePieceKind::GravWell) {
-                socketCooldowns_[s] = 0.45f;
-                const float dx = table.centerlineX - ball.xPx;
-                const float dy = -28.0f;
-                const float len = std::max(1.0f, std::hypot(dx, dy));
-                world.boostBallVelocity(b, dx / len, dy / len, 2.2f, 0.95f);
-                addXp(4);
-                bus.push({EventType::UiClick, sx, sy, 0.85f, s, 3});
-            } else if (pk == data::TablePieceKind::CoinMint) {
-                socketCooldowns_[s] = 0.70f;
-                addCoins(6);
-                addXp(4);
-                bus.push({EventType::UiClick, sx, sy, 0.85f, s, 2});
-            }
+            triggerSocketPiece(s, pk, b, true, ctx);
             break;
         }
     }
+    stepAutoSockets(dtSec, ctx);
 }
 
 void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
                          const cfg::TuningConfig& baseTuning, EventBus& bus, Rng& rng) {
     if (!isPlayablePhase()) return;
+    if (freePlayActive_) {
+        world.applyTuning(effectiveTuning(baseTuning, world));
+        stepFreePlay(world, bus, rng);
+        return;
+    }
 
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     voltTimer_ = std::max(0.0f, voltTimer_ - dtSec);
     magnetTimer_ = std::max(0.0f, magnetTimer_ - dtSec);
+    bulletTimeTimer_ = std::max(0.0f, bulletTimeTimer_ - dtSec);
+    floatTimer_ = std::max(0.0f, floatTimer_ - dtSec);
+    plasmaAoeCd_ = std::max(0.0f, plasmaAoeCd_ - dtSec);
+    flipProcCd_ = std::max(0.0f, flipProcCd_ - dtSec);
+    bossHitProcCd_ = std::max(0.0f, bossHitProcCd_ - dtSec);
     if (skillChainTimer_ > 0.0f) {
         skillChainTimer_ = std::max(0.0f, skillChainTimer_ - dtSec);
         if (skillChainTimer_ == 0.0f) skillChainStage_ = 0;
     }
 
+    const int curPlayBalls = world.inPlayfieldBallCount();
     const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
-    if (starter.spawnsMiniCompanion && !twinCompanionSpawned_ && world.inPlayfieldBallCount() > 0 &&
+    if (curPlayBalls > prevInPlayfieldBalls_) {
+        antimatterPhaseReady_ = true;
+        if (starter.gimmick == data::BallGimmick::GamblerLaunchRoll) {
+            gamblerGravMult_ = rng.rangeFloat(0.88f, 1.12f);
+            gamblerDmgMult_ = rng.rangeFloat(0.90f, 1.35f);
+            gamblerCoinMult_ = rng.rangeFloat(0.95f, 1.40f);
+            setStatus("GAMBLER ROLL: %.2FX DMG!", gamblerDmgMult_);
+        }
+    }
+    prevInPlayfieldBalls_ = curPlayBalls;
+
+    if (starter.spawnsMiniCompanion && !twinCompanionSpawned_ && curPlayBalls > 0 &&
         world.activeBallCount() < cfg::kMaxBalls) {
         twinCompanionSpawned_ = true;
         world.spawnPlayfieldBall(119.0f, 108.0f, 2.2f, 5.2f, BallType::Mini, false);
     }
 
-    if (world.inPlayfieldBallCount() > 0) {
+    if (curPlayBalls > 0) {
         if (starter.holdDrainCoinsPerSec > 0) {
             gildedHoldTimer_ += dtSec;
-            if (gildedHoldTimer_ >= 1.0f) {
-                gildedHoldTimer_ -= 1.0f;
-                addCoins(starter.holdDrainCoinsPerSec);
+            if (gildedHoldTimer_ >= 1.0f) { gildedHoldTimer_ -= 1.0f; addCoins(starter.holdDrainCoinsPerSec, world); }
+        }
+        bool hasDebt = false;
+        for (int i = 0; i < r.relicCount; ++i) {
+            if (const auto* d = data::findItemById(r.relicIds[i])) {
+                if (d->op == data::EffectOp::DebtCollectorTax) { hasDebt = true; break; }
             }
         }
-        if (hasRelicOp(data::EffectOp::DebtCollectorTax)) {
+        if (hasDebt) {
             debtTaxTimer_ += dtSec;
-            if (debtTaxTimer_ >= 10.0f) {
-                debtTaxTimer_ -= 10.0f;
-                r.coins = std::max<int32_t>(0, r.coins - 5);
-            }
+            if (debtTaxTimer_ >= 10.0f) { debtTaxTimer_ -= 10.0f; r.coins = std::max<int32_t>(0, r.coins - 4); }
         }
     }
 
-    if (phase() == RunPhase::PrepBalls && world.inPlayfieldBallCount() > 0 && !world.isBallSaveRescuing()) {
-        const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
+    const RunComputedStats st = computeStats(world);
+    if (phase() == RunPhase::PrepBalls && curPlayBalls > 0 && !world.isBallSaveRescuing()) {
         const int actIdx = std::max<int>(0, (static_cast<int>(r.floorNum) - 1) / 4);
         const float actMult = (1.0f + 0.10f * static_cast<float>(actIdx)) * (isHardMode() ? 1.25f : 1.0f);
-        r.dread01 = std::min(1.0f, r.dread01 + (dtSec / 75.0f) * mut.dreadRateMult * actMult);
+        r.dread01 = std::min(1.0f, r.dread01 + (dtSec / 75.0f) * st.dreadRateMult * actMult);
         if (r.dread01 >= 1.0f) {
             world.setKickbackArmed(false);
             enterBossBattle(world, boss, true, bus);
@@ -248,12 +226,38 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
     applyPhysicsModifiers(world, baseTuning, boss);
 
     BossStepResult bossAccum{};
-    stepMountedSockets(dtSec, world, boss, bossAccum, bus);
+    stepMountedSockets(dtSec, world, boss, bossAccum, bus, rng);
+    ItemActionContext gCtx = makeActionCtx(world, boss, bossAccum, bus, rng, st);
+    applyBallGimmickStep(dtSec, gCtx);
     processPlayEvents(world, boss, bossAccum, bus, rng);
 
-    if (phase() == RunPhase::BossBattle) {
-        if (!boss.isPortalOpen()) bossFightSec_ += dtSec;
-        const BossStepResult res = boss.update(dtSec, world, buildBossDamageModifiers(world), bus, rng);
+    if (isNonBossEncounterActive()) {
+        const auto kind = activeEncounterKind();
+        if (kind == data::FloorEncounterKind::SurvivalGauntlet && curPlayBalls > 0) {
+            encTimerSec_ = std::max(0.0f, encTimerSec_ - dtSec);
+            r.dread01 = std::min(0.99f, 1.0f - encTimerSec_ / 45.0f);
+            encSpawnTimer_ -= dtSec; encMortarTimer_ -= dtSec;
+            if (encSpawnTimer_ <= 0.0f) {
+                encSpawnTimer_ = 6.5f;
+                boss.spawnEncounterMinion(rng.chance(0.5f) ? 68.0f : 170.0f, 160.0f, rng.rangeFloat(-48.0f, 48.0f), 26.0f);
+            }
+            if (encMortarTimer_ <= 0.0f) {
+                encMortarTimer_ = 5.0f;
+                boss.spawnEncounterMortar(rng.rangeFloat(68.0f, 170.0f), 92.0f, rng.rangeFloat(-18.0f, 18.0f), 54.0f);
+            }
+            if (encTimerSec_ <= 0.0f) { completeEncounterVictory(world, boss, bus, rng); return; }
+        } else if (kind == data::FloorEncounterKind::MinionSiege && curPlayBalls > 0) {
+            encSpawnTimer_ -= dtSec;
+            if (encSpawnTimer_ <= 0.0f) {
+                encSpawnTimer_ = 2.8f;
+                boss.spawnEncounterMinion(rng.rangeFloat(62.0f, 176.0f), 130.0f, rng.rangeFloat(-50.0f, 50.0f), 26.0f);
+            }
+        }
+    }
+
+    if (phase() == RunPhase::BossBattle && boss.isActive()) {
+        if (boss.hasActiveBossHull() && !boss.isPortalOpen()) bossFightSec_ += dtSec;
+        const BossStepResult res = boss.update(dtSec * physicsTimeScale(), world, buildBossDamageModifiers(world), bus, rng);
         bossAccum.bossDamageDealt += res.bossDamageDealt;
         bossAccum.coinsEarned += res.coinsEarned;
         bossAccum.xpEarned += res.xpEarned;
@@ -261,22 +265,43 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
         bossAccum.minionsKilled += res.minionsKilled;
         bossAccum.cardShardsEarned += res.cardShardsEarned;
         bossAccum.maxSingleHit = std::max(bossAccum.maxSingleHit, res.maxSingleHit);
-        if (res.waveClearedNow) {
-            setStatus("WAVE %d/%d: %s!", boss.wave(), boss.maxWaves(), boss.waveTitle());
-        } else if (res.bossDefeatedNow || boss.isDefeated()) {
-            setStatus("PORTAL OPEN! ENTER OR WAIT");
-        }
+        if (res.coinsDrained > 0) r.coins = std::max<int32_t>(0, r.coins - res.coinsDrained);
+        if (res.extraCharge01 > 0.0f) addChargeAll(res.extraCharge01, world);
+        if (res.phasedBarrierNow) { antimatterPhaseReady_ = false; setStatus("ANTIMATTER PHASED!"); }
+        if (res.waveClearedNow) setStatus("WAVE %d/%d: %s!", boss.wave(), boss.maxWaves(), boss.waveTitle());
+        else if (res.bossDefeatedNow || boss.isDefeated()) setStatus("PORTAL OPEN! ENTER OR WAIT");
         if (res.portalEntered) {
-            r.runBossDamage += bossAccum.bossDamageDealt;
-            r.runMinionsKilled += bossAccum.minionsKilled;
+            r.runBossDamage += bossAccum.bossDamageDealt; r.runMinionsKilled += bossAccum.minionsKilled;
             if (slot_) {
                 slot_->barriersBroken += bossAccum.barriersBroken;
                 slot_->totalMinionsKilled += bossAccum.minionsKilled;
                 slot_->bestSingleHit = std::max<int32_t>(slot_->bestSingleHit, bossAccum.maxSingleHit);
             }
-            if (bossAccum.coinsEarned > 0) addCoins(bossAccum.coinsEarned);
-            completeBossVictory(boss, bus, rng);
+            if (bossAccum.coinsEarned > 0) addCoins(bossAccum.coinsEarned, world);
+            completeBossVictory(world, boss, bus, rng);
             return;
+        }
+    }
+
+    if (bossAccum.barriersBroken > 0) fireRelicTriggers(data::TriggerKind::OnBarrierBreak, 119.0f, 180.0f, gCtx);
+    if (bossAccum.minionsKilled > 0) {
+        if (activeEncounterKind() == data::FloorEncounterKind::MinionSiege) encMinionsDone_ += bossAccum.minionsKilled;
+        fireRelicTriggers(data::TriggerKind::OnMinionKill, 119.0f, 180.0f, gCtx);
+    }
+    if (bossAccum.bossDamageDealt > 0 && bossHitProcCd_ <= 0.0f) {
+        bossHitProcCd_ = 0.50f;
+        fireRelicTriggers(data::TriggerKind::OnBossHit, boss.xPx(), boss.yPx(), gCtx);
+    }
+
+    if (isNonBossEncounterActive()) {
+        const auto kind = activeEncounterKind();
+        if (kind == data::FloorEncounterKind::VaultHeist &&
+            encRampsDone_ >= encRampsGoal_ && encDropsDone_ >= encDropsGoal_ && encBumpersDone_ >= encBumpersGoal_) {
+            freeShopPickAvailable_ = true; addCoins(25 + 3 * r.floorNum, world);
+            completeEncounterVictory(world, boss, bus, rng); return;
+        }
+        if (kind == data::FloorEncounterKind::MinionSiege && encMinionsDone_ >= encMinionsGoal_) {
+            completeEncounterVictory(world, boss, bus, rng); return;
         }
     }
 
@@ -288,12 +313,12 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
             slot_->barriersBroken += bossAccum.barriersBroken;
             slot_->totalMinionsKilled += bossAccum.minionsKilled;
             slot_->bestSingleHit = std::max<int32_t>(slot_->bestSingleHit, bossAccum.maxSingleHit);
-            if (bossAccum.barriersBroken > 0 || bossAccum.minionsKilled > 0 || bossAccum.maxSingleHit >= 85) {
+            if (bossAccum.barriersBroken > 0 || bossAccum.minionsKilled > 0 || bossAccum.maxSingleHit >= 100) {
                 checkChallengesAndPersist();
             }
         }
-        if (bossAccum.xpEarned > 0) addXp(bossAccum.xpEarned);
-        if (bossAccum.coinsEarned > 0) addCoins(bossAccum.coinsEarned);
+        if (bossAccum.xpEarned > 0) addXp(bossAccum.xpEarned, world);
+        if (bossAccum.coinsEarned > 0) addCoins(bossAccum.coinsEarned, world);
         if (bossAccum.cardShardsEarned > 0) {
             cardShards_ += bossAccum.cardShardsEarned;
             while (cardShards_ >= 3) grantCardShardReward(bus, rng);
@@ -302,8 +327,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 
     if (world.activeBallCount() == 0 && !world.isBallSaveRescuing()) {
         tickDurations(data::ItemDuration::OneBall);
-        overclockActive_ = false;
-        twinCompanionSpawned_ = false;
+        overclockActive_ = false; twinCompanionSpawned_ = false;
         if (phase() == RunPhase::PrepBalls) {
             r.prepBallsLeft = std::max<int32_t>(0, r.prepBallsLeft - 1);
             if (r.prepBallsLeft > 0) {
@@ -311,22 +335,16 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
                 rollOffers(false, false, rng);
                 setStatus("LEVEL UP DRAFT! (%d LEFT)", static_cast<int>(r.prepBallsLeft));
                 snapshotLaunchCheckpoint();
-            } else {
-                enterBossBattle(world, boss, false, bus);
-            }
+            } else enterBossBattle(world, boss, false, bus);
         } else if (phase() == RunPhase::BossBattle && !boss.isPortalOpen()) {
             r.bossHullHearts = std::max<int32_t>(0, r.bossHullHearts - 1);
             r.runBossFlawless = 0;
-            bus.push({EventType::BallDrained, 119.0f, 300.0f, 1.4f,
-                      static_cast<int>(r.bossHullHearts), 1});
+            bus.push({EventType::BallDrained, 119.0f, 300.0f, 1.4f, static_cast<int>(r.bossHullHearts), 1});
             if (r.bossHullHearts > 0) {
                 world.spawnBallInShooter(primaryBallType());
-                setStatus("HULL BREACHED! %d/3 LEFT", static_cast<int>(r.bossHullHearts));
+                setStatus("HULL BREACHED! %d LEFT", static_cast<int>(r.bossHullHearts));
                 snapshotLaunchCheckpoint();
-            } else {
-                boss.reset();
-                handleRunDefeat();
-            }
+            } else { boss.reset(); handleRunDefeat(); }
         }
     }
 }

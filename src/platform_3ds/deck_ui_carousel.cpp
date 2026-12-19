@@ -10,7 +10,7 @@
 namespace plat {
 namespace {
 
-constexpr float kCardStepX = 78.0f;
+constexpr float kCardStepX = 84.0f;
 
 u32 colorForArch(data::Archetype arch) {
     switch (arch) {
@@ -30,8 +30,8 @@ CardPose evalCardPose(int idx, int focusedIdx, float scrollVal, float lift01,
     const float floatY = std::sin(animTimeSec * 2.6f + static_cast<float>(idx) * 1.15f) * 2.5f;
     const float rockRad = std::sin(animTimeSec * 2.1f + static_cast<float>(idx) * 1.35f) * 0.035f;
     const float recoilBoost = (idx == focusedIdx) ? (0.12f * recoil) : 0.0f;
-    const float sc = core::lerp(0.86f, 1.08f, lift01) + recoilBoost;
-    return { 160.0f + dist * kCardStepX + sxOff, 112.0f + floatY - 16.0f * lift01 + syOff, sc, rockRad };
+    const float sc = core::lerp(0.76f, 1.04f, lift01) + recoilBoost;
+    return { 160.0f + dist * kCardStepX + sxOff, 112.0f + floatY - 14.0f * lift01 + syOff, sc, rockRad };
 }
 
 const char* durationShort(data::ItemDuration d) {
@@ -41,6 +41,18 @@ const char* durationShort(data::ItemDuration d) {
 }
 
 } // namespace
+
+void DeckUi::scrollCarousel(int delta, const core::GameState& state, core::EventBus& bus) {
+    const int count = static_cast<int>(state.run().handCardCount);
+    if (count <= 1 || delta == 0) return;
+    const int next = std::max(0, std::min(count - 1, focusedCard_ + delta));
+    if (next == focusedCard_) return;
+    carouselScroll_.target = static_cast<float>(next);
+    focusedCard_ = next;
+    lastSnappedCard_ = next;
+    deckShake_ = std::max(deckShake_, 1.5f);
+    bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, next, 0});
+}
 
 bool DeckUi::castFocusedCard(core::GameState& state, core::PinballWorld& world,
                              core::BossSystem& boss, core::EventBus& bus, core::Rng& rng) {
@@ -65,18 +77,16 @@ void DeckUi::updateCarousel(bool touchDown, int tx, int ty, float dtSec,
     focusedCard_ = std::max(0, std::min(maxIdx, focusedCard_));
     carouselScroll_.target = std::max(0.0f, std::min(static_cast<float>(maxIdx), carouselScroll_.target));
 
-    prevBtn_.x = 6.0f; prevBtn_.y = 90.0f; prevBtn_.w = 24.0f; prevBtn_.h = 34.0f; prevBtn_.label = "<";
-    nextBtn_.x = 290.0f; nextBtn_.y = 90.0f; nextBtn_.w = 24.0f; nextBtn_.h = 34.0f; nextBtn_.label = ">";
+    prevBtn_.x = 4.0f; prevBtn_.y = 94.0f; prevBtn_.w = 20.0f; prevBtn_.h = 30.0f; prevBtn_.label = "<";
+    nextBtn_.x = 296.0f; nextBtn_.y = 94.0f; nextBtn_.w = 20.0f; nextBtn_.h = 30.0f; nextBtn_.label = ">";
     if (prevBtn_.update(touchDown, tx, ty, dtSec)) {
-        carouselScroll_.target = static_cast<float>(std::max(0, focusedCard_ - 1));
-        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        scrollCarousel(-1, state, bus);
     }
     if (nextBtn_.update(touchDown, tx, ty, dtSec)) {
-        carouselScroll_.target = static_cast<float>(std::min(maxIdx, focusedCard_ + 1));
-        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        scrollCarousel(1, state, bus);
     }
 
-    const bool inDeckArea = (tx >= 32 && tx < 288 && ty >= 28 && ty < 166);
+    const bool inDeckArea = (tx >= 28 && tx < 292 && ty >= 28 && ty < 166);
     if (touchDown) {
         if (!draggingCarousel_ && inDeckArea) {
             draggingCarousel_ = true;
@@ -199,33 +209,48 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
         const data::ItemDef* def = data::findItemById(r.handCardIds[i]);
         if (!def) continue;
 
+        const float dist = std::fabs(static_cast<float>(i) - carouselScroll_.value);
+        if (dist > 1.55f) continue;
+
         const CardPose pose = evalCardPose(i, focusedCard_, carouselScroll_.value,
                                            core::clamp01(cardFocus_[i].value),
                                            carouselTimeSec_, castRecoil_, sxOff, syOff);
-        if (pose.cx < -30.0f || pose.cx > 350.0f) continue;
 
         const float ch = state.handCharge01(i);
         const bool ready = inspectMode || (ch >= 0.999f);
         const u32 col = colorForArch(def->archetype);
         const float depth = 0.36f + static_cast<float>(k) * 0.06f;
         const bool isFocused = (i == focusedCard_);
+        const bool isMk2 = (r.handCardUpgradedMask & (1u << i)) != 0u;
         drawCardArt(gfx, *def, pose.cx, pose.cy, pose.sc, pose.rockRad, depth, ready, isFocused);
 
-        font.draw(def->cardTag, pose.cx, pose.cy + 16.0f * pose.sc, 1,
-                  ready ? pal::kWhiteHi : pal::kSteelLight, TextAlign::Center, depth + 0.02f);
-        if (inspectMode) {
-            font.draw(durationShort(def->duration), pose.cx, pose.cy + 28.0f * pose.sc, 1,
-                      isFocused ? pal::kGoldHi : col, TextAlign::Center, depth + 0.02f);
-            font.draw((def->archetype == data::Archetype::Volt) ? "VOLT"
-                    : ((def->archetype == data::Archetype::Swarm) ? "SWARM"
-                    : ((def->archetype == data::Archetype::Greed) ? "GREED" : "KINETIC")),
-                      pose.cx, pose.cy + 39.0f * pose.sc, 1, col, TextAlign::Center, depth + 0.02f);
-        } else {
-            font.drawf(pose.cx, pose.cy + 28.0f * pose.sc, 1,
-                       ready ? (isFocused ? pal::kGoldHi : col) : pal::kSteelMid,
-                       TextAlign::Center, depth + 0.02f, ready ? "READY!" : "%d%%", static_cast<int>(ch * 100.0f));
-            drawChargeBar(gfx, pose.cx - 34.0f * pose.sc, pose.cy + 40.0f * pose.sc,
-                          68.0f * pose.sc, 7.0f, ch, ready ? col : pal::kSteelMid, pal::kBgDeep, depth + 0.03f);
+        // Zero-text-spill rule: flank cards render frame + art icon + charge bar ONLY.
+        if (isFocused) {
+            if (isMk2) {
+                gfx.drawRectSolid(pose.cx + 14.0f * pose.sc, pose.cy - 49.0f * pose.sc,
+                                  24.0f, 10.0f, depth + 0.025f, pal::kGoldHi);
+                font.draw("MK2", pose.cx + 26.0f * pose.sc, pose.cy - 48.0f * pose.sc, 1,
+                          pal::kBgDeep, TextAlign::Center, depth + 0.03f);
+            }
+            font.draw(def->cardTag, pose.cx, pose.cy + 16.0f * pose.sc, 1,
+                      ready ? pal::kWhiteHi : pal::kSteelLight, TextAlign::Center, depth + 0.02f);
+            if (inspectMode) {
+                font.draw(durationShort(def->duration), pose.cx, pose.cy + 28.0f * pose.sc, 1,
+                          pal::kGoldHi, TextAlign::Center, depth + 0.02f);
+                font.draw((def->archetype == data::Archetype::Volt) ? "VOLT"
+                        : ((def->archetype == data::Archetype::Swarm) ? "SWARM"
+                        : ((def->archetype == data::Archetype::Greed) ? "GREED" : "KINETIC")),
+                          pose.cx, pose.cy + 39.0f * pose.sc, 1, col, TextAlign::Center, depth + 0.02f);
+            } else {
+                font.drawf(pose.cx, pose.cy + 28.0f * pose.sc, 1,
+                           ready ? pal::kGoldHi : pal::kSteelMid,
+                           TextAlign::Center, depth + 0.02f, ready ? "READY!" : "%d%%", static_cast<int>(ch * 100.0f));
+                drawChargeBar(gfx, pose.cx - 32.0f * pose.sc, pose.cy + 40.0f * pose.sc,
+                              64.0f * pose.sc, 7.0f, ch, ready ? col : pal::kSteelMid, pal::kBgDeep, depth + 0.03f);
+            }
+        } else if (!inspectMode) {
+            drawChargeBar(gfx, pose.cx - 28.0f * pose.sc, pose.cy + 39.0f * pose.sc,
+                          56.0f * pose.sc, 6.0f, ch, ready ? col : pal::kSteelMid, pal::kBgDeep, depth + 0.03f);
         }
     }
 

@@ -298,6 +298,7 @@ TableDef makeBaseCabinetCore(BiomeId id, const char* name);
 void addTopLeftPocket(TableDef& t, HoleKind kind, bool startsLocked = true);
 void addTopRightPocket(TableDef& t, HoleKind kind, bool startsLocked = true);
 void addSidePocket(TableDef& t, bool isRight, float centerY, HoleKind kind, bool startsLocked = true);
+void addUpperFlipperWithGuide(TableDef& t, bool isRight, float pivotY, float lengthPx = 30.0f);
 void setCryptRightRamp(WireformRampDef& r);
 void setLeftOrbitRamp(WireformRampDef& r, float entryX, float entryY, float minVy);
 void setStandardLeds(TableDef& t, Vec2 rampLed, Vec2 spinnerLed);
@@ -314,3 +315,4 @@ TableDef buildEmberFurnaceTable();
 } // namespace detail
 
 } // namespace data
+

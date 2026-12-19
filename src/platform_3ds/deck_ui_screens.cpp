@@ -1,13 +1,38 @@
 #include "platform_3ds/deck_ui.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 #include "data/constants.h"
+#include "content.h"
 #include "sprites.h"
 
 namespace plat {
 namespace {
+
+size_t cardFrameForDef(const data::ItemDef& def) {
+    if (def.hardOnly) return content_frame_card_apex_idx;
+    if (def.rarity == data::ItemRarity::Cursed) return content_frame_card_cursed_idx;
+    switch (def.archetype) {
+        case data::Archetype::Volt:    return content_frame_card_volt_idx;
+        case data::Archetype::Swarm:   return content_frame_card_swarm_idx;
+        case data::Archetype::Kinetic: return content_frame_card_kinetic_idx;
+        case data::Archetype::Greed:   return content_frame_card_greed_idx;
+        default:                       return content_frame_card_volt_idx;
+    }
+}
+
+u32 frameTintForDef(const data::ItemDef& def) {
+    if (def.rarity == data::ItemRarity::Cursed) return pal::kCrimsonHi;
+    switch (def.archetype) {
+        case data::Archetype::Volt:    return pal::kCyanBright;
+        case data::Archetype::Swarm:   return pal::kVioletBright;
+        case data::Archetype::Kinetic: return pal::kAmber;
+        case data::Archetype::Greed:   return pal::kGoldHi;
+        default:                       return pal::kSteelLight;
+    }
+}
 
 u32 colorForArchetype(data::Archetype arch) {
     switch (arch) {
@@ -37,15 +62,9 @@ const char* socketSlotName(int idx) {
 }
 
 const char* pieceLabel(data::TablePieceKind kind) {
-    switch (kind) {
-        case data::TablePieceKind::TeslaCoil:    return "TESLA";
-        case data::TablePieceKind::RailBooster:  return "BOOSTER";
-        case data::TablePieceKind::ChainSpinner: return "SPINNER";
-        case data::TablePieceKind::Sawblade:     return "SAWBLADE";
-        case data::TablePieceKind::GravWell:     return "GRAV WELL";
-        case data::TablePieceKind::CoinMint:     return "COIN MINT";
-        default:                                 return "EMPTY";
-    }
+    if (kind == data::TablePieceKind::None) return "EMPTY";
+    if (const auto* d = data::findItemByPieceKind(kind)) return d->cardTag;
+    return "PIECE";
 }
 
 void drawBtnPanel(const GfxEngine& gfx, const PixelFont& font, float x, float y, float w, float h,
@@ -55,6 +74,109 @@ void drawBtnPanel(const GfxEngine& gfx, const PixelFont& font, float x, float y,
 }
 
 } // namespace
+
+bool hasDedicatedCardSprite(const data::ItemDef& def, size_t& outSpriteIdx) {
+    switch (def.id) {
+        case 1: outSpriteIdx = sprites_card_volt_idx; return true;
+        case 2: outSpriteIdx = sprites_card_split_idx; return true;
+        case 3: outSpriteIdx = sprites_card_magnet_idx; return true;
+        case 4: outSpriteIdx = sprites_card_overclock_idx; return true;
+        case 5: outSpriteIdx = sprites_card_aegis_idx; return true;
+        case 6: outSpriteIdx = sprites_card_gold_burst_idx; return true;
+        case 7: outSpriteIdx = sprites_card_nova_idx; return true;
+        case 8: outSpriteIdx = sprites_card_turret_idx; return true;
+        case 9: outSpriteIdx = sprites_card_cursed_pact_idx; return true;
+        default: return false;
+    }
+}
+
+size_t itemIconSpriteForDef(const data::ItemDef& def) {
+    switch (def.id) {
+        case 1:  return sprites_item_arc_relay_idx;
+        case 2:  return sprites_item_twin_prism_idx;
+        case 3:  return sprites_item_magnet_coil_idx;
+        case 4:  return sprites_item_overclock_idx;
+        case 5:  return sprites_item_shield_cell_idx;
+        case 6:  return sprites_item_lucky_chip_idx;
+        case 7:  return sprites_item_nitro_plunger_idx;
+        case 8:  return sprites_helper_turret_idx;
+        case 9:  return sprites_item_blood_chalice_idx;
+        case 10: return sprites_piece_tesla_idx;
+        case 11: return sprites_piece_booster_idx;
+        case 12: return sprites_piece_spinner_idx;
+        case 13: return sprites_piece_sawblade_idx;
+        case 14: return sprites_piece_grav_well_idx;
+        case 15: return sprites_piece_coin_mint_idx;
+        case 20: return sprites_item_lead_core_idx;
+        case 21: return sprites_item_glass_flipper_idx;
+        case 22: return sprites_item_debt_ledger_idx;
+        case 30: return sprites_item_phoenix_core_idx;
+        case 31: return sprites_item_last_stand_idx;
+        case 32: return sprites_item_arc_relay_idx;
+        case 33: return sprites_item_coin_mint_idx;
+        case 34: return sprites_item_shatter_core_idx;
+        case 35: return sprites_helper_turret_idx;
+        default: return sprites_item_magnet_coil_idx;
+    }
+}
+
+void drawItemIcon(const GfxEngine& gfx, const data::ItemDef& def, float cx, float cy,
+                  float maxBoxPx, float depth) {
+    if (def.kind == data::ItemKind::TablePiece) {
+        const int16_t pc = data::pieceContentSpriteIdx(def.pieceKind);
+        if (pc >= 0) {
+            float w = 24.0f, h = 24.0f;
+            gfx.getContentSpriteSize(static_cast<size_t>(pc), w, h);
+            const float sc = std::min(maxBoxPx / std::max(1.0f, w), maxBoxPx / std::max(1.0f, h));
+            gfx.drawContentSpriteCentered(static_cast<size_t>(pc), cx, cy, depth, sc, sc);
+            return;
+        }
+    }
+    if (def.contentIconIdx >= 0) {
+        float w = 20.0f, h = 20.0f;
+        gfx.getContentSpriteSize(static_cast<size_t>(def.contentIconIdx), w, h);
+        const float sc = std::min(maxBoxPx / std::max(1.0f, w), maxBoxPx / std::max(1.0f, h));
+        gfx.drawContentSpriteCentered(static_cast<size_t>(def.contentIconIdx), cx, cy, depth, sc, sc);
+        return;
+    }
+    size_t sprIdx = 0;
+    if (!hasDedicatedCardSprite(def, sprIdx)) sprIdx = itemIconSpriteForDef(def);
+    float w = 24.0f, h = 24.0f;
+    gfx.getSpriteSize(sprIdx, w, h);
+    const float sc = std::min(maxBoxPx / std::max(1.0f, w), maxBoxPx / std::max(1.0f, h));
+    gfx.drawSpriteCentered(sprIdx, cx, cy, depth, sc, sc);
+}
+
+void drawCardArt(const GfxEngine& gfx, const data::ItemDef& def, float cx, float cy,
+                 float scale, float angleRad, float depth, bool ready, bool isFocused) {
+    const u32 archCol = frameTintForDef(def);
+    size_t cardSpr = 0;
+    if (def.contentIconIdx < 0 && hasDedicatedCardSprite(def, cardSpr)) {
+        if (isFocused) {
+            gfx.drawSpriteCentered(cardSpr, cx, cy, depth - 0.005f,
+                                   scale * 1.07f, scale * 1.07f, angleRad,
+                                   ready ? pal::kGoldHi : archCol, 1.0f);
+        }
+        gfx.drawSpriteCentered(cardSpr, cx, cy, depth, scale, scale, angleRad,
+                               ready ? 0xFFFFFFFFu : pal::kBgDeep, ready ? 0.0f : 0.48f);
+        return;
+    }
+    const size_t frameIdx = cardFrameForDef(def);
+    if (isFocused) {
+        gfx.drawContentSpriteCentered(frameIdx, cx, cy, depth - 0.005f,
+                                      scale * 1.07f, scale * 1.07f, angleRad,
+                                      ready ? pal::kGoldHi : archCol, 1.0f);
+    }
+    gfx.drawContentSpriteCentered(frameIdx, cx, cy, depth, scale, scale, angleRad,
+                                  ready ? 0xFFFFFFFFu : pal::kBgDeep, ready ? 0.0f : 0.48f);
+    if (def.contentIconIdx >= 0) {
+        const float ix = cx + std::sin(angleRad) * 18.0f * scale;
+        const float iy = cy - std::cos(angleRad) * 18.0f * scale;
+        gfx.drawContentSpriteCentered(static_cast<size_t>(def.contentIconIdx), ix, iy, depth + 0.01f,
+                                      2.0f * scale, 2.0f * scale, angleRad,
+                                      ready ? 0xFFFFFFFFu : pal::kBgDeep, ready ? 0.0f : 0.45f);
+    }
+}
 
 void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
                               const core::GameState& state, const char* title,
@@ -76,45 +198,42 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
         font.draw(subLine, 160.0f, 26.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
     }
 
-    for (int i = 0; i < 3; ++i) {
+    const int nOffers = state.offerCount();
+    const bool compact = (nOffers == 4);
+    for (int i = 0; i < nOffers; ++i) {
         const core::OfferSlot& off = state.offer(i);
         const TouchButton& b = offerBtns_[i];
         const float cx = b.x + b.w * 0.5f;
         drawNineSlice(gfx, off.sold ? sprites_panel_9slice_idx : sprites_panel_gold_9slice_idx,
-                      b.x, b.y, b.w, b.h, 8, 0.45f);
+                      b.x, b.y, b.w, b.h, compact ? 6 : 8, 0.45f);
         if (off.itemId == 0) {
-            font.draw("NONE", cx, b.y + 52.0f, 1, pal::kSteelMid, TextAlign::Center, 0.85f);
+            font.draw("NONE", cx, b.y + b.h * 0.45f, 1, pal::kSteelMid, TextAlign::Center, 0.85f);
             continue;
         }
         const data::ItemDef* def = data::findItemById(off.itemId);
         if (!def) continue;
         const u32 archCol = colorForArchetype(def->archetype);
-        size_t sprIdx = 0;
-        if (!hasDedicatedCardSprite(*def, sprIdx)) sprIdx = itemIconSpriteForDef(*def);
-        float sprW = 24.0f, sprH = 24.0f;
-        gfx.getSpriteSize(sprIdx, sprW, sprH);
-        const float iconScale = (sprH > 40.0f)
-            ? std::min(44.0f / std::max(1.0f, sprW), 42.0f / std::max(1.0f, sprH))
-            : std::min(1.35f, std::min(36.0f / std::max(1.0f, sprW), 36.0f / std::max(1.0f, sprH)));
-        gfx.drawSpriteCentered(sprIdx, cx, b.y + 29.0f, 0.55f, iconScale, iconScale);
-        font.draw(def->cardTag, cx, b.y + 55.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
-        font.draw(archShort(def->archetype), cx, b.y + 69.0f, 1, archCol, TextAlign::Center, 0.85f);
+        const float boxPx = compact ? 30.0f : 38.0f;
+        drawItemIcon(gfx, *def, cx, b.y + (compact ? 24.0f : 29.0f), boxPx, 0.55f);
+        font.draw(def->cardTag, cx, b.y + (compact ? 45.0f : 55.0f), 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
+        font.draw(archShort(def->archetype), cx, b.y + (compact ? 57.0f : 69.0f), 1, archCol, TextAlign::Center, 0.85f);
         font.draw((def->kind == data::ItemKind::TablePiece) ? "SOCKET"
                 : ((def->kind == data::ItemKind::ActiveCard) ? "CARD" : "RELIC"),
-                  cx, b.y + 83.0f, 1, pal::kSteelLight, TextAlign::Center, 0.85f);
+                  cx, b.y + (compact ? 69.0f : 83.0f), 1, pal::kSteelLight, TextAlign::Center, 0.85f);
 
+        const float priceY = b.y + (compact ? 84.0f : 102.0f);
         if (off.sold) {
-            font.draw("OWNED", cx, b.y + 102.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
-        } else if (isFree) {
-            font.draw("PICK!", cx, b.y + 102.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+            font.draw("OWNED", cx, priceY, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
+        } else if (isFree || off.cost == 0) {
+            font.draw(isFree ? "PICK!" : "FREE!", cx, priceY, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
         } else {
             const int balance = isCoins ? static_cast<int>(r.coins) : static_cast<int>(r.xp);
             const bool afford = (balance >= off.cost);
-            font.drawf(cx, b.y + 102.0f, 1, afford ? pal::kGoldHi : pal::kCrimsonHi,
-                       TextAlign::Center, 0.85f, "%d %s", off.cost, isCoins ? "C" : "XP");
+            font.drawf(cx, priceY, 1, afford ? pal::kGoldHi : pal::kCrimsonHi,
+                       TextAlign::Center, 0.85f, "%d%s", off.cost, isCoins ? "C" : "XP");
         }
     }
-    font.draw(state.statusLine(), 160.0f, 170.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
+    font.draw(state.statusLine(), 160.0f, compact ? 144.0f : 170.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
 }
 
 void DeckUi::drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
@@ -129,7 +248,7 @@ void DeckUi::drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
     const uint8_t biomes[2] = { r.nextBiomeA, r.nextBiomeB };
     const uint8_t variants[2] = { r.nextVariantA, r.nextVariantB };
     const int nextFloor = static_cast<int>(r.floorNum) + 1;
-    const int nextFloorInAct = ((nextFloor - 1) % 4) + 1;
+    const int nextFloorInAct = core::GameState::miniActFloorInAct(nextFloor, state.isInfiniteMode());
     for (int i = 0; i < 2; ++i) {
         const TouchButton& b = rouletteBtns_[i];
         const float cx = b.x + b.w * 0.5f;

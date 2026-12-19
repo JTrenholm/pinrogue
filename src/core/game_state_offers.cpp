@@ -7,11 +7,22 @@ namespace core {
 
 bool GameState::isItemPoolUnlocked(int catalogIdx) const {
     if (catalogIdx < 0 || catalogIdx >= data::kItemCatalogCount) return false;
-    const auto& item = data::kItemCatalog[catalogIdx];
-    if (item.metaTokenCost <= 0) return true;
-    if (!slot_) return false;
-    if (core::isItemUnlocked(*slot_, item.id)) return true;
-    return (catalogIdx < 32) && ((slot_->unlockedItemsMask & (1u << catalogIdx)) != 0u);
+    return isItemEligibleForRun(slot_, data::kItemCatalog[catalogIdx], isHardMode() || isInfiniteMode());
+}
+
+int GameState::shopRerollCost() const {
+    const int rr = std::max(0, static_cast<int>(run().shopRerollsThisFloor));
+    if (rr == 0) return 20;
+    if (rr == 1) return 30;
+    return 45;
+}
+
+bool GameState::canBuyShopMk2() const {
+    const ActiveRunSave& r = run();
+    for (int i = 0; i < r.handCardCount; ++i) {
+        if ((r.handCardUpgradedMask & (1u << i)) == 0u) return true;
+    }
+    return false;
 }
 
 void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
@@ -29,11 +40,17 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
                 if (r.handCardIds[c] == def.id) { owned = true; break; }
             }
             if (owned || r.handCardCount >= data::kMaxHandCards) continue;
+        } else if (!isStarter && def.kind != data::ItemKind::TablePiece) {
+            bool owned = false;
+            for (int rl = 0; rl < r.relicCount; ++rl) {
+                if (r.relicIds[rl] == def.id) { owned = true; break; }
+            }
+            if (owned) continue;
         }
         pool[poolCount++] = i;
     }
 
-    for (int i = 0; i < 3; ++i) offers_[i] = {};
+    for (int i = 0; i < kMaxOfferSlots; ++i) offers_[i] = {};
     if (poolCount == 0) return;
 
     for (int i = poolCount - 1; i > 0; --i) {
@@ -50,8 +67,7 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
         if (!hasCard) {
             for (int k = chk; k < poolCount; ++k) {
                 if (data::kItemCatalog[pool[k]].kind == data::ItemKind::ActiveCard) {
-                    std::swap(pool[0], pool[k]);
-                    break;
+                    std::swap(pool[0], pool[k]); break;
                 }
             }
         }
@@ -63,29 +79,42 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
         if (hasEmptySocket) {
             for (int k = 0; k < poolCount; ++k) {
                 if (data::kItemCatalog[pool[k]].kind == data::ItemKind::TablePiece) {
-                    std::swap(pool[0], pool[k]);
-                    break;
+                    std::swap(pool[0], pool[k]); break;
                 }
             }
         }
     }
 
-    const int n = std::min(3, poolCount);
+    const int n = std::min(isShop ? 4 : 3, poolCount);
     const int fOff = std::max<int>(0, static_cast<int>(r.floorNum) - 1);
-    const float draftScale = 1.0f + 0.45f * static_cast<float>(fOff);
-    const float shopScale = 1.0f + 0.30f * static_cast<float>(fOff);
+    const int actIdx = fOff / 4;
+    const float draftScale = 1.0f + 0.35f * static_cast<float>(fOff);
+    float shopDisc = 0.0f;
+    for (int rl = 0; rl < r.relicCount; ++rl) {
+        if (const auto* rd = data::findItemById(r.relicIds[rl])) {
+            if (rd->op == data::EffectOp::StatShopDiscount) shopDisc += rd->valueA * 0.01f;
+            else if (rd->op == data::EffectOp::StatCoinMultPct && rd->valueB > 0.0f) shopDisc += rd->valueB * 0.01f;
+        }
+    }
+    shopDisc = std::min(0.55f, shopDisc);
+    const float shopScale = (1.0f + 0.25f * static_cast<float>(actIdx)) * (1.0f - shopDisc);
+
     for (int i = 0; i < n; ++i) {
         const auto& def = data::kItemCatalog[pool[i]];
         offers_[i].itemId = def.id;
-        offers_[i].cost = isStarter ? 0
-            : (isShop ? static_cast<int>(std::lround(static_cast<float>(def.coinCost) * shopScale))
-                      : static_cast<int>(std::lround(static_cast<float>(def.xpCost) * draftScale)));
+        if (isStarter || (isShop && i == 0 && freeShopPickAvailable_)) {
+            offers_[i].cost = 0;
+        } else if (isShop) {
+            offers_[i].cost = std::max(10, static_cast<int>(std::lround(static_cast<float>(def.coinCost) * shopScale)));
+        } else {
+            offers_[i].cost = std::max(20, static_cast<int>(std::lround(static_cast<float>(def.xpCost) * draftScale)));
+        }
         offers_[i].sold = false;
     }
 }
 
 bool GameState::grantItem(uint16_t itemId) {
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     const data::ItemDef* def = data::findItemById(itemId);
     if (!def) return false;
 
@@ -131,10 +160,10 @@ bool GameState::pickStarterOption(int offerIdx, PinballWorld& world, EventBus& b
         return true;
     }
     grantItem(offers_[offerIdx].itemId);
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
     r.dread01 = 0.0f;
-    r.prepBallsLeft = 3;
+    r.prepBallsLeft = 3 + computeStats(world).extraPrepBalls;
     prepareFloorLaunch(world, static_cast<data::BiomeId>(r.currentBiomeId),
                        static_cast<data::FloorMutatorId>(r.currentMutatorId),
                        r.floorNum, r.activeFloorVariant);
@@ -148,34 +177,29 @@ bool GameState::pickStarterOption(int offerIdx, PinballWorld& world, EventBus& b
 bool GameState::buyDraftOption(int offerIdx, PinballWorld& world, EventBus& bus, Rng& rng) {
     if (phase() != RunPhase::LevelUpDraft || pendingSocket_.active || offerIdx < 0 || offerIdx >= 3) return false;
     OfferSlot& off = offers_[offerIdx];
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     if (off.sold || off.itemId == 0 || r.xp < off.cost) return false;
     const auto* def = data::findItemById(off.itemId);
     if (!def) return false;
     if (def->kind == data::ItemKind::TablePiece) {
-        r.xp -= off.cost;
-        off.sold = true;
+        r.xp -= off.cost; off.sold = true;
         pendingSocket_ = {true, off.itemId, offerIdx, off.cost, false, RunPhase::LevelUpDraft, true};
         setStatus("TAP A SOCKET FOR %s", def->name);
         bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         return true;
     }
     if (!grantItem(off.itemId)) return false;
-    r.xp -= off.cost;
-    off.sold = true;
+    r.xp -= off.cost; off.sold = true;
     bus.push({EventType::CardCast, 119.0f, 200.0f, 1.0f, 0, 0});
     finishDraftAndLaunch(world, bus, rng);
-    setStatus("GOT %s! BALLS LEFT: %d", def->name, static_cast<int>(r.prepBallsLeft));
+    setStatus("GOT %s! BALLS: %d", def->name, static_cast<int>(r.prepBallsLeft));
     return true;
 }
 
 bool GameState::rerollDraftOffers(EventBus& bus, Rng& rng) {
     if (phase() != RunPhase::LevelUpDraft || pendingSocket_.active) return false;
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
-    if (r.coins < 15) {
-        setStatus("NEED 15C TO REROLL!");
-        return false;
-    }
+    ActiveRunSave& r = mutRun();
+    if (r.coins < 15) { setStatus("NEED 15C TO REROLL!"); return false; }
     r.coins -= 15;
     rollOffers(false, false, rng);
     setStatus("DRAFT REROLLED! (-15C)");
@@ -187,7 +211,7 @@ bool GameState::rerollDraftOffers(EventBus& bus, Rng& rng) {
 void GameState::finishDraftAndLaunch(PinballWorld& world, EventBus& bus, Rng& rng) {
     if (phase() != RunPhase::LevelUpDraft) return;
     pendingSocket_ = {};
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
     if (world.activeBallCount() == 0) {
         world.spawnBallInShooter(primaryBallType());
@@ -201,57 +225,97 @@ void GameState::finishDraftAndLaunch(PinballWorld& world, EventBus& bus, Rng& rn
 }
 
 bool GameState::buyShopOption(int offerIdx, EventBus& bus) {
-    if (phase() != RunPhase::BetweenShop || pendingSocket_.active || offerIdx < 0 || offerIdx >= 3) return false;
+    if (phase() != RunPhase::BetweenShop || pendingSocket_.active || offerIdx < 0 || offerIdx >= 4) return false;
     OfferSlot& off = offers_[offerIdx];
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     if (off.sold || off.itemId == 0 || r.coins < off.cost) return false;
     const auto* def = data::findItemById(off.itemId);
     if (!def) return false;
+    if (offerIdx == 0 && off.cost == 0 && freeShopPickAvailable_) freeShopPickAvailable_ = false;
     if (def->kind == data::ItemKind::TablePiece) {
-        r.coins -= off.cost;
-        off.sold = true;
+        r.coins -= off.cost; off.sold = true;
         pendingSocket_ = {true, off.itemId, offerIdx, off.cost, true, RunPhase::BetweenShop, false};
         setStatus("TAP A SOCKET FOR %s", def->name);
         bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         return true;
     }
     if (!grantItem(off.itemId)) return false;
-    r.coins -= off.cost;
-    off.sold = true;
+    r.coins -= off.cost; off.sold = true;
     setStatus("BOUGHT %s!", def->name);
     bus.push({EventType::CardCast, 119.0f, 200.0f, 1.0f, 0, 2});
     snapshotLaunchCheckpoint();
     return true;
 }
 
+bool GameState::rerollShopOffers(EventBus& bus, Rng& rng) {
+    if (phase() != RunPhase::BetweenShop || pendingSocket_.active) return false;
+    ActiveRunSave& r = mutRun();
+    const int cost = shopRerollCost();
+    if (r.coins < cost) { setStatus("NEED %dC TO REROLL!", cost); return false; }
+    r.coins -= cost;
+    r.shopRerollsThisFloor += 1;
+    rollOffers(true, false, rng);
+    setStatus("SHOP REROLLED! (-%dC)", cost);
+    bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+    snapshotLaunchCheckpoint();
+    return true;
+}
+
+bool GameState::buyShopHullPatch(EventBus& bus) {
+    if (phase() != RunPhase::BetweenShop || pendingSocket_.active) return false;
+    ActiveRunSave& r = mutRun();
+    if (r.coins < 75) { setStatus("NEED 75C FOR HULL!"); return false; }
+    r.coins -= 75;
+    r.bossHullHearts = std::min<int32_t>(6, r.bossHullHearts + 1);
+    setStatus("HULL PATCHED! (%d)", static_cast<int>(r.bossHullHearts));
+    bus.push({EventType::CardCast, 119.0f, 200.0f, 1.0f, 0, 4});
+    snapshotLaunchCheckpoint();
+    return true;
+}
+
+bool GameState::buyShopMk2Upgrade(EventBus& bus) {
+    if (phase() != RunPhase::BetweenShop || pendingSocket_.active) return false;
+    ActiveRunSave& r = mutRun();
+    if (!canBuyShopMk2()) { setStatus("ALL CARDS MK II!"); return false; }
+    if (r.coins < 90) { setStatus("NEED 90C FOR MK II!"); return false; }
+    for (int i = 0; i < r.handCardCount; ++i) {
+        if ((r.handCardUpgradedMask & (1u << i)) == 0u) {
+            r.coins -= 90;
+            r.handCardUpgradedMask |= static_cast<uint8_t>(1u << i);
+            const auto* d = data::findItemById(r.handCardIds[i]);
+            setStatus("MK II: %s!", d ? d->cardTag : "CARD");
+            bus.push({EventType::CardCast, 119.0f, 200.0f, 1.2f, i, 5});
+            snapshotLaunchCheckpoint();
+            return true;
+        }
+    }
+    return false;
+}
+
 bool GameState::placePendingSocketPiece(int socketIdx, PinballWorld& world, EventBus& bus, Rng& rng) {
     if (!pendingSocket_.active || socketIdx < 0 || socketIdx >= cfg::kMaxSockets) return false;
     const data::ItemDef* def = data::findItemById(pendingSocket_.itemId);
     if (!def || def->kind != data::ItemKind::TablePiece) return false;
-
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     r.socketPieces[socketIdx] = static_cast<uint8_t>(def->pieceKind);
     r.socketDurations[socketIdx] = static_cast<uint8_t>(def->duration);
     socketFlash_[socketIdx] = 0.60f;
     const auto& sock = world.table().sockets[socketIdx];
     bus.push({EventType::CardCast, sock.x, sock.y, 1.15f, socketIdx, 3});
-
     const PendingSocketPlacement done = pendingSocket_;
     pendingSocket_ = {};
     if (done.returnPhase == RunPhase::StarterPick) {
         r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
-        r.dread01 = 0.0f;
-        r.prepBallsLeft = 3;
+        r.dread01 = 0.0f; r.prepBallsLeft = 3 + computeStats(world).extraPrepBalls;
         prepareFloorLaunch(world, static_cast<data::BiomeId>(r.currentBiomeId),
-                           static_cast<data::FloorMutatorId>(r.currentMutatorId),
-                           r.floorNum, r.activeFloorVariant);
-        setStatus("BOLTED %s S%d! LAUNCH!", def->cardTag, socketIdx + 1);
+                           static_cast<data::FloorMutatorId>(r.currentMutatorId), r.floorNum, r.activeFloorVariant);
+        setStatus("BOLTED %s S%d!", def->cardTag, socketIdx + 1);
         snapshotLaunchCheckpoint();
     } else if (done.launchAfterPlace) {
         finishDraftAndLaunch(world, bus, rng);
-        setStatus("BOLTED %s S%d! BALL %d", def->cardTag, socketIdx + 1, static_cast<int>(r.prepBallsLeft));
+        setStatus("BOLTED %s S%d!", def->cardTag, socketIdx + 1);
     } else {
-        setStatus("BOLTED %s TO S%d!", def->cardTag, socketIdx + 1);
+        setStatus("BOLTED %s S%d!", def->cardTag, socketIdx + 1);
         snapshotLaunchCheckpoint();
     }
     return true;
@@ -259,28 +323,26 @@ bool GameState::placePendingSocketPiece(int socketIdx, PinballWorld& world, Even
 
 void GameState::cancelPendingSocketPiece(EventBus& bus) {
     if (!pendingSocket_.active) return;
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     if (pendingSocket_.paidCost > 0) {
         if (pendingSocket_.paidInCoins) r.coins += pendingSocket_.paidCost;
         else r.xp += pendingSocket_.paidCost;
     }
-    if (pendingSocket_.offerIdx >= 0 && pendingSocket_.offerIdx < 3) {
+    if (pendingSocket_.offerIdx >= 0 && pendingSocket_.offerIdx < kMaxOfferSlots) {
         offers_[pendingSocket_.offerIdx].sold = false;
     }
     pendingSocket_ = {};
-    setStatus("CANCELED! COST REFUNDED");
+    setStatus("CANCELED! REFUNDED");
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
 }
 
 bool GameState::buyShopBonusUpgrade(EventBus& bus) {
     if (phase() != RunPhase::BetweenShop) return false;
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     const int cost = shopDmgCost();
     if (r.coins < cost) return false;
-    r.coins -= cost;
-    r.shopDmgBuys += 1;
-    r.baseDamageBonus += 6;
-    setStatus("+6 BASE DMG! (NOW +%d)", r.baseDamageBonus);
+    r.coins -= cost; r.shopDmgBuys += 1; r.baseDamageBonus += 6;
+    setStatus("+6 BASE DMG! (+%d)", r.baseDamageBonus);
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     snapshotLaunchCheckpoint();
     return true;

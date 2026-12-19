@@ -169,6 +169,7 @@ int main() {
         }
 
         const bool activePlay = deckUi->isInRun() && gameState.isPlayablePhase() && !devMenu.isOpen();
+        const bool anyDpad = (kHeld & (KEY_DLEFT | KEY_DRIGHT | KEY_DUP | KEY_DDOWN)) != 0;
         core::PinballInput input{};
         if (settings.flipperMap == core::FlipperMap::DpadAndFace) {
             input.leftFlipper = (kHeld & (KEY_DLEFT | KEY_L | KEY_ZL)) != 0;
@@ -176,11 +177,13 @@ int main() {
         } else {
             input.leftFlipper = (kHeld & (KEY_L | KEY_ZL)) != 0;
             input.rightFlipper = (kHeld & (KEY_R | KEY_ZR)) != 0;
-            if (kDown & KEY_DLEFT) input.nudgeX = -1.0f;
+            if (activePlay && !gameState.isFreePlay()) {
+                if (kDown & KEY_DLEFT) deckUi->scrollCarousel(-1, gameState, bus);
+                if (kDown & KEY_DRIGHT) deckUi->scrollCarousel(1, gameState, bus);
+            }
         }
-        if (kDown & KEY_DRIGHT) input.nudgeX = 1.0f;
-        if (kDown & KEY_DUP) input.nudgeY = -1.0f;
-        if (cpadMag >= 95.0f && prevCpadMag < 70.0f) {
+        // Nudge strictly reads the analog Circle Pad and ignores any frame with D-Pad held.
+        if (activePlay && !anyDpad && cpadMag >= 95.0f && prevCpadMag < 70.0f) {
             input.nudgeX = static_cast<float>(cpad.dx) / cpadMag;
             input.nudgeY = -static_cast<float>(cpad.dy) / cpadMag;
         }
@@ -188,7 +191,7 @@ int main() {
 
         if (activePlay) {
             input.plungerHeld = (kHeld & (KEY_A | KEY_DDOWN)) != 0;
-            if (kDown & (KEY_Y | KEY_X)) {
+            if (!gameState.isFreePlay() && (kDown & (KEY_X | KEY_Y))) {
                 deckUi->castFocusedCard(gameState, *world, bossSystem, bus, rng);
             }
         }
@@ -202,6 +205,10 @@ int main() {
                 effectiveBase.nudgeImpulseNs = tuning.nudgeImpulseNs * nudgeScaleFor(settings.nudgeSens);
                 world->applyTuning(gameState.effectiveTuning(effectiveBase, *world));
                 deckUi->syncWireLabel(tuning.showWireframes);
+            }
+            const plat::DevGrantAction grant = devMenu.consumeGrantAction();
+            if (grant != plat::DevGrantAction::None) {
+                gameState.devApplyGrant(static_cast<int>(grant), bus);
             }
             data::BiomeId nextBiome = data::BiomeId::ArcadeCrypt;
             if (devMenu.consumeJumpBiome(nextBiome)) {
@@ -245,7 +252,7 @@ int main() {
             }
         }
 
-        const bool canDive = activePlay &&
+        const bool canDive = activePlay && !gameState.isFreePlay() &&
                              gameState.phase() == core::RunPhase::PrepBalls &&
                              world->inPlayfieldBallCount() > 0 &&
                              !world->hasBallInShooter() &&
@@ -262,7 +269,8 @@ int main() {
         }
 
         if (activePlay && !vfx.isHitStopped()) {
-            world->step(dt, input, bus, rng);
+            const float physDt = dt * gameState.physicsTimeScale();
+            world->step(physDt, input, bus, rng);
             gameState.stepPlay(dt, *world, bossSystem, effectiveBase, bus, rng);
         }
         gameState.updateToasts(dt);
@@ -290,8 +298,21 @@ int main() {
         hud.diveHold01 = diveHold01;
         hud.coins = attract ? 0 : gameState.run().coins;
         hud.dread01 = attract ? 0.0f : gameState.dread01();
-        hud.inBossBattle = !attract && (gameState.phase() == core::RunPhase::BossBattle);
+        hud.inBossBattle = !attract && !gameState.isFreePlay() && (gameState.phase() == core::RunPhase::BossBattle) && bossSystem.hasActiveBossHull();
         hud.isRunSummary = !attract && (gameState.phase() == core::RunPhase::RunSummary);
+        hud.inFreePlay = !attract && gameState.isFreePlay();
+        if (hud.inFreePlay) {
+            hud.freePlayScore = gameState.freePlayScore();
+            const int bIdx = static_cast<int>(gameState.run().currentBiomeId);
+            hud.freePlayBest = (gameState.slot() && bIdx >= 0 && bIdx < core::kMaxFreePlayBoards)
+                ? gameState.slot()->freePlayHighScores[bIdx] : 0;
+        }
+        hud.inEncounter = !attract && gameState.isNonBossEncounterActive();
+        if (hud.inEncounter) {
+            hud.encounterProg01 = gameState.encounterProgress01();
+            gameState.formatEncounterHud(hud.encounterLine1, sizeof(hud.encounterLine1),
+                                         hud.encounterLine2, sizeof(hud.encounterLine2));
+        }
         hud.bossHullHearts = gameState.run().bossHullHearts;
         hud.prepBallsLeft = gameState.run().prepBallsLeft;
         hud.attractMode = attract;

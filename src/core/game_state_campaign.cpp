@@ -6,7 +6,7 @@
 namespace core {
 
 void GameState::rollRouletteOptions(Rng& rng) {
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     const int count = data::kFloorMutatorCount;
     const int a = rng.rangeInt(0, count - 1);
     int b = rng.rangeInt(0, count - 2);
@@ -15,11 +15,15 @@ void GameState::rollRouletteOptions(Rng& rng) {
     r.nextOptionB = static_cast<uint8_t>(b);
 
     const int nextFloor = static_cast<int>(r.floorNum) + 1;
-    const int floorInAct = ((nextFloor - 1) % 4) + 1;
+    const int floorInAct = miniActFloorInAct(nextFloor, isInfiniteMode());
     if (floorInAct >= 2) {
         r.nextBiomeA = r.nextBiomeB = r.currentBiomeId;
-        const uint8_t kindA = static_cast<uint8_t>(rng.rangeInt(0, 3));
-        const uint8_t kindB = static_cast<uint8_t>((kindA + rng.rangeInt(1, 3)) & 3);
+        const bool skipWarp = data::getTableForBiome(static_cast<data::BiomeId>(r.currentBiomeId)).hasWarpPair;
+        int kindA = rng.rangeInt(0, 3);
+        if (skipWarp && kindA == 1) kindA = 2;
+        int kindB = (kindA + rng.rangeInt(1, 3)) & 3;
+        if (skipWarp && kindB == 1) kindB = (kindA == 0) ? 2 : 0;
+        if (kindB == kindA) kindB = (kindA + 1) & 3;
         r.nextVariantA = static_cast<uint8_t>(kindA | (rng.rangeInt(0, 15) << 2));
         r.nextVariantB = static_cast<uint8_t>(kindB | (rng.rangeInt(0, 15) << 2));
         return;
@@ -55,7 +59,7 @@ void GameState::rollRouletteOptions(Rng& rng) {
 
 void GameState::enterBoardRoulette(EventBus& bus, Rng& rng) {
     if (phase() != RunPhase::BetweenShop) return;
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     rollRouletteOptions(rng);
     r.phase = static_cast<uint8_t>(RunPhase::BoardRoulette);
     setStatus("PICK BOARD (5L) OR SPIN!");
@@ -63,20 +67,32 @@ void GameState::enterBoardRoulette(EventBus& bus, Rng& rng) {
     snapshotLaunchCheckpoint();
 }
 
-bool GameState::applyRouletteChoice(int optIdx, bool isFreeSpin, PinballWorld& world, EventBus& bus) {
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+bool GameState::applyRouletteChoice(int optIdx, bool isFreeSpin, PinballWorld& world, BossSystem& boss, EventBus& bus) {
+    ActiveRunSave& r = mutRun();
     r.currentMutatorId = (optIdx == 0) ? r.nextOptionA : r.nextOptionB;
     r.currentBiomeId = (optIdx == 0) ? r.nextBiomeA : r.nextBiomeB;
     r.activeFloorVariant = (optIdx == 0) ? r.nextVariantA : r.nextVariantB;
     r.visitedBiomesMask |= static_cast<uint16_t>(1u << r.currentBiomeId);
     r.floorNum += 1;
-    r.prepBallsLeft = 3;
-    r.bossHullHearts = 3;
+    r.shopRerollsThisFloor = 0;
+    r.prepBallsLeft = 3 + computeStats(world).extraPrepBalls;
+    r.bossHullHearts = std::min<int32_t>(computeStats(world).maxHullHearts, std::max<int32_t>(1, r.bossHullHearts));
     r.dread01 = 0.0f;
-    r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
+    r.encounterKind = static_cast<uint8_t>(data::encounterKindForFloor(r.floorNum, r.runSeed));
+
     const auto biome = static_cast<data::BiomeId>(r.currentBiomeId);
     prepareFloorLaunch(world, biome, static_cast<data::FloorMutatorId>(r.currentMutatorId),
                        r.floorNum, r.activeFloorVariant);
+
+    const auto enc = static_cast<data::FloorEncounterKind>(r.encounterKind);
+    if (enc == data::FloorEncounterKind::SurvivalGauntlet ||
+        enc == data::FloorEncounterKind::VaultHeist ||
+        enc == data::FloorEncounterKind::MinionSiege) {
+        enterFloorEncounter(world, boss, bus);
+        return true;
+    }
+
+    r.phase = static_cast<uint8_t>(RunPhase::PrepBalls);
     const auto& mut = data::getFloorMutatorDef(static_cast<data::FloorMutatorId>(r.currentMutatorId));
     setStatus(isFreeSpin ? "SPUN F%d %s:%s" : "F%d %s:%s", r.floorNum, data::biomeShortName(biome), mut.name);
     bus.push({EventType::CardCast, 119.0f, 180.0f, 1.1f, 0, static_cast<uint8_t>(isFreeSpin ? 1 : 0)});
@@ -84,33 +100,68 @@ bool GameState::applyRouletteChoice(int optIdx, bool isFreeSpin, PinballWorld& w
     return true;
 }
 
-bool GameState::pickRouletteOption(int optIdx, PinballWorld& world, EventBus& bus, Rng& rng) {
+bool GameState::pickRouletteOption(int optIdx, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
     (void)rng;
     if (phase() != RunPhase::BoardRoulette || !slot_ || slot_->legendaryTokens < 5) return false;
     slot_->legendaryTokens -= 5;
-    return applyRouletteChoice(optIdx, false, world, bus);
+    return applyRouletteChoice(optIdx, false, world, boss, bus);
 }
 
-void GameState::spinFreeRoulette(PinballWorld& world, EventBus& bus, Rng& rng) {
+void GameState::spinFreeRoulette(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
     if (phase() != RunPhase::BoardRoulette) return;
-    applyRouletteChoice(rng.chance(0.5f) ? 0 : 1, true, world, bus);
+    ActiveRunSave& r = mutRun();
+    const int nextFloor = static_cast<int>(r.floorNum) + 1;
+    const int floorInAct = miniActFloorInAct(nextFloor, isInfiniteMode());
+    const int pick = rng.chance(0.5f) ? 0 : 1;
+
+    if (floorInAct == 1 && (isInfiniteMode() || nextFloor < 17)) {
+        data::BiomeId pool[data::kBiomeCount]{};
+        int count = 0;
+        const bool allowCosmic = isInfiniteMode();
+        for (int i = 0; i < data::kBiomeCount; ++i) {
+            const auto bid = static_cast<data::BiomeId>(i);
+            if (!allowCosmic && !data::isStandardActBiome(bid)) continue;
+            if (i == static_cast<int>(r.currentBiomeId)) continue;
+            if ((r.visitedBiomesMask & (1u << i)) == 0u) pool[count++] = bid;
+        }
+        if (count == 0) {
+            for (int i = 0; i < data::kBiomeCount; ++i) {
+                const auto bid = static_cast<data::BiomeId>(i);
+                if (!allowCosmic && !data::isStandardActBiome(bid)) continue;
+                if (i != static_cast<int>(r.currentBiomeId)) pool[count++] = bid;
+            }
+        }
+        if (count > 0) {
+            const uint8_t chosen = static_cast<uint8_t>(pool[rng.rangeInt(0, count - 1)]);
+            if (pick == 0) r.nextBiomeA = chosen; else r.nextBiomeB = chosen;
+        }
+    }
+    int mutPick = rng.rangeInt(0, data::kFloorMutatorCount - 1);
+    if (mutPick == static_cast<int>(r.currentMutatorId)) mutPick = (mutPick + 1) % data::kFloorMutatorCount;
+    if (pick == 0) r.nextOptionA = static_cast<uint8_t>(mutPick);
+    else r.nextOptionB = static_cast<uint8_t>(mutPick);
+
+    applyRouletteChoice(pick, true, world, boss, bus);
 }
 
 void GameState::tickDurations(data::ItemDuration target) {
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     const uint8_t t = static_cast<uint8_t>(target);
     int writeCard = 0;
+    uint8_t newUpMask = 0u;
     for (int i = 0; i < r.handCardCount; ++i) {
         if (r.handCardDurations[i] == t) continue;
         r.handCardIds[writeCard] = r.handCardIds[i];
         r.handCardDurations[writeCard] = r.handCardDurations[i];
         handCharge01_[writeCard] = handCharge01_[i];
+        if ((r.handCardUpgradedMask & (1u << i)) != 0u) newUpMask |= static_cast<uint8_t>(1u << writeCard);
         ++writeCard;
     }
     for (int i = writeCard; i < data::kMaxHandCards; ++i) {
         r.handCardIds[i] = 0; r.handCardDurations[i] = 0; handCharge01_[i] = 0.0f;
     }
     r.handCardCount = writeCard;
+    r.handCardUpgradedMask = newUpMask;
 
     int writeRelic = 0;
     for (int i = 0; i < r.relicCount; ++i) {
@@ -119,60 +170,108 @@ void GameState::tickDurations(data::ItemDuration target) {
         r.relicDurations[writeRelic] = r.relicDurations[i];
         ++writeRelic;
     }
-    for (int i = writeRelic; i < data::kMaxRunRelics; ++i) {
-        r.relicIds[i] = 0; r.relicDurations[i] = 0;
-    }
+    for (int i = writeRelic; i < data::kMaxRunRelics; ++i) { r.relicIds[i] = 0; r.relicDurations[i] = 0; }
     r.relicCount = writeRelic;
 
     for (int s = 0; s < cfg::kMaxSockets; ++s) {
         if (r.socketPieces[s] != 0 && r.socketDurations[s] == t) {
-            r.socketPieces[s] = 0;
-            r.socketDurations[s] = 0;
+            r.socketPieces[s] = 0; r.socketDurations[s] = 0;
         }
     }
 }
 
 void GameState::handleDiveSacrifice(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+    ActiveRunSave& r = mutRun();
     r.runDivesUsed += 1;
     if (slot_) slot_->totalSacrifices += 1;
+    const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
+    if (starter.gimmick == data::BallGimmick::ReaperSacrificeDmg) r.baseDamageBonus += 8;
+
+    BossStepResult bossAccum{};
+    const RunComputedStats st = computeStats(world);
+    ItemActionContext ctx = makeActionCtx(world, boss, bossAccum, bus, rng, st);
+    fireRelicTriggers(data::TriggerKind::OnSacrifice, 119.0f, 200.0f, ctx);
+    r.runBossDamage += bossAccum.bossDamageDealt;
     checkChallengesAndPersist();
+
     const int keepCombo = world.comboCount() / 2;
     world.sacrificeActiveBalls(bus);
     if (keepCombo > 0) world.addCombo(keepCombo, 6.0f);
     const int bonusXp = 18 + 6 * static_cast<int>(r.floorNum);
     r.xp += bonusXp;
-    if (hasRelicOp(data::EffectOp::DrainShockwave) && phase() == RunPhase::BossBattle && boss.isActive()) {
-        r.runBossDamage += boss.dealExternalDamage(45, 119.0f, 200.0f, 0x2u, bus);
-    }
     tickDurations(data::ItemDuration::OneBall);
-    overclockActive_ = false;
-    twinCompanionSpawned_ = false;
+    overclockActive_ = false; twinCompanionSpawned_ = false;
     r.prepBallsLeft = std::max<int32_t>(0, r.prepBallsLeft - 1);
     if (r.prepBallsLeft > 0) {
         r.phase = static_cast<uint8_t>(RunPhase::LevelUpDraft);
         rollOffers(false, false, rng);
         setStatus("DIVE! +%d XP (KEEP %dX)!", bonusXp, std::max(1, keepCombo));
         snapshotLaunchCheckpoint();
-    } else {
-        enterBossBattle(world, boss, false, bus);
-    }
+    } else enterBossBattle(world, boss, false, bus);
 }
 
-void GameState::completeBossVictory(BossSystem& boss, EventBus& bus, Rng& rng) {
-    ActiveRunSave& r = slot_ ? slot_->run : fallbackRun_;
+void GameState::completeEncounterVictory(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
+    ActiveRunSave& r = mutRun();
+    const bool isSurvival = (activeEncounterKind() == data::FloorEncounterKind::SurvivalGauntlet);
+    const int tokens = (isSurvival ? 14 : 12) + static_cast<int>(r.floorNum);
+    r.runLegendEarned += tokens;
+    r.runEncountersCleared += 1;
+    r.xp = 0;
+    if (slot_) {
+        slot_->legendaryTokens += tokens;
+        slot_->encountersClearedTotal += 1;
+        slot_->bestFloor = std::max<int32_t>(slot_->bestFloor, r.floorNum + 1);
+        if (isHardMode()) slot_->hardBestFloor = std::max<int32_t>(slot_->hardBestFloor, r.floorNum + 1);
+        if (isInfiniteMode()) slot_->infiniteBestFloor = std::max<int32_t>(slot_->infiniteBestFloor, r.floorNum + 1);
+        evaluateChallenges(*slot_, buildChallengeSnapshot(), toasts_);
+    }
+    BossStepResult dummyAcc{};
+    const RunComputedStats st = computeStats(world);
+    ItemActionContext ctx = makeActionCtx(world, boss, dummyAcc, bus, rng, st);
+    fireRelicTriggers(data::TriggerKind::OnFloorClear, 119.0f, 150.0f, ctx);
+    boss.reset();
+    tickDurations(data::ItemDuration::OneBoard);
+    r.shopRerollsThisFloor = 0;
+    r.phase = static_cast<uint8_t>(RunPhase::BetweenShop);
+    rollOffers(true, false, rng);
+    setStatus("CLEARED! +%d LEGEND", tokens);
+    bus.push({EventType::CardCast, 119.0f, 140.0f, 1.3f, tokens, 2});
+    snapshotLaunchCheckpoint();
+}
+
+void GameState::completeBossVictory(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
+    ActiveRunSave& r = mutRun();
     const SynergyCounts syn = synergies();
-    int tokens = boss.def().rewardLegendTokens + (r.xp / 25) + (r.coins / 15);
+    const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
+    int tokens = boss.def().rewardLegendTokens + (r.xp / 25) + (r.coins / 20);
     if (syn.greed >= 4) tokens = static_cast<int>(std::lround(static_cast<float>(tokens) * 1.35f));
     const int shards = boss.def().rewardCosmicShards;
+    const int bountyCoins = 18 + std::min<int>(12, static_cast<int>(r.floorNum));
+    r.coins += bountyCoins;
     r.xp = 0;
     r.runLegendEarned += tokens;
+
+    if (!boss.def().isMegaBoss && !boss.def().isFinalBoss) {
+        r.foughtBossesMask |= (1u << static_cast<uint8_t>(boss.def().id));
+        uint32_t all8 = 0u;
+        for (int i = 0; i < data::kFloorBossPoolCount; ++i) all8 |= (1u << static_cast<uint8_t>(data::kFloorBossPool[i]));
+        if ((r.foughtBossesMask & all8) == all8) r.foughtBossesMask = 0u;
+    }
+    if (starter.gimmick == data::BallGimmick::VampireHullHeal && ((++runBossKillsForVampire_ % 3) == 0)) {
+        r.bossHullHearts = std::min<int32_t>(6, r.bossHullHearts + 1);
+    }
+    if ((r.floorNum % 4) == 0) {
+        if (r.runCardsCastInAct == 0) r.runActNoCardCleared = 1;
+        r.runCardsCastInAct = 0;
+    }
+    if (isHardMode() && countCursedItems(r) >= 3) runHardBossWith3Curses_ = 1;
 
     bool unlockedModes = false;
     const bool isCampaignEnd = (r.floorNum == 20 && boss.def().isFinalBoss && !isInfiniteMode());
     if (slot_) {
         slot_->legendaryTokens += tokens; slot_->cosmicShards += shards; slot_->bossesDefeated += 1;
         slot_->bestFloor = std::max<int32_t>(slot_->bestFloor, r.floorNum + 1);
+        if (isHardMode()) slot_->hardBestFloor = std::max<int32_t>(slot_->hardBestFloor, r.floorNum + 1);
         slot_->maxComboEver = std::max<int32_t>(slot_->maxComboEver, r.runMaxCombo);
         slot_->maxCoinsHeld = std::max<int32_t>(slot_->maxCoinsHeld, r.coins);
         if (isInfiniteMode()) slot_->infiniteBestFloor = std::max<int32_t>(slot_->infiniteBestFloor, r.floorNum + 1);
@@ -180,7 +279,11 @@ void GameState::completeBossVictory(BossSystem& boss, EventBus& bus, Rng& rng) {
         if (slot_->fastestBossSec == 0 || fightSec < slot_->fastestBossSec) slot_->fastestBossSec = fightSec;
         if (r.runBossFlawless && r.bossHullHearts >= 3) slot_->flawlessBosses += 1;
         if ((r.floorNum % 4) == 0 || boss.def().isMegaBoss || boss.def().isFinalBoss) {
-            slot_->clearedBiomesMask |= static_cast<uint16_t>(1u << r.currentBiomeId);
+            const uint16_t bBit = static_cast<uint16_t>(1u << r.currentBiomeId);
+            if ((slot_->clearedBiomesMask & bBit) == 0u) {
+                slot_->clearedBiomesMask |= bBit;
+                unlockBiomeMegaRewards(*slot_, static_cast<data::BiomeId>(r.currentBiomeId), toasts_);
+            }
         }
         const auto ball = static_cast<data::StarterBallId>(r.starterBallId);
         if (r.floorNum >= 8) awardBallCompletionMark(*slot_, ball, 0, toasts_);
@@ -190,6 +293,7 @@ void GameState::completeBossVictory(BossSystem& boss, EventBus& bus, Rng& rng) {
             else { slot_->normalF20Clears += 1; awardBallCompletionMark(*slot_, ball, 2, toasts_); }
             if (!slot_->hardModeUnlocked || !slot_->infiniteModeUnlocked) {
                 slot_->hardModeUnlocked = slot_->infiniteModeUnlocked = 1;
+                unlockBaseHardItems(*slot_);
                 unlockedModes = true;
             }
         }
@@ -202,19 +306,21 @@ void GameState::completeBossVictory(BossSystem& boss, EventBus& bus, Rng& rng) {
             slot_->totalRuns += 1;
             summaryCache_ = r; summaryCache_.phase = static_cast<uint8_t>(RunPhase::RunSummary);
             clearActiveRun(*slot_); persistCheckpoint();
-        } else {
-            fallbackRun_.phase = static_cast<uint8_t>(RunPhase::RunSummary);
-            summaryCache_ = fallbackRun_;
-        }
-        setStatus(unlockedModes ? "VICTORY! HARD+INF UNLOCKED!" : "CAMPAIGN VICTORY! +%d LEG!", tokens);
+        } else { fallbackRun_.phase = static_cast<uint8_t>(RunPhase::RunSummary); summaryCache_ = fallbackRun_; }
+        setStatus(unlockedModes ? "VICTORY! HARD+INF!" : "CAMPAIGN VICTORY! +%dL", tokens);
         bus.push({EventType::CardCast, 119.0f, 130.0f, 1.5f, tokens, 2});
         return;
     }
 
+    BossStepResult dummyAcc{};
+    const RunComputedStats st = computeStats(world);
+    ItemActionContext ctx = makeActionCtx(world, boss, dummyAcc, bus, rng, st);
+    fireRelicTriggers(data::TriggerKind::OnFloorClear, 119.0f, 150.0f, ctx);
     tickDurations(data::ItemDuration::OneBoard);
+    r.shopRerollsThisFloor = 0;
     r.phase = static_cast<uint8_t>(RunPhase::BetweenShop);
     rollOffers(true, false, rng);
-    setStatus(unlockedModes ? "VICTORY! HARD+INF UNLOCKED!" : "VICTORY! +%d LEGEND TOKENS", tokens);
+    setStatus(unlockedModes ? "VICTORY! HARD+INF!" : "WIN! +%dC +%dL", bountyCoins, tokens);
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, tokens, 0});
     snapshotLaunchCheckpoint();
 }
@@ -226,17 +332,15 @@ void GameState::handleRunDefeat() {
         const int consol = std::max<int>(0, static_cast<int>(r.runBossDamage) / 100);
         slot_->legendaryTokens += consol; r.runLegendEarned += consol; slot_->totalRuns += 1;
         slot_->bestFloor = std::max<int32_t>(slot_->bestFloor, r.floorNum);
+        if (isHardMode()) slot_->hardBestFloor = std::max<int32_t>(slot_->hardBestFloor, r.floorNum);
         slot_->maxComboEver = std::max<int32_t>(slot_->maxComboEver, r.runMaxCombo);
         slot_->maxCoinsHeld = std::max<int32_t>(slot_->maxCoinsHeld, r.coins);
         if (isInfiniteMode()) slot_->infiniteBestFloor = std::max<int32_t>(slot_->infiniteBestFloor, r.floorNum);
         evaluateChallenges(*slot_, buildChallengeSnapshot(), toasts_);
         summaryCache_ = r; summaryCache_.phase = static_cast<uint8_t>(RunPhase::RunSummary);
         clearActiveRun(*slot_); persistCheckpoint();
-    } else {
-        fallbackRun_.phase = static_cast<uint8_t>(RunPhase::RunSummary);
-        summaryCache_ = fallbackRun_;
-    }
-    setStatus("HULL BREACHED! 0/3 - RUN OVER");
+    } else { fallbackRun_.phase = static_cast<uint8_t>(RunPhase::RunSummary); summaryCache_ = fallbackRun_; }
+    setStatus("HULL BREACHED! 0 - RUN OVER");
 }
 
 } // namespace core

@@ -12,6 +12,10 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
         bs.holeCooldown = std::max(0.0f, bs.holeCooldown - dtSec);
         bs.railCooldown = std::max(0.0f, bs.railCooldown - dtSec);
         bs.warpCooldown = std::max(0.0f, bs.warpCooldown - dtSec);
+        if (bs.rapidBumperTimer > 0.0f) {
+            bs.rapidBumperTimer = std::max(0.0f, bs.rapidBumperTimer - dtSec);
+            if (bs.rapidBumperTimer == 0.0f) bs.rapidBumperHits = 0;
+        }
 
         if (bs.rescuing) {
             bs.rescueTimer -= dtSec;
@@ -28,6 +32,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                 bs.inPlayfield = false;
                 bs.holeCooldown = 0.60f;
                 bs.stuckSec = 0.0f;
+                bs.trapSec = 0.0f;
                 bs.body->SetTransform(b2Vec2(cfg::pxToM(table_->plungerSpawnPx.x),
                                              cfg::pxToM(table_->plungerSpawnPx.y)), 0.0f);
                 bs.body->SetLinearVelocity(b2Vec2_zero);
@@ -56,10 +61,12 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                 bs.railProgress = 0.0f;
                 bs.railCooldown = 0.85f;
                 bs.stuckSec = 0.0f;
+                bs.trapSec = 0.0f;
                 bs.body->SetEnabled(true);
                 bs.body->SetAwake(true);
                 bs.body->SetLinearVelocity(b2Vec2(ramp.exitVxMps, ramp.exitVyMps));
                 ++rampClearedCount_;
+                if ((++rampKickbackCounter_ % 2) == 0) kickbackArmed_ = true;
                 ++comboCount_;
                 comboDecayTimer_ = 4.5f;
                 if (comboCount_ >= 5 && inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
@@ -90,6 +97,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                         bs.capturedHoleIdx = -1;
                         bs.holeCooldown = 0.70f;
                         bs.stuckSec = 0.0f;
+                        bs.trapSec = 0.0f;
                         bs.body->SetEnabled(true);
                         bs.body->SetAwake(true);
                         bs.body->SetLinearVelocity(b2Vec2(hole.ejectVxMps, hole.ejectVyMps));
@@ -117,6 +125,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                 bs.capturedHoleIdx = -1;
                 bs.holeCooldown = 0.60f;
                 bs.stuckSec = 0.0f;
+                bs.trapSec = 0.0f;
                 bs.body->SetEnabled(true);
                 bs.body->SetAwake(true);
                 bs.body->SetLinearVelocity(b2Vec2(hole.ejectVxMps + rng.rangeFloat(-0.30f, 0.30f),
@@ -132,6 +141,8 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
         if (!bs.inPlayfield && xPx < table_->shooterExitXPx) {
             bs.inPlayfield = true;
             bs.stuckSec = 0.0f;
+            bs.trapSec = 0.0f;
+            bs.trapAnchorPx = {xPx, yPx};
             if (ballSaveArmed_ && tuning_.ballSaveSec > 0.0f) {
                 ballSaveTimer_ = std::max(ballSaveTimer_, tuning_.ballSaveSec);
                 ballSaveArmed_ = false;
@@ -159,6 +170,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                 bs.body->SetAwake(true);
                 bs.warpCooldown = 1.0f;
                 bs.stuckSec = 0.0f;
+                bs.trapSec = 0.0f;
                 ballSnaps_[i].trailCount = 0;
                 warpFlashTimer_[0] = warpFlashTimer_[1] = 0.35f;
                 lightShow_.triggerFlash(LedColor::Violet, 0.32f);
@@ -168,25 +180,43 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
             }
         }
 
+        // Strict outlane-gated kickback check (never fires for balls in left inlane)
         if (bs.inPlayfield && kickbackArmed_ && !tilted_ && kickbackCooldown_ <= 0.0f) {
             const float vyMps = bs.body->GetLinearVelocity().y;
-            if (xPx >= 6.0f && xPx <= 29.0f && yPx >= 286.0f && yPx <= 324.0f && vyMps >= -1.0f) {
+            if (xPx > table_->leftWallXPx && xPx < 25.0f && yPx >= 286.0f && yPx <= 324.0f && vyMps > 0.2f) {
                 fireKickback(bs, bus);
             }
         }
 
+        // Global Anti-Trap Watchdog (catches both dead-stops AND tight bumper oscillation loops)
         if (bs.inPlayfield) {
-            if (bs.body->GetLinearVelocity().Length() < 0.25f) {
+            const float spd = bs.body->GetLinearVelocity().Length();
+            if (spd < 0.35f && yPx < 305.0f) {
                 bs.stuckSec += dtSec;
-                if (bs.stuckSec > 1.2f) {
-                    const float dx = table_->centerlineX - xPx, dy = 260.0f - yPx;
+                if (bs.stuckSec > 1.0f) {
+                    const float targetX = (xPx < table_->centerlineX) ? 84.0f : 154.0f;
+                    const float dx = targetX - xPx, dy = 290.0f - yPx;
                     const float len = std::max(1.0f, std::hypot(dx, dy));
                     bs.body->SetAwake(true);
-                    bs.body->SetLinearVelocity(b2Vec2((dx / len) * 6.0f, (dy / len) * 6.0f));
+                    bs.body->SetLinearVelocity(b2Vec2((dx / len) * 6.8f, (dy / len) * 6.8f));
                     bs.stuckSec = 0.0f;
                 }
             } else {
                 bs.stuckSec = 0.0f;
+            }
+
+            if (yPx < 275.0f && std::hypot(xPx - bs.trapAnchorPx.x, yPx - bs.trapAnchorPx.y) < 36.0f) {
+                bs.trapSec += dtSec;
+                if (bs.trapSec > 2.2f) {
+                    const float side = (xPx < table_->centerlineX) ? -1.0f : 1.0f;
+                    bs.body->SetAwake(true);
+                    bs.body->SetLinearVelocity(b2Vec2(side * 3.2f, 7.8f));
+                    bs.trapSec = 0.0f;
+                    bs.trapAnchorPx = {xPx, yPx};
+                }
+            } else {
+                bs.trapAnchorPx = {xPx, yPx};
+                bs.trapSec = 0.0f;
             }
         }
 
@@ -204,6 +234,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                 bs.inPlayfield = false;
                 bs.onRail = false;
                 bs.stuckSec = 0.0f;
+                bs.trapSec = 0.0f;
                 bs.body->SetLinearVelocity(b2Vec2_zero);
                 bs.body->SetAngularVelocity(0.0f);
                 bs.body->SetEnabled(false);

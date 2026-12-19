@@ -10,13 +10,13 @@ void deflectAwayFromCenterDrain(float ballXPx, float ballYPx, float& dirX, float
     const float len = std::hypot(dirX, dirY);
     if (len < 0.0001f) return;
     float nx = dirX / len, ny = dirY / len;
-    if (ny > 0.50f && ballYPx < 336.0f) {
+    if (ny > 0.45f && ballYPx < 336.0f) {
         const float projX = ballXPx + nx * ((336.0f - ballYPx) / ny);
-        if (projX >= 100.0f && projX <= 138.0f) {
+        if (projX >= 96.0f && projX <= 142.0f) {
             const float side = (ballXPx < 119.0f) ? -1.0f
                              : ((ballXPx > 119.0f) ? 1.0f : ((nx >= 0.0f) ? 1.0f : -1.0f));
-            nx = side * std::max(0.52f, std::fabs(nx));
-            ny = std::min(ny, 0.68f);
+            nx = side * std::max(0.58f, std::fabs(nx));
+            ny = std::min(ny, 0.66f);
             const float nlen = std::hypot(nx, ny);
             nx /= nlen;
             ny /= nlen;
@@ -164,8 +164,9 @@ void PinballWorld::boostBallVelocity(int ballIdx, float dirX, float dirY, float 
     if (ballIdx < 0 || ballIdx >= cfg::kMaxBalls) return;
     BallSlot& bs = balls_[ballIdx];
     if (!bs.active || !bs.body || bs.captured || bs.onRail || bs.rescuing) return;
+    const float mScale = massScaleForBall(bs, 0.65f, 3.2f);
     bs.body->SetAwake(true);
-    bs.body->ApplyLinearImpulseToCenter(b2Vec2(dirX * impulseNs, dirY * impulseNs), true);
+    bs.body->ApplyLinearImpulseToCenter(b2Vec2(dirX * impulseNs * mScale, dirY * impulseNs * mScale), true);
     const float cap = tuning_.ballMaxSpeedMps * std::max(0.25f, std::min(1.0f, maxSpeedFrac));
     clampBallVelocity(ballIdx, cap);
 }
@@ -188,23 +189,38 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             if (tilted_ || bumperCooldowns_[hit.targetIndex] > 0.0f) continue;
             const auto& b = table_->bumpers[hit.targetIndex];
             const b2Vec2 bPos = bs.body->GetPosition();
-            float dx = cfg::mToPx(bPos.x) - b.posPx.x, dy = cfg::mToPx(bPos.y) - b.posPx.y;
+            const float bxPx = cfg::mToPx(bPos.x), byPx = cfg::mToPx(bPos.y);
+            float dx = bxPx - b.posPx.x, dy = byPx - b.posPx.y;
             float len = std::hypot(dx, dy);
             if (len < 0.001f) { dx = 0.0f; dy = -1.0f; len = 1.0f; }
             if (dy / len > 0.85f && std::fabs(dx / len) < 0.25f) {
-                dx += ((dx >= 0.0f) ? 0.34f : -0.34f) * len;
+                dx += ((dx >= 0.0f) ? 0.36f : -0.36f) * len;
                 len = std::hypot(dx, dy);
             }
+
+            // Anti-ping-pong rapid bumper breaker
+            bs.rapidBumperHits = static_cast<uint8_t>(std::min<int>(20, bs.rapidBumperHits + 1));
+            bs.rapidBumperTimer = 1.6f;
+
             const bool frenzy = (comboCount_ >= 4);
-            const float imp = tuning_.bumperImpulseNs * (frenzy ? 0.78f : 1.0f);
-            float ix = dx / len + rng.rangeFloat(-0.04f, 0.04f);
-            float iy = dy / len + rng.rangeFloat(-0.04f, 0.04f);
+            const float mScale = 0.90f * massScaleForBall(bs, 0.65f, 2.8f) + 0.10f;
+            const float imp = tuning_.bumperImpulseNs * (frenzy ? 0.80f : 1.0f) * mScale;
+            float ix = dx / len + rng.rangeFloat(-0.10f, 0.10f);
+            float iy = dy / len + rng.rangeFloat(-0.10f, 0.10f);
+            // Break pure horizontal bounce corridors between aligned bumpers
+            if (std::fabs(iy) < 0.24f) iy += 0.26f;
             if (frenzy) {
-                ix += (dx >= 0.0f) ? 0.10f : -0.10f;
-                iy += 0.12f;
+                ix += (dx >= 0.0f) ? 0.12f : -0.12f;
+                iy += 0.14f;
             }
-            deflectAwayFromCenterDrain(cfg::mToPx(bPos.x), cfg::mToPx(bPos.y), ix, iy);
-            bs.body->ApplyLinearImpulseToCenter(b2Vec2(ix * imp, iy * imp), true);
+            deflectAwayFromCenterDrain(bxPx, byPx, ix, iy);
+            if (bs.rapidBumperHits >= 6) {
+                const float side = (bxPx < table_->centerlineX) ? -1.0f : 1.0f;
+                bs.body->SetLinearVelocity(b2Vec2(side * 3.4f, 7.6f));
+                bs.rapidBumperHits = 0;
+            } else {
+                bs.body->ApplyLinearImpulseToCenter(b2Vec2(ix * imp, iy * imp), true);
+            }
             bumperCooldowns_[hit.targetIndex] = 0.075f;
             bumperSnaps_[hit.targetIndex].flashTimer = 0.18f;
             bumperSnaps_[hit.targetIndex].recoil01 = 1.0f;
@@ -225,9 +241,10 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             float sx = s.kickerNormal.x, sy = s.kickerNormal.y;
             const b2Vec2 sPos = bs.body->GetPosition();
             deflectAwayFromCenterDrain(cfg::mToPx(sPos.x), cfg::mToPx(sPos.y), sx, sy);
+            const float mScale = 0.90f * massScaleForBall(bs, 0.65f, 2.8f) + 0.10f;
             bs.body->ApplyLinearImpulseToCenter(
-                b2Vec2(sx * tuning_.slingshotImpulseNs,
-                       sy * tuning_.slingshotImpulseNs), true);
+                b2Vec2(sx * tuning_.slingshotImpulseNs * mScale,
+                       sy * tuning_.slingshotImpulseNs * mScale), true);
             slingCooldowns_[hit.targetIndex] = 0.08f;
             slingshotSnaps_[hit.targetIndex].flashTimer = 0.16f;
             bus.push({EventType::SlingshotHit, 0.5f * (s.kickerA.x + s.kickerB.x),
@@ -261,8 +278,9 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             float gx = nx * gr.radialImpulseNs - ny * spinDir * tangImp;
             float gy = ny * gr.radialImpulseNs + nx * spinDir * tangImp;
             deflectAwayFromCenterDrain(cfg::mToPx(pos.x), cfg::mToPx(pos.y), gx, gy);
+            const float mScale = 0.90f * massScaleForBall(bs, 0.65f, 2.8f) + 0.10f;
             bs.body->SetAwake(true);
-            bs.body->ApplyLinearImpulseToCenter(b2Vec2(gx, gy), true);
+            bs.body->ApplyLinearImpulseToCenter(b2Vec2(gx * mScale, gy * mScale), true);
             clampBallVelocity(hit.ballIndex, tuning_.ballMaxSpeedMps);
             gearCooldowns_[hit.targetIndex] = 0.12f; gearSnaps_[hit.targetIndex].flashTimer = 0.18f;
             lightShow_.triggerFlash(LedColor::Amber, 0.14f);
@@ -288,7 +306,8 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             if (tilted_ || dropTargetDown_[hit.targetIndex]) continue;
             dropTargetDown_[hit.targetIndex] = true; setDropTargetActive(hit.targetIndex, false);
             const auto& dt = table_->dropTargets[hit.targetIndex];
-            bs.body->ApplyLinearImpulseToCenter(b2Vec2(dt.normal.x * 1.6f, dt.normal.y * 1.6f), true);
+            const float mScale = massScaleForBall(bs, 0.65f, 2.8f);
+            bs.body->ApplyLinearImpulseToCenter(b2Vec2(dt.normal.x * 1.6f * mScale, dt.normal.y * 1.6f * mScale), true);
             ++comboCount_; comboDecayTimer_ = 3.5f;
             if (comboCount_ >= 5 && inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
             const int downCount = dropTargetsDownCount();
@@ -297,7 +316,7 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             if (downCount == table_->dropTargetCount) {
                 dropResetTimer_ = 1.5f; lightShow_.triggerFlash(LedColor::Amber, 0.35f);
                 bus.push({EventType::ComboStep, dt.centerPx.x + 12.0f, dt.centerPx.y, 1.1f, comboCount_, 1});
-                unlockAlcove(0, bus); raiseCenterPost(12.0f, bus);
+                unlockAlcove(0, bus); raiseCenterPost(12.0f, bus); kickbackArmed_ = true;
             }
         } else if (hit.kind == HitKind::Hole && hit.targetIndex >= 0 && hit.targetIndex < table_->holeCount) {
             if (!alcoveUnlocked_[hit.targetIndex] || bs.holeCooldown > 0.0f) continue;
@@ -309,11 +328,12 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             bus.push({EventType::HoleCaptured, hole.posPx.x, hole.posPx.y, 1.0f, hit.targetIndex, static_cast<uint8_t>(hole.kind)});
         } else if (hit.kind == HitKind::Kickback) {
             if (tilted_ || !kickbackArmed_ || kickbackCooldown_ > 0.0f || !bs.inPlayfield) continue;
-            if (bs.body->GetLinearVelocity().y < -1.0f) continue;
+            const float xPx = cfg::mToPx(bs.body->GetPosition().x);
+            if (xPx <= table_->leftWallXPx || xPx >= 25.0f) continue;
+            if (bs.body->GetLinearVelocity().y <= 0.2f) continue;
             fireKickback(bs, bus);
         }
     }
     pendingHitCount_ = 0;
 }
 } // namespace core
-

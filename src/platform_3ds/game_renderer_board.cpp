@@ -169,7 +169,8 @@ void GameRenderer::drawTableHardware(const GfxEngine& gfx, const core::PinballWo
 }
 
 void GameRenderer::drawOverheadWireformAndBalls(const GfxEngine& gfx, const core::PinballWorld& world,
-                                                float boardX, float boardY, float s) const {
+                                                float boardX, float boardY, float s,
+                                                int16_t primaryBallContentIdx, bool isGildedBall) const {
     const auto& table = world.table();
     for (int r = 0; r < table.rampCount && r < data::kMaxRamps; ++r) {
         const auto& ramp = table.ramps[r];
@@ -242,8 +243,13 @@ void GameRenderer::drawOverheadWireformAndBalls(const GfxEngine& gfx, const core
         if (!b.active || !b.onRail) continue;
         gfx.drawSpriteCentered(sprites_shadow_circle_idx, boardX + (b.xPx + 6.0f) * s,
                                boardY + (b.yPx + 8.0f) * s, 0.58f, s, s);
-        gfx.drawSpriteCentered(ballSpriteForTypeBoard(b.type), boardX + b.xPx * s,
-                               boardY + b.yPx * s, 0.68f, 1.18f * s, 1.18f * s);
+        if (b.type != core::BallType::Mini && primaryBallContentIdx >= 0) {
+            gfx.drawContentSpriteCentered(static_cast<size_t>(primaryBallContentIdx), boardX + b.xPx * s,
+                                          boardY + b.yPx * s, 0.68f, 1.18f * s, 1.18f * s);
+        } else {
+            const size_t spr = (b.type != core::BallType::Mini && isGildedBall) ? sprites_ball_gold_idx : ballSpriteForTypeBoard(b.type);
+            gfx.drawSpriteCentered(spr, boardX + b.xPx * s, boardY + b.yPx * s, 0.68f, 1.18f * s, 1.18f * s);
+        }
     }
 }
 

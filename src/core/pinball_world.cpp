@@ -69,6 +69,7 @@ void PinballWorld::reset() {
     comboDecayScale_ = 1.0f;
     ballDensityScale_ = 1.0f;
     rampClearedCount_ = 0;
+    rampKickbackCounter_ = 0;
     centerPostTimer_ = 0.0f;
     kickbackArmed_ = true;
     kickbackCooldown_ = 0.0f;
@@ -249,9 +250,29 @@ void PinballWorld::applyBallImpulse(int ballIdx, float ixNs, float iyNs) {
     if (ballIdx < 0 || ballIdx >= cfg::kMaxBalls) return;
     BallSlot& bs = balls_[ballIdx];
     if (!bs.active || !bs.body || bs.captured || bs.onRail || bs.rescuing) return;
+    const float mScale = massScaleForBall(bs, 0.65f, 3.2f);
     bs.body->SetAwake(true);
-    bs.body->ApplyLinearImpulseToCenter(b2Vec2(ixNs, iyNs), true);
+    bs.body->ApplyLinearImpulseToCenter(b2Vec2(ixNs * mScale, iyNs * mScale), true);
     clampBallVelocity(ballIdx, tuning_.ballMaxSpeedMps);
+}
+
+void PinballWorld::warpBallTo(int ballIdx, float xPx, float yPx, float vxMps, float vyMps) {
+    if (ballIdx < 0 || ballIdx >= cfg::kMaxBalls) return;
+    BallSlot& bs = balls_[ballIdx];
+    if (!bs.active || !bs.body || bs.captured || bs.onRail || bs.rescuing) return;
+    const float cx = std::max(18.0f, std::min(220.0f, xPx));
+    const float cy = std::max(28.0f, std::min(290.0f, yPx));
+    bs.body->SetAwake(true);
+    bs.body->SetTransform(b2Vec2(cfg::pxToM(cx), cfg::pxToM(cy)), 0.0f);
+    bs.body->SetLinearVelocity(b2Vec2(vxMps, vyMps));
+    bs.inPlayfield = true;
+    ballSnaps_[ballIdx].xPx = cx;
+    ballSnaps_[ballIdx].yPx = cy;
+}
+
+void PinballWorld::addBallSaveTime(float sec) {
+    if (sec <= 0.0f) return;
+    ballSaveTimer_ = std::min(12.0f, ballSaveTimer_ + sec);
 }
 
 void PinballWorld::setKickbackArmed(bool armed) { kickbackArmed_ = armed; }
@@ -274,6 +295,15 @@ void PinballWorld::addCombo(int delta, float decaySec) {
     if (delta <= 0) return;
     comboCount_ += delta;
     comboDecayTimer_ = std::max(comboDecayTimer_, decaySec);
+}
+
+float PinballWorld::massScaleForBall(const BallSlot& bs, float minScale, float maxScale) const {
+    if (!bs.body) return 1.0f;
+    const float rRefM = cfg::pxToM(7.0f);
+    const float refMass = 2.0f * 3.14159265f * rRefM * rRefM;
+    const float m = bs.body->GetMass();
+    if (m <= 0.0001f || refMass <= 0.0001f) return 1.0f;
+    return std::max(minScale, std::min(maxScale, m / refMass));
 }
 
 void PinballWorld::destroyBallSlot(int idx) {

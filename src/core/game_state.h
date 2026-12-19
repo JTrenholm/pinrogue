@@ -1,10 +1,12 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "core/boss_system.h"
 #include "core/challenge_system.h"
 #include "core/event_bus.h"
+#include "core/item_effects.h"
 #include "core/pinball_world.h"
 #include "core/rng.h"
 #include "core/save_system.h"
@@ -30,15 +32,26 @@ struct SynergyCounts {
 };
 
 /**
- * @brief Full pure-C++17 roguelite state machine (StarterPick -> PrepBalls -> Draft -> Boss -> Shop -> Roulette -> Summary).
+ * @brief Pure-C++17 roguelite & Free Play arcade state machine.
  */
 class GameState {
 public:
+    static constexpr int kMaxOfferSlots = 4;
+    static int miniActFloorInAct(int floorNum, bool isInfinite);
+
     void bindSlot(SaveSlot* slot, int slotIndex);
     void beginNewRun(Rng& rng, data::StarterBallId ballId = data::StarterBallId::Steel, uint8_t modeFlags = 0);
     void resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng);
     bool saveLaunchCheckpointToSlot();
     void abandonRun();
+
+    void beginFreePlay(Rng& rng, data::BiomeId biome, data::StarterBallId ballId,
+                       PinballWorld& world, BossSystem& boss);
+    void exitFreePlay();
+    bool isFreePlay() const { return freePlayActive_; }
+    bool isFreePlayGameOver() const { return freePlayActive_ && freePlayGameOver_; }
+    int32_t freePlayScore() const { return freePlayScore_; }
+    bool freePlayNewRecord() const { return freePlayNewRecord_; }
 
     bool pickStarterOption(int offerIdx, PinballWorld& world, EventBus& bus, Rng& rng);
     bool buyDraftOption(int offerIdx, PinballWorld& world, EventBus& bus, Rng& rng);
@@ -47,9 +60,15 @@ public:
 
     bool buyShopOption(int offerIdx, EventBus& bus);
     bool buyShopBonusUpgrade(EventBus& bus);
+    bool rerollShopOffers(EventBus& bus, Rng& rng);
+    bool buyShopHullPatch(EventBus& bus);
+    bool buyShopMk2Upgrade(EventBus& bus);
+    int shopRerollCost() const;
+    bool canBuyShopMk2() const;
+    int maxHullHearts(const PinballWorld& world) const;
     void enterBoardRoulette(EventBus& bus, Rng& rng);
-    bool pickRouletteOption(int optIdx, PinballWorld& world, EventBus& bus, Rng& rng);
-    void spinFreeRoulette(PinballWorld& world, EventBus& bus, Rng& rng);
+    bool pickRouletteOption(int optIdx, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
+    void spinFreeRoulette(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
 
     bool isPlacingSocketPiece() const { return pendingSocket_.active; }
     uint16_t pendingSocketItemId() const { return pendingSocket_.itemId; }
@@ -64,6 +83,7 @@ public:
                           const cfg::TuningConfig& baseTuning, EventBus& bus);
     bool castHandCard(int handIdx, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
     void devFillAndChargeDeck(EventBus& bus);
+    bool devApplyGrant(int grantId, EventBus& bus);
     void handleDiveSacrifice(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
 
     void stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
@@ -75,7 +95,8 @@ public:
     const SaveSlot* slot() const { return slot_; }
 
     SynergyCounts synergies() const;
-    const OfferSlot& offer(int i) const { return offers_[(i >= 0 && i < 3) ? i : 0]; }
+    int offerCount() const { return (phase() == RunPhase::BetweenShop) ? 4 : 3; }
+    const OfferSlot& offer(int i) const { return offers_[(i >= 0 && i < kMaxOfferSlots) ? i : 0]; }
     float handCharge01(int i) const { return (i >= 0 && i < data::kMaxHandCards) ? handCharge01_[i] : 0.0f; }
     data::TablePieceKind socketPiece(int i) const;
     float socketFlashTimer(int i) const { return (i >= 0 && i < cfg::kMaxSockets) ? socketFlash_[i] : 0.0f; }
@@ -83,8 +104,15 @@ public:
     float dread01() const { return run().dread01; }
     bool isDreadWarning() const { return phase() == RunPhase::PrepBalls && run().dread01 >= 0.50f; }
     bool isMagnetActive() const { return magnetTimer_ > 0.0f; }
+    float physicsTimeScale() const { return (bulletTimeTimer_ > 0.0f) ? 0.55f : 1.0f; }
     int cardShards() const { return cardShards_; }
     const char* statusLine() const { return statusLine_; }
+
+    data::FloorEncounterKind activeEncounterKind() const;
+    bool isNonBossEncounterActive() const;
+    float encounterTimerSec() const { return encTimerSec_; }
+    float encounterProgress01() const;
+    void formatEncounterHud(char* line1, size_t n1, char* line2, size_t n2) const;
 
     bool isHardMode() const { return (run().modeFlags & 0x1u) != 0u; }
     bool isInfiniteMode() const { return (run().modeFlags & 0x2u) != 0u; }
@@ -96,29 +124,36 @@ public:
     BallType primaryBallType() const;
 
 private:
+    ActiveRunSave& mutRun();
+    RunComputedStats computeStats(const PinballWorld& world) const;
+    ItemActionContext makeActionCtx(PinballWorld& world, BossSystem& boss, BossStepResult& accum,
+                                    EventBus& bus, Rng& rng, const RunComputedStats& st);
+    void resetRuntimeCounters();
     void persistCheckpoint();
     void snapshotLaunchCheckpoint();
     void setStatus(const char* fmt, ...);
     void rollOffers(bool isShop, bool isStarter, Rng& rng);
     void rollRouletteOptions(Rng& rng);
-    bool applyRouletteChoice(int optIdx, bool isFreeSpin, PinballWorld& world, EventBus& bus);
+    bool applyRouletteChoice(int optIdx, bool isFreeSpin, PinballWorld& world, BossSystem& boss, EventBus& bus);
     bool isItemPoolUnlocked(int catalogIdx) const;
-    bool hasRelicOp(data::EffectOp op, float* outSumA = nullptr, float* outSumB = nullptr) const;
-    int countSocketPiece(data::TablePieceKind kind) const;
     bool grantItem(uint16_t itemId);
     void grantCardShardReward(EventBus& bus, Rng& rng);
     void tickDurations(data::ItemDuration target);
-    void addChargeAll(float delta);
-    void addXp(int rawXp);
-    void addCoins(int rawCoins);
+    void addChargeAll(float delta, const PinballWorld& world);
+    void addXp(int rawXp, const PinballWorld& world);
+    void addCoins(int rawCoins, const PinballWorld& world);
 
     void applyPhysicsModifiers(PinballWorld& world, const cfg::TuningConfig& baseTuning, const BossSystem& boss);
     void stepMountedSockets(float dtSec, PinballWorld& world, BossSystem& boss,
-                            BossStepResult& bossAccum, EventBus& bus);
+                            BossStepResult& bossAccum, EventBus& bus, Rng& rng);
+    void stepFreePlay(PinballWorld& world, EventBus& bus, Rng& rng);
+    void processFreePlayEvents(PinballWorld& world, EventBus& bus);
     void processPlayEvents(PinballWorld& world, BossSystem& boss,
                            BossStepResult& bossAccum, EventBus& bus, Rng& rng);
+    void enterFloorEncounter(PinballWorld& world, BossSystem& boss, EventBus& bus);
     void enterBossBattle(PinballWorld& world, BossSystem& boss, bool enragedBarrier, EventBus& bus);
-    void completeBossVictory(BossSystem& boss, EventBus& bus, Rng& rng);
+    void completeEncounterVictory(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
+    void completeBossVictory(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
     void handleRunDefeat();
     void prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId, data::FloorMutatorId mutatorId,
                             int floorNum, uint8_t variantSeed);
@@ -141,19 +176,38 @@ private:
     ActiveRunSave fallbackRun_{};
     ActiveRunSave summaryCache_{};
     ActiveRunSave launchCheckpoint_{};
+    ActiveRunSave freePlayRun_{};
     bool hasLaunchCheckpoint_ = false;
+    bool freePlayActive_ = false;
+    bool freePlayGameOver_ = false;
+    bool freePlayNewRecord_ = false;
+    int32_t freePlayScore_ = 0;
 
-    OfferSlot offers_[3]{};
+    OfferSlot offers_[kMaxOfferSlots]{};
     PendingSocketPlacement pendingSocket_{};
     float handCharge01_[data::kMaxHandCards]{};
     float socketCooldowns_[cfg::kMaxSockets]{};
     float socketFlash_[cfg::kMaxSockets]{};
+    uint8_t socketCounters_[cfg::kMaxSockets]{};
     char statusLine_[48] = "PICK A STARTER BONUS";
 
     float voltTimer_ = 0.0f;
     float magnetTimer_ = 0.0f;
+    float bulletTimeTimer_ = 0.0f;
+    float floatTimer_ = 0.0f;
+    float plasmaAoeCd_ = 0.0f;
+    float flipProcCd_ = 0.0f;
+    float bossHitProcCd_ = 0.0f;
     bool overclockActive_ = false;
     bool twinCompanionSpawned_ = false;
+    bool warpAnchorUsedFloor_ = false;
+    bool antimatterPhaseReady_ = true;
+    bool freeShopPickAvailable_ = false;
+    int prevInPlayfieldBalls_ = 0;
+    uint16_t lastCastCardId_ = 0;
+    float gamblerGravMult_ = 1.0f;
+    float gamblerDmgMult_ = 1.0f;
+    float gamblerCoinMult_ = 1.0f;
     float debtTaxTimer_ = 0.0f;
     float gildedHoldTimer_ = 0.0f;
     int skillChainStage_ = 0;
@@ -161,8 +215,22 @@ private:
     int cardShards_ = 0;
     int voltHitCounter_ = 0;
     int voltCoreHitCounter_ = 0;
+    int goldMintCounter_ = 0;
+    int hiveQueenCounter_ = 0;
+    int runBossKillsForVampire_ = 0;
+    int32_t runHardBossWith3Curses_ = 0;
     float bossFightSec_ = 0.0f;
+
+    float encTimerSec_ = 0.0f;
+    float encSpawnTimer_ = 0.0f;
+    float encMortarTimer_ = 0.0f;
+    int encRampsDone_ = 0, encRampsGoal_ = 0;
+    int encDropsDone_ = 0, encDropsGoal_ = 0;
+    int encBumpersDone_ = 0, encBumpersGoal_ = 0;
+    int encMinionsDone_ = 0, encMinionsGoal_ = 0;
+
     ChallengeToastQueue toasts_{};
 };
 
 } // namespace core
+

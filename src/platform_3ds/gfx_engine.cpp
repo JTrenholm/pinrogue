@@ -26,6 +26,74 @@ void setAtlasNearestFilter(C2D_SpriteSheet sheet, size_t count) {
         C3D_TexSetFilter(first.tex, GPU_NEAREST, GPU_NEAREST);
     }
 }
+
+bool getSheetSpriteSize(C2D_SpriteSheet sheet, size_t count, size_t idx, float& outW, float& outH) {
+    if (sheet == nullptr || idx >= count) {
+        outW = 0.0f;
+        outH = 0.0f;
+        return false;
+    }
+    C2D_Image img = C2D_SpriteSheetGetImage(sheet, idx);
+    if (img.subtex == nullptr) {
+        outW = 0.0f;
+        outH = 0.0f;
+        return false;
+    }
+    outW = static_cast<float>(img.subtex->width);
+    outH = static_cast<float>(img.subtex->height);
+    return true;
+}
+
+void drawSheetSprite(C2D_SpriteSheet sheet, size_t count, size_t idx, float x, float y, float depth,
+                     float scaleX, float scaleY, float angleRad, u32 tintColor, float tintBlend) {
+    if (sheet == nullptr || idx >= count) {
+        return;
+    }
+    C2D_Image img = C2D_SpriteSheetGetImage(sheet, idx);
+    if (img.tex == nullptr || img.subtex == nullptr) {
+        return;
+    }
+
+    float drawW = scaleX * static_cast<float>(img.subtex->width);
+    float drawH = scaleY * static_cast<float>(img.subtex->height);
+    C2D_DrawParams params{};
+    if (angleRad != 0.0f) {
+        params.pos = { x + drawW * 0.5f, y + drawH * 0.5f, drawW, drawH };
+        params.center = { drawW * 0.5f, drawH * 0.5f };
+    } else {
+        params.pos = { x, y, drawW, drawH };
+        params.center = { 0.0f, 0.0f };
+    }
+    params.depth = depth;
+    params.angle = angleRad;
+
+    C2D_ImageTint tint{};
+    C2D_DrawImage(img, &params, buildTint(tint, tintColor, tintBlend));
+}
+
+void drawSheetSpriteCentered(C2D_SpriteSheet sheet, size_t count, size_t idx, float cx, float cy,
+                             float depth, float scaleX, float scaleY, float angleRad,
+                             u32 tintColor, float tintBlend) {
+    if (sheet == nullptr || idx >= count) {
+        return;
+    }
+    C2D_Image img = C2D_SpriteSheetGetImage(sheet, idx);
+    if (img.tex == nullptr || img.subtex == nullptr) {
+        return;
+    }
+
+    float drawW = scaleX * static_cast<float>(img.subtex->width);
+    float drawH = scaleY * static_cast<float>(img.subtex->height);
+    C2D_DrawParams params = {
+        { cx, cy, drawW, drawH },
+        { drawW * 0.5f, drawH * 0.5f },
+        depth,
+        angleRad
+    };
+
+    C2D_ImageTint tint{};
+    C2D_DrawImage(img, &params, buildTint(tint, tintColor, tintBlend));
+}
 } // namespace
 
 GfxEngine::~GfxEngine() {
@@ -67,6 +135,7 @@ bool GfxEngine::init() {
 
     spriteSheet_ = C2D_SpriteSheetLoad("romfs:/gfx/sprites.t3x");
     biome2Sheet_ = C2D_SpriteSheetLoad("romfs:/gfx/biomes2.t3x");
+    contentSheet_ = C2D_SpriteSheetLoad("romfs:/gfx/content.t3x");
     fontSheet_ = C2D_SpriteSheetLoad("romfs:/gfx/font.t3x");
     if (spriteSheet_ == nullptr || fontSheet_ == nullptr) {
         shutdown();
@@ -81,6 +150,10 @@ bool GfxEngine::init() {
         biome2Count_ = C2D_SpriteSheetCount(biome2Sheet_);
         setAtlasNearestFilter(biome2Sheet_, biome2Count_);
     }
+    if (contentSheet_ != nullptr) {
+        contentCount_ = C2D_SpriteSheetCount(contentSheet_);
+        setAtlasNearestFilter(contentSheet_, contentCount_);
+    }
 
     initialized_ = true;
     return true;
@@ -90,6 +163,10 @@ void GfxEngine::shutdown() {
     if (fontSheet_ != nullptr) {
         C2D_SpriteSheetFree(fontSheet_);
         fontSheet_ = nullptr;
+    }
+    if (contentSheet_ != nullptr) {
+        C2D_SpriteSheetFree(contentSheet_);
+        contentSheet_ = nullptr;
     }
     if (biome2Sheet_ != nullptr) {
         C2D_SpriteSheetFree(biome2Sheet_);
@@ -101,6 +178,7 @@ void GfxEngine::shutdown() {
     }
     spriteCount_ = 0;
     biome2Count_ = 0;
+    contentCount_ = 0;
     fontGlyphCount_ = 0;
     topTarget_ = nullptr;
     bottomTarget_ = nullptr;
@@ -149,72 +227,35 @@ void GfxEngine::endFrame() {
 }
 
 bool GfxEngine::getSpriteSize(size_t idx, float& outW, float& outH) const {
-    if (spriteSheet_ == nullptr || idx >= spriteCount_) {
-        outW = 0.0f;
-        outH = 0.0f;
-        return false;
-    }
-    C2D_Image img = C2D_SpriteSheetGetImage(spriteSheet_, idx);
-    if (img.subtex == nullptr) {
-        outW = 0.0f;
-        outH = 0.0f;
-        return false;
-    }
-    outW = static_cast<float>(img.subtex->width);
-    outH = static_cast<float>(img.subtex->height);
-    return true;
+    return getSheetSpriteSize(spriteSheet_, spriteCount_, idx, outW, outH);
+}
+
+bool GfxEngine::getContentSpriteSize(size_t idx, float& outW, float& outH) const {
+    return getSheetSpriteSize(contentSheet_, contentCount_, idx, outW, outH);
 }
 
 void GfxEngine::drawSprite(size_t idx, float x, float y, float depth,
                            float scaleX, float scaleY, float angleRad,
                            u32 tintColor, float tintBlend) const {
-    if (spriteSheet_ == nullptr || idx >= spriteCount_) {
-        return;
-    }
-    C2D_Image img = C2D_SpriteSheetGetImage(spriteSheet_, idx);
-    if (img.tex == nullptr || img.subtex == nullptr) {
-        return;
-    }
-
-    float drawW = scaleX * static_cast<float>(img.subtex->width);
-    float drawH = scaleY * static_cast<float>(img.subtex->height);
-    C2D_DrawParams params{};
-    if (angleRad != 0.0f) {
-        params.pos = { x + drawW * 0.5f, y + drawH * 0.5f, drawW, drawH };
-        params.center = { drawW * 0.5f, drawH * 0.5f };
-    } else {
-        params.pos = { x, y, drawW, drawH };
-        params.center = { 0.0f, 0.0f };
-    }
-    params.depth = depth;
-    params.angle = angleRad;
-
-    C2D_ImageTint tint{};
-    C2D_DrawImage(img, &params, buildTint(tint, tintColor, tintBlend));
+    drawSheetSprite(spriteSheet_, spriteCount_, idx, x, y, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
 }
 
 void GfxEngine::drawSpriteCentered(size_t idx, float cx, float cy, float depth,
                                    float scaleX, float scaleY, float angleRad,
                                    u32 tintColor, float tintBlend) const {
-    if (spriteSheet_ == nullptr || idx >= spriteCount_) {
-        return;
-    }
-    C2D_Image img = C2D_SpriteSheetGetImage(spriteSheet_, idx);
-    if (img.tex == nullptr || img.subtex == nullptr) {
-        return;
-    }
+    drawSheetSpriteCentered(spriteSheet_, spriteCount_, idx, cx, cy, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
+}
 
-    float drawW = scaleX * static_cast<float>(img.subtex->width);
-    float drawH = scaleY * static_cast<float>(img.subtex->height);
-    C2D_DrawParams params = {
-        { cx, cy, drawW, drawH },
-        { drawW * 0.5f, drawH * 0.5f },
-        depth,
-        angleRad
-    };
+void GfxEngine::drawContentSprite(size_t idx, float x, float y, float depth,
+                                  float scaleX, float scaleY, float angleRad,
+                                  u32 tintColor, float tintBlend) const {
+    drawSheetSprite(contentSheet_, contentCount_, idx, x, y, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
+}
 
-    C2D_ImageTint tint{};
-    C2D_DrawImage(img, &params, buildTint(tint, tintColor, tintBlend));
+void GfxEngine::drawContentSpriteCentered(size_t idx, float cx, float cy, float depth,
+                                          float scaleX, float scaleY, float angleRad,
+                                          u32 tintColor, float tintBlend) const {
+    drawSheetSpriteCentered(contentSheet_, contentCount_, idx, cx, cy, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
 }
 
 void GfxEngine::drawBiome2Sprite(size_t idx, float x, float y, float depth,

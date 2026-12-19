@@ -29,9 +29,13 @@ void DeckUi::init(bool showWireframes, const core::UserSettings& settings) {
     pendingSlotIdx_ = 0;
     selectedBall_ = data::StarterBallId::Steel;
 
-    for (int i = 0; i < 3; ++i) {
-        offerBtns_[i].init(14.0f + static_cast<float>(i) * 102.0f, 46.0f, 88.0f, 122.0f,
+    for (int i = 0; i < 4; ++i) {
+        offerBtns_[i].init(14.0f + static_cast<float>(i % 3) * 102.0f, 46.0f, 88.0f, 122.0f,
                            "", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    }
+    for (int i = 0; i < 3; ++i) {
+        shopUtilBtns_[i].init(10.0f + static_cast<float>(i) * 102.0f, 152.0f, 96.0f, 28.0f,
+                              "", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     }
     rouletteBtns_[0].init(14.0f, 50.0f, 140.0f, 118.0f, "", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     rouletteBtns_[1].init(166.0f, 50.0f, 140.0f, 118.0f, "", sprites_panel_9slice_idx, 1, pal::kAmber);
@@ -47,8 +51,8 @@ void DeckUi::init(bool showWireframes, const core::UserSettings& settings) {
     }
     cancelSocketBtn_.init(60.0f, 190.0f, 200.0f, 34.0f, "CANCEL (REFUND)", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
 
-    prevBtn_.init(6.0f, 86.0f, 24.0f, 34.0f, "<", sprites_panel_9slice_idx, 1, pal::kCyanHi);
-    nextBtn_.init(290.0f, 86.0f, 24.0f, 34.0f, ">", sprites_panel_9slice_idx, 1, pal::kCyanHi);
+    prevBtn_.init(4.0f, 94.0f, 20.0f, 30.0f, "<", sprites_panel_9slice_idx, 1, pal::kCyanHi);
+    nextBtn_.init(296.0f, 94.0f, 20.0f, 30.0f, ">", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     wireBtn_.init(14.0f, 186.0f, 92.0f, 34.0f, "WIRE", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     pauseBtn_.init(114.0f, 186.0f, 92.0f, 34.0f, "PAUSE", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
     deckPeekBtn_.init(222.0f, 10.0f, 84.0f, 24.0f, "DECK", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
@@ -87,6 +91,7 @@ void DeckUi::resetAllButtonStates() {
     for (auto& b : menuBtns_) resetBtn(b);
     for (auto& b : setBtns_) resetBtn(b);
     for (auto& b : offerBtns_) resetBtn(b);
+    for (auto& b : shopUtilBtns_) resetBtn(b);
     for (auto& b : rouletteBtns_) resetBtn(b);
     for (auto& b : socketBtns_) resetBtn(b);
     resetBtn(prevBtn_); resetBtn(nextBtn_); resetBtn(wireBtn_);
@@ -155,6 +160,7 @@ DeckActions DeckUi::update(bool touchDown, int tx, int ty, float dtSec,
         case AppScreen::MainHub:    updateMainHub(touchDown, tx, ty, dtSec, state, world, boss, bus, rng, act); break;
         case AppScreen::BallSelect: updateBallSelect(touchDown, tx, ty, dtSec, bus); break;
         case AppScreen::MetaShop:   updateMetaShop(touchDown, tx, ty, dtSec, bus); break;
+        case AppScreen::FreePlay:   updateFreePlay(touchDown, tx, ty, dtSec, kDown, kHeld, state, world, boss, bus, rng); break;
         case AppScreen::Logbook:    updateLogbook(touchDown, tx, ty, dtSec, kDown, kHeld, bus); break;
         case AppScreen::Tutorial:   updateTutorial(touchDown, tx, ty, dtSec, state, world, boss, bus, rng); break;
         case AppScreen::Settings:   updateSettings(touchDown, tx, ty, dtSec, state, world, boss, tuning, settings, bus, act); break;

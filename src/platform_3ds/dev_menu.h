@@ -11,14 +11,23 @@
 
 namespace plat {
 
-/**
- * @brief Bottom-screen 9-slice live physics tuner overlay with presets and hints.
- */
+enum class DevGrantAction : uint8_t {
+    None = 0,
+    AddCoins200,
+    AddLegend500,
+    AddShards25,
+    ChargeHand,
+    UnlockFreePlay,
+    UnlockBallsModes,
+    UnlockAllItems
+};
+
 class DevMenu {
 public:
     static constexpr int kRowsPerPage = 5;
-    static constexpr int kPageCount = 3;
+    static constexpr int kPageCount = 4;
     static constexpr int kPresetCount = 3;
+    static constexpr int kGrantButtonCount = 7;
 
     void init();
     void setOpen(bool open);
@@ -28,6 +37,7 @@ public:
     bool consumeJumpBoss();
     bool consumeJumpBiome(data::BiomeId& outBiome);
     bool consumeJumpF20(bool& outHard);
+    DevGrantAction consumeGrantAction();
 
     bool update(bool touchDown, int tx, int ty, float dtSec,
                 cfg::TuningConfig& tuning, core::EventBus& bus);
@@ -46,19 +56,21 @@ private:
     bool jumpBiomeRequested_ = false;
     bool jumpF20Requested_ = false;
     bool jumpF20Hard_ = false;
+    DevGrantAction pendingGrant_ = DevGrantAction::None;
     data::BiomeId selectedBiome_ = data::BiomeId::ArcadeCrypt;
     int page_ = 0;
     int activePreset_ = 0;
     const char* hintText_ = nullptr;
 
     float bannerTimer_ = 0.0f;
-    char bannerText_[24]{};
+    char bannerText_[28]{};
 
     TouchButton prevBtn_{};
     TouchButton nextBtn_{};
     TouchButton presetBtns_[kPresetCount]{};
     TouchButton minusBtns_[kRowsPerPage]{};
     TouchButton plusBtns_[kRowsPerPage]{};
+    TouchButton grantBtns_[kGrantButtonCount]{};
 
     TouchButton wireBtn_{};
     TouchButton godBtn_{};

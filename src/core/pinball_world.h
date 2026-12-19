@@ -116,6 +116,8 @@ public:
     void applyBallImpulse(int ballIdx, float ixNs, float iyNs);
     void clampBallVelocity(int ballIdx, float maxSpeedMps);
     void boostBallVelocity(int ballIdx, float dirX, float dirY, float impulseNs, float maxSpeedFrac = 0.95f);
+    void warpBallTo(int ballIdx, float xPx, float yPx, float vxMps, float vyMps);
+    void addBallSaveTime(float sec);
     void setKickbackArmed(bool armed);
     void triggerCenterPost(float durationSec, EventBus& bus);
     void setFlipperSpeedScale(float scale);
@@ -207,6 +209,10 @@ private:
         float rescueTimer = 0.0f;
         data::Vec2 rescueStartPx{};
         float stuckSec = 0.0f;
+        data::Vec2 trapAnchorPx{};
+        float trapSec = 0.0f;
+        uint8_t rapidBumperHits = 0;
+        float rapidBumperTimer = 0.0f;
         bool canBallSave = true;
     };
 
@@ -260,6 +266,7 @@ private:
     void updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng);
     void syncSnapshotsAndWireframes();
     void pushTrailSample(BallSnapshot& snap, float xPx, float yPx);
+    float massScaleForBall(const BallSlot& bs, float minScale = 0.55f, float maxScale = 3.2f) const;
     void destroyBallSlot(int idx);
 
     const data::TableDef* table_ = nullptr;
@@ -309,6 +316,7 @@ private:
     float comboDecayScale_ = 1.0f;
     float ballDensityScale_ = 1.0f;
     int rampClearedCount_ = 0;
+    int rampKickbackCounter_ = 0;
     float centerPostTimer_ = 0.0f;
     bool kickbackArmed_ = true;
     float kickbackCooldown_ = 0.0f;

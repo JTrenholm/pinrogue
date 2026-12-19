@@ -4,8 +4,10 @@
 #include <cmath>
 #include <cstddef>
 
+#include "core/game_state.h"
 #include "core/tween.h"
 #include "data/assets_dims.h"
+#include "data/balls_data.h"
 #include "data/constants.h"
 #include "platform_3ds/ui_kit.h"
 #include "sprites.h"
@@ -196,7 +198,8 @@ void drawTableInserts(const GfxEngine& gfx, const PixelFont& font, const core::P
 }
 
 void drawShadowsAndEntities(const GfxEngine& gfx, const core::PinballWorld& world,
-                            float animTimeSec, float boardX, float boardY, float scale) {
+                            float animTimeSec, float boardX, float boardY, float scale,
+                            int16_t primaryBallContentIdx, bool isGildedBall) {
     const data::TableDef& table = world.table();
     for (int i = 0; i < world.bumperCount(); ++i) {
         const core::BumperSnapshot& b = world.bumper(i);
@@ -252,14 +255,21 @@ void drawShadowsAndEntities(const GfxEngine& gfx, const core::PinballWorld& worl
         if (!b.active || b.captured || b.onRail) continue;
         const float sc = ((b.type == core::BallType::Mini) ? 0.65f : 0.88f) * scale;
         gfx.drawSpriteCentered(sprites_shadow_circle_idx, boardX + (b.xPx + 3.0f) * scale, boardY + (b.yPx + 4.0f) * scale, 0.30f, sc, sc);
+        const bool useContent = (b.type != core::BallType::Mini && primaryBallContentIdx >= 0);
+        const size_t spr = (b.type != core::BallType::Mini && isGildedBall) ? sprites_ball_gold_idx : ballSpriteForType(b.type);
         if (b.rescuing) {
             const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 18.0f);
             gfx.drawCircleOutline(boardX + b.xPx * scale, boardY + b.yPx * scale, (10.0f + 3.0f * pulse) * scale,
                                   std::max(1.0f, 2.0f * scale), 0.66f, pal::kCyanBright, 16);
-            gfx.drawSpriteCentered(ballSpriteForType(b.type), boardX + b.xPx * scale, boardY + b.yPx * scale,
-                                   0.67f, 1.15f * scale, 1.15f * scale, 0.0f, pal::kCyanBright, 0.45f);
+            if (useContent) gfx.drawContentSpriteCentered(static_cast<size_t>(primaryBallContentIdx),
+                                                          boardX + b.xPx * scale, boardY + b.yPx * scale,
+                                                          0.67f, 1.15f * scale, 1.15f * scale, 0.0f, pal::kCyanBright, 0.45f);
+            else gfx.drawSpriteCentered(spr, boardX + b.xPx * scale, boardY + b.yPx * scale,
+                                        0.67f, 1.15f * scale, 1.15f * scale, 0.0f, pal::kCyanBright, 0.45f);
         } else {
-            gfx.drawSpriteCentered(ballSpriteForType(b.type), boardX + b.xPx * scale, boardY + b.yPx * scale, 0.54f, scale, scale);
+            if (useContent) gfx.drawContentSpriteCentered(static_cast<size_t>(primaryBallContentIdx),
+                                                          boardX + b.xPx * scale, boardY + b.yPx * scale, 0.54f, scale, scale);
+            else gfx.drawSpriteCentered(spr, boardX + b.xPx * scale, boardY + b.yPx * scale, 0.54f, scale, scale);
         }
     }
 }
@@ -318,14 +328,24 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
         : (static_cast<float>(cfg::kViewportXStartPx + cfg::kBoardOffsetInViewportPx) + shakeX);
     const float boardY = fullView ? (shakeY * s) : (-cameraY_ + shakeY);
 
+    int16_t ballContentIdx = -1;
+    bool isGildedBall = false;
+    if (state) {
+        const auto bid = static_cast<data::StarterBallId>(state->run().starterBallId);
+        const auto& bdef = data::getStarterBallDef(bid);
+        ballContentIdx = bdef.contentSpriteIdx;
+        isGildedBall = (bid == data::StarterBallId::Gilded);
+    }
+
     drawBiomeFloor(gfx, world.table().biomeId, boardX, boardY, s);
     drawTableInserts(gfx, font, world, lightShow, hud, animTimeSec_, boardX, boardY, s);
     drawMountedPieces(gfx, world, state, boardX, boardY, s);
     drawTableHardware(gfx, world, hud.colorblind, boardX, boardY, s);
-    drawShadowsAndEntities(gfx, world, animTimeSec_, boardX, boardY, s);
+    drawShadowsAndEntities(gfx, world, animTimeSec_, boardX, boardY, s, ballContentIdx, isGildedBall);
     drawBossLayer(gfx, font, boss, hud, boardX, boardY, s);
+    drawEncounterOverlay(gfx, font, hud);
     drawTrailsAndWireframes(gfx, world, tuning.showWireframes, hud.colorblind, boardX, boardY, s);
-    drawOverheadWireformAndBalls(gfx, world, boardX, boardY, s);
+    drawOverheadWireformAndBalls(gfx, world, boardX, boardY, s, ballContentIdx, isGildedBall);
     vfx.drawWorld(gfx, font, boardX, boardY, s);
     drawBezelsAndHud(gfx, font, world, tuning, hud, boss);
     if (hud.attractMode) drawAttractOverlay(gfx, font, hud);

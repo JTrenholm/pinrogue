@@ -48,7 +48,7 @@ constexpr KnobDef kKnobs[] = {
 };
 
 constexpr int kKnobCount = static_cast<int>(sizeof(kKnobs) / sizeof(kKnobs[0]));
-constexpr const char* kDefaultHint = "TAP A PRESET OR ADJUST ANY SLIDER";
+constexpr const char* kDefaultHint = "TAP PREV FOR PAGE 4/4 QA GRANTS";
 
 void applyPresetValues(int idx, cfg::TuningConfig& t) {
     const bool wire = t.showWireframes, god = t.godModeNoDrain, sfx = t.sfxEnabled;
@@ -100,6 +100,7 @@ void pushUiClick(core::EventBus& bus, uint8_t tag = 0) {
 
 void DevMenu::init() {
     open_ = false; waitTouchRelease_ = false;
+    pendingGrant_ = DevGrantAction::None;
     page_ = 0; activePreset_ = 0;
     hintText_ = kDefaultHint; bannerTimer_ = 0.0f; bannerText_[0] = '\0';
 
@@ -114,6 +115,15 @@ void DevMenu::init() {
         minusBtns_[r].init(154.0f, rowY, 34.0f, 19.0f, "-", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
         plusBtns_[r].init(270.0f, rowY, 34.0f, 19.0f, "+", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     }
+
+    // Page 4/4 QA Grants & Unlock Buttons
+    grantBtns_[0].init(12.0f,  54.0f, 144.0f, 19.0f, "+200 COINS",              sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
+    grantBtns_[1].init(164.0f, 54.0f, 144.0f, 19.0f, "+500 L-TOK",              sprites_panel_gold_9slice_idx, 1, pal::kCyanHi);
+    grantBtns_[2].init(12.0f,  75.0f, 144.0f, 19.0f, "+25 SHARDS",              sprites_panel_9slice_idx,      1, pal::kVioletHi);
+    grantBtns_[3].init(164.0f, 75.0f, 144.0f, 19.0f, "CHARGE HAND",             sprites_panel_9slice_idx,      1, pal::kCyanHi);
+    grantBtns_[4].init(12.0f,  96.0f, 296.0f, 19.0f, "UNLOCK FREE PLAY + 10 BOARDS", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
+    grantBtns_[5].init(12.0f, 117.0f, 296.0f, 19.0f, "UNLOCK ALL 16 BALLS + MODES",  sprites_panel_9slice_idx,      1, pal::kAmber);
+    grantBtns_[6].init(12.0f, 138.0f, 296.0f, 19.0f, "UNLOCK ALL 185 ITEMS",         sprites_panel_9slice_idx,      1, pal::kVioletHi);
 
     wireBtn_.init(8.0f, 179.0f, 40.0f, 22.0f, "WIRE", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
     godBtn_.init(50.0f, 179.0f, 36.0f, 22.0f, "GOD", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
@@ -139,11 +149,17 @@ bool DevMenu::consumeJumpF20(bool& outHard) {
     if (!jumpF20Requested_) return false;
     jumpF20Requested_ = false; outHard = jumpF20Hard_; return true;
 }
+DevGrantAction DevMenu::consumeGrantAction() {
+    const DevGrantAction a = pendingGrant_;
+    pendingGrant_ = DevGrantAction::None;
+    return a;
+}
 void DevMenu::setOpen(bool open) { open_ = open; waitTouchRelease_ = open; clearButtonStates(); }
 
 void DevMenu::clearButtonStates() {
     for (int p = 0; p < kPresetCount; ++p) resetButtonInteraction(presetBtns_[p]);
     for (int r = 0; r < kRowsPerPage; ++r) { resetButtonInteraction(minusBtns_[r]); resetButtonInteraction(plusBtns_[r]); }
+    for (int g = 0; g < kGrantButtonCount; ++g) resetButtonInteraction(grantBtns_[g]);
     TouchButton* singles[] = {
         &prevBtn_, &nextBtn_, &wireBtn_, &godBtn_, &sfxBtn_,
         &biomeBtn_, &bossBtn_, &f20Btn_, &h20Btn_, &saveBtn_, &resetBtn_, &backBtn_
@@ -203,27 +219,66 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
         }
     }
 
-    const int startIdx = page_ * kRowsPerPage;
-    for (int r = 0; r < kRowsPerPage; ++r) {
-        const int idx = startIdx + r;
-        if (idx >= kKnobCount) continue;
-        const float rowY = 54.0f + static_cast<float>(r) * 21.0f;
-        if (touchDown && tx >= 12 && tx < 152 && ty >= static_cast<int>(rowY) && ty < static_cast<int>(rowY + 19.0f)) {
-            hintText_ = kKnobs[idx].hint;
+    if (page_ == 3) {
+        static constexpr DevGrantAction kGrantMap[kGrantButtonCount] = {
+            DevGrantAction::AddCoins200,
+            DevGrantAction::AddLegend500,
+            DevGrantAction::AddShards25,
+            DevGrantAction::ChargeHand,
+            DevGrantAction::UnlockFreePlay,
+            DevGrantAction::UnlockBallsModes,
+            DevGrantAction::UnlockAllItems
+        };
+        static constexpr const char* kGrantBanners[kGrantButtonCount] = {
+            "+200 RUN COINS!",
+            "+500 LEGEND TOKENS!",
+            "+25 COSMIC SHARDS!",
+            "HAND CARDS CHARGED!",
+            "FREE PLAY + 10 BOARDS!",
+            "ALL 16 BALLS + MODES!",
+            "ALL 185 ITEMS UNLOCKED!"
+        };
+        static constexpr const char* kGrantHints[kGrantButtonCount] = {
+            "ADDED 200 COINS TO CURRENT RUN",
+            "ADDED 500 L-TOK TO ACTIVE PROFILE",
+            "ADDED 25 SHARDS TO ACTIVE PROFILE",
+            "CHARGED OWNED HAND CARDS TO 100%",
+            "FREE PLAY & ALL 10 BOARDS UNLOCKED",
+            "ALL 16 BALLS + HARD/INF UNLOCKED",
+            "ALL 185 ITEMS ADDED TO RUN POOL"
+        };
+        for (int g = 0; g < kGrantButtonCount; ++g) {
+            if (grantBtns_[g].update(touchDown, tx, ty, dtSec)) {
+                pendingGrant_ = kGrantMap[g];
+                std::snprintf(bannerText_, sizeof(bannerText_), "%s", kGrantBanners[g]);
+                bannerTimer_ = 1.8f;
+                hintText_ = kGrantHints[g];
+                pushUiClick(bus);
+            }
         }
-        if (minusBtns_[r].update(touchDown, tx, ty, dtSec)) {
-            adjustKnob(kKnobs[idx], tuning, -1);
-            activePreset_ = -1;
-            hintText_ = kKnobs[idx].hint;
-            changed = true;
-            pushUiClick(bus);
-        }
-        if (plusBtns_[r].update(touchDown, tx, ty, dtSec)) {
-            adjustKnob(kKnobs[idx], tuning, +1);
-            activePreset_ = -1;
-            hintText_ = kKnobs[idx].hint;
-            changed = true;
-            pushUiClick(bus);
+    } else {
+        const int startIdx = page_ * kRowsPerPage;
+        for (int r = 0; r < kRowsPerPage; ++r) {
+            const int idx = startIdx + r;
+            if (idx >= kKnobCount) continue;
+            const float rowY = 54.0f + static_cast<float>(r) * 21.0f;
+            if (touchDown && tx >= 12 && tx < 152 && ty >= static_cast<int>(rowY) && ty < static_cast<int>(rowY + 19.0f)) {
+                hintText_ = kKnobs[idx].hint;
+            }
+            if (minusBtns_[r].update(touchDown, tx, ty, dtSec)) {
+                adjustKnob(kKnobs[idx], tuning, -1);
+                activePreset_ = -1;
+                hintText_ = kKnobs[idx].hint;
+                changed = true;
+                pushUiClick(bus);
+            }
+            if (plusBtns_[r].update(touchDown, tx, ty, dtSec)) {
+                adjustKnob(kKnobs[idx], tuning, +1);
+                activePreset_ = -1;
+                hintText_ = kKnobs[idx].hint;
+                changed = true;
+                pushUiClick(bus);
+            }
         }
     }
 
@@ -299,6 +354,8 @@ void DevMenu::draw(const GfxEngine& gfx, const PixelFont& font,
     nextBtn_.draw(gfx, font, 0.60f);
     if (bannerTimer_ > 0.0f) {
         font.draw(bannerText_, 160.0f, 14.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
+    } else if (page_ == 3) {
+        font.draw("DEV QA GRANTS 4/4", 160.0f, 14.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
     } else {
         font.drawf(160.0f, 14.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
                    "DEV TUNER %d/%d", page_ + 1, kPageCount);
@@ -308,18 +365,24 @@ void DevMenu::draw(const GfxEngine& gfx, const PixelFont& font,
         presetBtns_[p].draw(gfx, font, 0.60f);
     }
 
-    const int startIdx = page_ * kRowsPerPage;
-    char valBuf[16]{};
-    for (int r = 0; r < kRowsPerPage; ++r) {
-        const int idx = startIdx + r;
-        if (idx >= kKnobCount) break;
-        const float rowY = 54.0f + static_cast<float>(r) * 21.0f;
-        gfx.drawRectSolid(10.0f, rowY, 300.0f, 19.0f, 0.35f, pal::kBgDeep);
-        font.draw(kKnobs[idx].label, 16.0f, rowY + 6.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
-        minusBtns_[r].draw(gfx, font, 0.60f);
-        formatKnobValue(kKnobs[idx], tuning, valBuf, sizeof(valBuf));
-        font.draw(valBuf, 228.0f, rowY + 6.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
-        plusBtns_[r].draw(gfx, font, 0.60f);
+    if (page_ == 3) {
+        for (int g = 0; g < kGrantButtonCount; ++g) {
+            grantBtns_[g].draw(gfx, font, 0.60f);
+        }
+    } else {
+        const int startIdx = page_ * kRowsPerPage;
+        char valBuf[16]{};
+        for (int r = 0; r < kRowsPerPage; ++r) {
+            const int idx = startIdx + r;
+            if (idx >= kKnobCount) break;
+            const float rowY = 54.0f + static_cast<float>(r) * 21.0f;
+            gfx.drawRectSolid(10.0f, rowY, 300.0f, 19.0f, 0.35f, pal::kBgDeep);
+            font.draw(kKnobs[idx].label, 16.0f, rowY + 6.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
+            minusBtns_[r].draw(gfx, font, 0.60f);
+            formatKnobValue(kKnobs[idx], tuning, valBuf, sizeof(valBuf));
+            font.draw(valBuf, 228.0f, rowY + 6.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+            plusBtns_[r].draw(gfx, font, 0.60f);
+        }
     }
 
     gfx.drawRectSolid(10.0f, 160.0f, 300.0f, 15.0f, 0.35f, pal::kBgDeep);

@@ -33,6 +33,13 @@ struct TopHudInfo {
     float dread01 = 0.0f;
     bool inBossBattle = false;
     bool isRunSummary = false;
+    bool inFreePlay = false;
+    int32_t freePlayScore = 0;
+    int32_t freePlayBest = 0;
+    bool inEncounter = false;
+    float encounterProg01 = 0.0f;
+    char encounterLine1[36]{};
+    char encounterLine2[36]{};
     int bossHullHearts = 3;
     int prepBallsLeft = 3;
     bool attractMode = false;
@@ -87,7 +94,8 @@ private:
     void drawTableHardware(const GfxEngine& gfx, const core::PinballWorld& world,
                            core::ColorblindMode cb, float boardX, float boardY, float scale) const;
     void drawOverheadWireformAndBalls(const GfxEngine& gfx, const core::PinballWorld& world,
-                                      float boardX, float boardY, float scale) const;
+                                      float boardX, float boardY, float scale,
+                                      int16_t primaryBallContentIdx, bool isGildedBall) const;
     void drawTrailsAndWireframes(const GfxEngine& gfx, const core::PinballWorld& world,
                                  bool showWireframes, core::ColorblindMode cb,
                                  float boardX, float boardY, float scale) const;
@@ -96,6 +104,7 @@ private:
     void drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
                        const core::BossSystem* boss, const TopHudInfo& hud,
                        float boardX, float boardY, float scale) const;
+    void drawEncounterOverlay(const GfxEngine& gfx, const PixelFont& font, const TopHudInfo& hud) const;
     void drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
                           const core::PinballWorld& world, const cfg::TuningConfig& tuning,
                           const TopHudInfo& hud, const core::BossSystem* boss) const;

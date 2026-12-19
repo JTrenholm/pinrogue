@@ -131,8 +131,9 @@ void PinballWorld::updateNudge(float dtSec, const PinballInput& input, EventBus&
     for (int i = 0; i < cfg::kMaxBalls; ++i) {
         if (!balls_[i].active || !balls_[i].body || balls_[i].captured ||
             balls_[i].onRail || balls_[i].rescuing) continue;
+        const float mScale = massScaleForBall(balls_[i], 0.70f, 3.0f);
         balls_[i].body->SetAwake(true);
-        balls_[i].body->ApplyLinearImpulseToCenter(b2Vec2(nx * tuning_.nudgeImpulseNs, ny * tuning_.nudgeImpulseNs), true);
+        balls_[i].body->ApplyLinearImpulseToCenter(b2Vec2(nx * tuning_.nudgeImpulseNs * mScale, ny * tuning_.nudgeImpulseNs * mScale), true);
     }
 
     nudgeCooldown_ = 0.18f; nudgeHeat_ += 1.0f;

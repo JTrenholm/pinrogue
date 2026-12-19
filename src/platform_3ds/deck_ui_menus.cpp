@@ -153,13 +153,31 @@ void DeckUi::updateMainHub(bool touchDown, int tx, int ty, float dtSec,
         }
     }
 
-    menuBtns_[6].x = 14.0f; menuBtns_[6].y = 75.0f; menuBtns_[6].w = 292.0f; menuBtns_[6].h = 28.0f;
+    menuBtns_[6].x = 14.0f; menuBtns_[6].y = 75.0f; menuBtns_[6].w = 142.0f; menuBtns_[6].h = 28.0f;
     if (menuBtns_[6].update(touchDown, tx, ty, dtSec)) {
         if (selectedModeFlags_ == 0 && slot.hardModeUnlocked) selectedModeFlags_ = 1;
         else if (selectedModeFlags_ == 1 && slot.infiniteModeUnlocked) selectedModeFlags_ = 2;
         else if (selectedModeFlags_ == 0 && slot.infiniteModeUnlocked) selectedModeFlags_ = 2;
         else selectedModeFlags_ = 0;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, selectedModeFlags_, 0});
+        return;
+    }
+
+    primaryBtn_.x = 164.0f; primaryBtn_.y = 75.0f; primaryBtn_.w = 142.0f; primaryBtn_.h = 28.0f;
+    if (primaryBtn_.update(touchDown, tx, ty, dtSec)) {
+        core::SaveSlot& mutSlot = slots_[activeSlotIdx_];
+        if (mutSlot.freePlayUnlocked) {
+            freePlayScrollY_ = 0.0f; draggingFreePlay_ = false;
+            enterScreen(AppScreen::FreePlay);
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        } else if (mutSlot.legendaryTokens >= core::kFreePlayUnlockTokens) {
+            mutSlot.legendaryTokens -= core::kFreePlayUnlockTokens;
+            mutSlot.freePlayUnlocked = 1;
+            core::saveSaveSlot(activeSlotIdx_, mutSlot);
+            freePlayScrollY_ = 0.0f; draggingFreePlay_ = false;
+            enterScreen(AppScreen::FreePlay);
+            bus.push({core::EventType::CardCast, 119.0f, 150.0f, 1.2f, 0, 5});
+        }
         return;
     }
 
@@ -176,6 +194,7 @@ void DeckUi::updateMainHub(bool touchDown, int tx, int ty, float dtSec,
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     } else if (menuBtns_[3].update(touchDown, tx, ty, dtSec)) {
         metaTab_ = 0;
+        metaPoolPage_ = 0;
         enterScreen(AppScreen::MetaShop);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     } else if (menuBtns_[7].update(touchDown, tx, ty, dtSec)) {
@@ -276,14 +295,22 @@ void DeckUi::drawMainHubScreen(const GfxEngine& gfx, const PixelFont& font) cons
     }
 
     const bool anyExtra = (s.hardModeUnlocked != 0 || s.infiniteModeUnlocked != 0);
-    const char* modeLbl = (selectedModeFlags_ == 1) ? "MODE: HARD (+45% HP)"
-                        : ((selectedModeFlags_ == 2) ? "MODE: INFINITE (ENDLESS)"
-                        : (anyExtra ? "MODE: NORMAL (TAP SWAP)" : "MODE: NORMAL (F20 UNLOCKS)"));
+    const char* modeLbl = (selectedModeFlags_ == 1) ? "MODE: HARD"
+                        : ((selectedModeFlags_ == 2) ? "MODE: INFINITE"
+                        : (anyExtra ? "MODE: NORMAL" : "MODE: NORM"));
     const u32 modeCol = (selectedModeFlags_ == 1) ? pal::kCrimsonHi
                       : ((selectedModeFlags_ == 2) ? pal::kVioletHi
                       : (anyExtra ? pal::kCyanBright : pal::kSteelLight));
-    drawTouchBox(gfx, font, 14.0f, 75.0f, 292.0f, 28.0f, modeLbl,
+    drawTouchBox(gfx, font, 14.0f, 75.0f, 142.0f, 28.0f, modeLbl,
                  selectedModeFlags_ ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx, modeCol);
+
+    char fpLbl[24]{};
+    if (s.freePlayUnlocked) std::snprintf(fpLbl, sizeof(fpLbl), "FREE PLAY");
+    else std::snprintf(fpLbl, sizeof(fpLbl), "FREE PLAY %dL", core::kFreePlayUnlockTokens);
+    const bool fpCan = (s.freePlayUnlocked != 0) || (s.legendaryTokens >= core::kFreePlayUnlockTokens);
+    drawTouchBox(gfx, font, 164.0f, 75.0f, 142.0f, 28.0f, fpLbl,
+                 s.freePlayUnlocked ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
+                 s.freePlayUnlocked ? pal::kGoldHi : (fpCan ? pal::kAmber : pal::kSteelMid));
 
     drawTouchBox(gfx, font, 14.0f, 109.0f, 142.0f, 34.0f, "BALL SELECT", sprites_panel_9slice_idx, pal::kCyanHi);
     drawTouchBox(gfx, font, 164.0f, 109.0f, 142.0f, 34.0f, "META SHOP", sprites_panel_9slice_idx, pal::kAmber);
@@ -302,9 +329,9 @@ void DeckUi::drawTutorialScreen(const GfxEngine& gfx, const PixelFont& font) con
     drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 38.0f, 292.0f, 138.0f, 8, 0.48f);
     static constexpr size_t kIcons[4] = { sprites_flipper_l_idx, sprites_ball_volt_idx, sprites_boss_clockwork_idx, sprites_portal_void_idx };
     static constexpr const char* kLines[4] = {
-        "L/R FLIP  -  DPAD/CPAD NUDGE",
-        "A LAUNCH  -  HOLD A SACRIFICE",
-        "COMBOS + CARDS = BOSS DMG",
+        "L/R FLIP - CPAD NUDGE - X CAST",
+        "A LAUNCH - HOLD A SACRIFICE",
+        "D-PAD L/R SCROLLS CARD HAND",
         "3 PREP BALLS -> FIGHT BOSS!"
     };
     for (int i = 0; i < 4; ++i) {

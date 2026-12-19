@@ -77,7 +77,7 @@ void PinballWorld::buildTableGeometry() {
     b2FixtureDef wallFix;
     wallFix.shape = &outerChain;
     wallFix.friction = 0.06f;
-    wallFix.restitution = 0.35f;
+    wallFix.restitution = 0.26f;
     wallFix.userData.pointer = packFixtureData(FixtureKind::Wall, 0);
     groundBody_->CreateFixture(&wallFix);
 
@@ -97,7 +97,7 @@ void PinballWorld::buildTableGeometry() {
             b2FixtureDef ef;
             ef.shape = &edge;
             ef.friction = 0.05f;
-            ef.restitution = 0.38f;
+            ef.restitution = 0.28f;
             ef.userData.pointer = packFixtureData(FixtureKind::Wall, w + 1);
             groundBody_->CreateFixture(&ef);
 
@@ -265,8 +265,9 @@ void PinballWorld::buildTableGeometry() {
 
     // Left outlane dynamic energy kickback sensor
     {
+        const float kbHalfW = std::max(3.0f, t.kickbackHalfW - 5.5f);
         b2PolygonShape kbBox;
-        kbBox.SetAsBox(cfg::pxToM(t.kickbackHalfW), cfg::pxToM(t.kickbackHalfH),
+        kbBox.SetAsBox(cfg::pxToM(kbHalfW), cfg::pxToM(t.kickbackHalfH),
                        toMeters(t.kickbackCenterPx), 0.0f);
         b2FixtureDef kf;
         kf.shape = &kbBox;
@@ -327,3 +328,4 @@ void PinballWorld::buildTableGeometry() {
     staticPolyCount_ = polygonFixtures_.size();
 }
 } // namespace core
+

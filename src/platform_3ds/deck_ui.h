@@ -25,6 +25,7 @@ enum class AppScreen : uint8_t {
     MainHub,
     BallSelect,
     MetaShop,
+    FreePlay,
     Logbook,
     Settings,
     Tutorial,
@@ -48,6 +49,7 @@ public:
     void syncWireLabel(bool showWireframes);
     void notifyPhaseChanged();
     void togglePause(core::GameState& state, core::EventBus& bus);
+    void scrollCarousel(int delta, const core::GameState& state, core::EventBus& bus);
     bool castFocusedCard(core::GameState& state, core::PinballWorld& world,
                          core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
 
@@ -70,6 +72,8 @@ private:
     void resetAllButtonStates();
     void startNewRunFlow(core::GameState& state, core::PinballWorld& world,
                          core::BossSystem& boss, core::Rng& rng);
+    void startFreePlayFlow(data::BiomeId biome, core::GameState& state, core::PinballWorld& world,
+                           core::BossSystem& boss, core::Rng& rng);
 
     void updateTitleAndName(bool touchDown, int tx, int ty, float dtSec,
                             core::GameState& state, core::EventBus& bus, DeckActions& act);
@@ -78,6 +82,9 @@ private:
                        core::BossSystem& boss, core::EventBus& bus, core::Rng& rng, DeckActions& act);
     void updateBallSelect(bool touchDown, int tx, int ty, float dtSec, core::EventBus& bus);
     void updateMetaShop(bool touchDown, int tx, int ty, float dtSec, core::EventBus& bus);
+    void updateFreePlay(bool touchDown, int tx, int ty, float dtSec, u32 kDown, u32 kHeld,
+                        core::GameState& state, core::PinballWorld& world,
+                        core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
     void updateLogbook(bool touchDown, int tx, int ty, float dtSec, u32 kDown, u32 kHeld, core::EventBus& bus);
     void updateTutorial(bool touchDown, int tx, int ty, float dtSec,
                         core::GameState& state, core::PinballWorld& world,
@@ -103,6 +110,8 @@ private:
     void drawMainHubScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawBallSelectScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) const;
+    void drawFreePlayScreen(const GfxEngine& gfx, const PixelFont& font) const;
+    void drawFreePlayDeck(const GfxEngine& gfx, const PixelFont& font, const core::GameState& state) const;
     void drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawTutorialScreen(const GfxEngine& gfx, const PixelFont& font) const;
     void drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
@@ -139,11 +148,15 @@ private:
     int pressedKeyIdx_ = -1;
     int ballBrowseIdx_ = 0;
     int metaTab_ = 0;
+    int metaPoolPage_ = 0;
     uint8_t selectedModeFlags_ = 0;
     int logbookTab_ = 0;
     float logbookScrollY_ = 0.0f;
     bool draggingLogbook_ = false;
     int logbookLastY_ = 0;
+    float freePlayScrollY_ = 0.0f;
+    bool draggingFreePlay_ = false;
+    int freePlayLastY_ = 0;
     float deleteHoldSec_ = 0.0f;
 
     core::SpringFloat carouselScroll_{0.0f, 0.0f, 0.0f, 220.0f, 20.0f};
@@ -173,7 +186,8 @@ private:
     TouchButton secondaryBtn_{};
     TouchButton backBtn_{};
     TouchButton deleteBtn_{};
-    TouchButton offerBtns_[3]{};
+    TouchButton offerBtns_[4]{};
+    TouchButton shopUtilBtns_[3]{};
     TouchButton rouletteBtns_[2]{};
     TouchButton socketBtns_[cfg::kMaxSockets]{};
     TouchButton cancelSocketBtn_{};
@@ -181,6 +195,10 @@ private:
 
 bool hasDedicatedCardSprite(const data::ItemDef& def, size_t& outSpriteIdx);
 size_t itemIconSpriteForDef(const data::ItemDef& def);
+void drawItemIcon(const GfxEngine& gfx, const data::ItemDef& def, float cx, float cy,
+                  float maxBoxPx, float depth);
+void drawStarterBallIcon(const GfxEngine& gfx, const data::StarterBallDef& def,
+                         float cx, float cy, float scale, float depth);
 void drawCardArt(const GfxEngine& gfx, const data::ItemDef& def, float cx, float cy,
                  float scale, float angleRad, float depth, bool ready, bool isFocused);
 
