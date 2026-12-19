@@ -74,9 +74,7 @@ void DeckUi::init(bool showWireframes, const core::UserSettings& settings) {
 }
 
 void DeckUi::syncWireLabel(bool showWireframes) {
-    wireBtn_.label = showWireframes ? "WIRE*" : "WIRE";
-    wireBtn_.panelSpriteIdx = showWireframes ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx;
-    wireBtn_.labelColor = showWireframes ? pal::kGoldHi : pal::kCyanHi;
+    (void)showWireframes;
 }
 
 void DeckUi::notifyPhaseChanged() { waitTouchRelease_ = true; }
@@ -299,6 +297,7 @@ void DeckUi::updatePause(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
 void DeckUi::drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
                                 const core::UserSettings& s) const {
     font.draw("SETTINGS", 160.0f, 11.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+    font.draw("V1.0", 304.0f, 11.0f, 1, pal::kSteelMid, TextAlign::Right, 0.85f);
     char lbls[8][24]{};
     std::snprintf(lbls[0], 24, "AUDIO: %s", (s.sfxEnabled && s.bgmEnabled) ? "ALL" : (s.sfxEnabled ? "SFX" : "OFF"));
     std::snprintf(lbls[1], 24, "VOL: %d%%", static_cast<int>(s.sfxVolume01 * 100.0f + 0.5f));
@@ -417,6 +416,8 @@ void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font,
 }
 
 } // namespace plat
+
+
 
 
 

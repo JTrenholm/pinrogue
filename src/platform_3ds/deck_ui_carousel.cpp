@@ -287,13 +287,15 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
         drawNineSlice(gfx, sprites_panel_gold_9slice_idx, 34.0f, 186.0f, 252.0f, 34.0f, 8, 0.70f);
         font.draw(backLbl, 160.0f, 199.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
     } else {
-        wireBtn_.draw(gfx, font, 0.70f);
-        pauseBtn_.draw(gfx, font, 0.70f);
-        devBtn_.draw(gfx, font, 0.70f);
+        drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 186.0f, 142.0f, 34.0f, 6, 0.70f);
+        font.draw("CAM VIEW", 85.0f, 199.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+        drawNineSlice(gfx, sprites_panel_9slice_idx, 164.0f, 186.0f, 142.0f, 34.0f, 6, 0.70f);
+        font.draw("PAUSE", 235.0f, 199.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
     }
 }
 
 } // namespace plat
+
 
 
 

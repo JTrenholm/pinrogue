@@ -167,12 +167,14 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
             }
             return;
         }
+        (void)tuning;
+        wireBtn_.x = 14.0f;  wireBtn_.y = 186.0f;  wireBtn_.w = 92.0f;  wireBtn_.h = 34.0f;
+        pauseBtn_.x = 114.0f; pauseBtn_.y = 186.0f; pauseBtn_.w = 92.0f; pauseBtn_.h = 34.0f;
+        devBtn_.x = 214.0f;  devBtn_.y = 186.0f;  devBtn_.w = 92.0f;  devBtn_.h = 34.0f;
         if (wireBtn_.update(touchDown, tx, ty, dtSec)) {
-            tuning.showWireframes = !tuning.showWireframes; syncWireLabel(tuning.showWireframes);
-            act.toggleWire = true; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+            act.toggleCam = true; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         }
         if (pauseBtn_.update(touchDown, tx, ty, dtSec)) { togglePause(state, bus); return; }
-        devBtn_.x = 214.0f; devBtn_.y = 186.0f; devBtn_.w = 92.0f; devBtn_.h = 34.0f;
         if (devBtn_.update(touchDown, tx, ty, dtSec)) {
             state.exitFreePlay(); boss.reset(); world.reset();
             freePlayScrollY_ = 0.0f; enterScreen(AppScreen::FreePlay);
@@ -182,16 +184,14 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
     }
 
     if (ph == core::RunPhase::PrepBalls || ph == core::RunPhase::BossBattle) {
+        (void)tuning;
         updateCarousel(touchDown, tx, ty, dtSec, state, world, boss, bus, rng);
+        wireBtn_.x = 14.0f;  wireBtn_.y = 186.0f;  wireBtn_.w = 142.0f; wireBtn_.h = 34.0f;
+        pauseBtn_.x = 164.0f; pauseBtn_.y = 186.0f; pauseBtn_.w = 142.0f; pauseBtn_.h = 34.0f;
         if (wireBtn_.update(touchDown, tx, ty, dtSec)) {
-            tuning.showWireframes = !tuning.showWireframes; syncWireLabel(tuning.showWireframes);
-            act.toggleWire = true; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+            act.toggleCam = true; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         }
         if (pauseBtn_.update(touchDown, tx, ty, dtSec)) { togglePause(state, bus); return; }
-        devBtn_.x = 214.0f; devBtn_.y = 186.0f; devBtn_.w = 92.0f; devBtn_.h = 34.0f;
-        if (devBtn_.update(touchDown, tx, ty, dtSec)) {
-            act.openDev = true; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
-        }
         return;
     }
 
@@ -488,6 +488,7 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
 }
 
 } // namespace plat
+
 
 
 

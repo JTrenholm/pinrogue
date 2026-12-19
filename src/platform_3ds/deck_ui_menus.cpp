@@ -331,6 +331,7 @@ void DeckUi::updateTutorial(bool touchDown, int tx, int ty, float dtSec, u32 kDo
 
 void DeckUi::drawTitleScreen(const GfxEngine& gfx, const PixelFont& font) const {
     font.draw("SELECT PROFILE", 160.0f, 12.0f, 1, ui::kHeader, TextAlign::Center, 0.85f);
+    font.draw("V1.0", 304.0f, 12.0f, 1, pal::kSteelMid, TextAlign::Right, 0.85f);
     font.draw("D-PAD + A TO SELECT", 160.0f, 24.0f, 1, ui::kSubheader, TextAlign::Center, 0.85f);
     for (int i = 0; i < core::kMaxSaveSlots; ++i) {
         const float y = 38.0f + static_cast<float>(i) * 50.0f;
@@ -469,3 +470,4 @@ void DeckUi::drawTutorialScreen(const GfxEngine& gfx, const PixelFont& font) con
 }
 
 } // namespace plat
+

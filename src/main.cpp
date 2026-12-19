@@ -160,7 +160,8 @@ int main() {
         }
 
         if (kDown & KEY_SELECT) {
-            if ((kHeld & KEY_L) && (kHeld & KEY_R)) {
+            constexpr u32 kDevChord = KEY_L | KEY_R | KEY_ZL | KEY_ZR;
+            if ((kHeld & kDevChord) == kDevChord) {
                 devMenu.toggle();
                 if (devMenu.isOpen()) devMenu.setCurrentBiome(world->table().biomeId);
                 else deckUi->notifyPhaseChanged();
@@ -262,6 +263,9 @@ int main() {
             if (act.openDev) {
                 devMenu.setOpen(true);
                 devMenu.setCurrentBiome(world->table().biomeId);
+            }
+            if (act.toggleCam) {
+                renderer.toggleCameraMode();
             }
             if (act.settingsChanged) {
                 sfx.setMasterVolume(settings.sfxVolume01);
@@ -388,6 +392,8 @@ int main() {
     gfx.shutdown();
     return 0;
 }
+
+
 
 
 

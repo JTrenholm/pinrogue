@@ -227,10 +227,11 @@ void DeckUi::drawFreePlayDeck(const GfxEngine& gfx, const PixelFont& font,
         font.drawf(160.0f, 130.0f, 1, pal::kGoldHi, TextAlign::Center, 0.60f, "BEST: %d", best);
         font.drawf(160.0f, 148.0f, 1, pal::kAmber, TextAlign::Center, 0.60f, "BALLS: %d  (%s)",
                    static_cast<int>(r.prepBallsLeft), bdef.name);
-        wireBtn_.draw(gfx, font, 0.70f);
-        pauseBtn_.draw(gfx, font, 0.70f);
+        drawFpBox(gfx, font, 14.0f, 186.0f, 92.0f, 34.0f, "CAM VIEW", sprites_panel_9slice_idx, pal::kCyanHi, 0.70f);
+        drawFpBox(gfx, font, 114.0f, 186.0f, 92.0f, 34.0f, "PAUSE", sprites_panel_9slice_idx, pal::kWhiteHi, 0.70f);
         drawFpBox(gfx, font, 214.0f, 186.0f, 92.0f, 34.0f, "BOARDS", sprites_panel_gold_9slice_idx, pal::kGoldHi, 0.70f);
     }
 }
 
 } // namespace plat
+

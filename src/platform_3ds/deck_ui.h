@@ -37,6 +37,7 @@ enum class AppScreen : uint8_t {
 struct DeckActions {
     bool openDev = false;
     bool toggleWire = false;
+    bool toggleCam = false;
     bool settingsChanged = false;
     bool exitApp = false;
 };
@@ -221,6 +222,7 @@ void drawCardArt(const GfxEngine& gfx, const data::ItemDef& def, float cx, float
 void drawFocusOutline(const GfxEngine& gfx, float x, float y, float w, float h, float depth = 0.80f);
 
 } // namespace plat
+
 
 
 
