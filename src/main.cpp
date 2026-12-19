@@ -277,11 +277,13 @@ int main() {
 
         const bool canDive = activePlay && !gameState.isFreePlay() &&
                              gameState.phase() == core::RunPhase::PrepBalls &&
+                             !gameState.isInBonusRoom() &&
                              world->inPlayfieldBallCount() > 0 &&
                              !world->hasBallInShooter() &&
                              world->ballSaveTimer() <= 0.0f &&
                              !world->isBallSaveRescuing();
-        if (canDive && (kHeld & KEY_A)) {
+        const u32 diveKey = (settings.flipperMap == core::FlipperMap::DpadAndFace) ? KEY_DDOWN : KEY_A;
+        if (canDive && (kHeld & diveKey)) {
             diveHold01 = std::min(1.0f, diveHold01 + dt / 1.20f);
             if (diveHold01 >= 1.0f) {
                 diveHold01 = 0.0f;
@@ -385,6 +387,7 @@ int main() {
     gfx.shutdown();
     return 0;
 }
+
 
 
 

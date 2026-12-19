@@ -146,7 +146,7 @@ void BossSystem::resolveHazardOrbs(float dtSec, PinballWorld& world, EventBus& b
         orb.yPx += orb.vyPx * dtSec;
         if (orb.xPx < 24.0f) { orb.xPx = 24.0f; orb.vxPx = std::fabs(orb.vxPx); }
         if (orb.xPx > 214.0f) { orb.xPx = 214.0f; orb.vxPx = -std::fabs(orb.vxPx); }
-        if (orb.yPx > 350.0f) { orb.active = false; continue; }
+        if (orb.yPx > static_cast<float>(world.table().boardH) - 24.0f) { orb.active = false; continue; }
         if (orb.hitCooldown > 0.0f) continue;
 
         for (int i = 0; i < world.maxBalls(); ++i) {
@@ -173,3 +173,4 @@ void BossSystem::resolveHazardOrbs(float dtSec, PinballWorld& world, EventBus& b
 }
 
 } // namespace core
+

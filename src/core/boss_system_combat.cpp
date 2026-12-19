@@ -231,7 +231,8 @@ void BossSystem::resolveMinions(float dtSec, PinballWorld& world, const BossDama
         if (mn.xPx < 40.0f) { mn.xPx = 40.0f; mn.vxPx = std::fabs(mn.vxPx); }
         if (mn.xPx > 198.0f) { mn.xPx = 198.0f; mn.vxPx = -std::fabs(mn.vxPx); }
         if (mn.yPx < 106.0f) { mn.yPx = 106.0f; mn.vyPx = std::fabs(mn.vyPx); }
-        if (mn.yPx > 250.0f) { mn.yPx = 250.0f; mn.vyPx = -std::fabs(mn.vyPx); }
+        const float maxMinionY = std::min(278.0f, world.table().funnelTopYPx - 76.0f);
+        if (mn.yPx > maxMinionY) { mn.yPx = maxMinionY; mn.vyPx = -std::fabs(mn.vyPx); }
 
         if (mn.hitCooldown > 0.0f) continue;
         for (int i = 0; i < world.maxBalls(); ++i) {
@@ -336,5 +337,6 @@ void BossSystem::resolveBossHull(PinballWorld& world, const BossDamageModifiers&
 }
 
 } // namespace core
+
 
 

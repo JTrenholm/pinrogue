@@ -395,7 +395,7 @@ void GameState::stepSecretPortalAndBonusRoom(float dtSec, PinballWorld& world, E
 
                 bonusHitCd_[b] = 0.22f;
                 const float safeDist = std::max(1.0f, dist);
-                world.applyBallImpulse(b, (dx / safeDist) * 0.14f, (dy / safeDist) * 0.14f);
+                world.applyBallImpulse(b, (dx / safeDist) * 1.8f, (dy / safeDist) * 1.8f);
                 tgt.hp -= 1;
                 awardBonusCoins(4);
                 awardBonusXp(15);
@@ -642,6 +642,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 }
 
 } // namespace core
+
 
 
 
