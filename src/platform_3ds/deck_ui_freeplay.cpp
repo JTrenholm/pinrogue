@@ -48,26 +48,45 @@ void DeckUi::startFreePlayFlow(data::BiomeId biome, core::GameState& state, core
 void DeckUi::updateFreePlay(bool touchDown, int tx, int ty, float dtSec, u32 kDown, u32 kHeld,
                             core::GameState& state, core::PinballWorld& world,
                             core::BossSystem& boss, core::EventBus& bus, core::Rng& rng) {
-    (void)kDown;
+    (void)kHeld;
     if (activeSlotIdx_ < 0) { enterScreen(AppScreen::Title); return; }
     core::SaveSlot& slot = slots_[activeSlotIdx_];
 
+    if (kDown & KEY_B) {
+        enterScreen(AppScreen::MainHub);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        return;
+    }
+
     prevBtn_.x = 14.0f;  prevBtn_.y = 24.0f; prevBtn_.w = 24.0f; prevBtn_.h = 22.0f;
     nextBtn_.x = 282.0f; nextBtn_.y = 24.0f; nextBtn_.w = 24.0f; nextBtn_.h = 22.0f;
-    if (prevBtn_.update(touchDown, tx, ty, dtSec)) {
+    if (prevBtn_.update(touchDown, tx, ty, dtSec) || (kDown & KEY_DLEFT)) {
         cycleUnlockedBall(slot, selectedBall_, -1);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         return;
     }
-    if (nextBtn_.update(touchDown, tx, ty, dtSec)) {
+    if (nextBtn_.update(touchDown, tx, ty, dtSec) || (kDown & KEY_DRIGHT)) {
         cycleUnlockedBall(slot, selectedBall_, 1);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         return;
     }
 
     const float maxSc = maxFreePlayScroll();
-    if (kHeld & KEY_DUP) freePlayScrollY_ = std::max(0.0f, freePlayScrollY_ - 170.0f * dtSec);
-    if (kHeld & KEY_DDOWN) freePlayScrollY_ = std::min(maxSc, freePlayScrollY_ + 170.0f * dtSec);
+    menuCursor_ = std::max(0, std::min(data::kBiomeCount - 1, menuCursor_));
+    if (kDown & KEY_DUP) {
+        menuCursor_ = (menuCursor_ + data::kBiomeCount - 1) % data::kBiomeCount;
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+    } else if (kDown & KEY_DDOWN) {
+        menuCursor_ = (menuCursor_ + 1) % data::kBiomeCount;
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+    }
+    if (kDown & (KEY_DUP | KEY_DDOWN)) {
+        const float rowTop = static_cast<float>(menuCursor_) * kFpRowStepY;
+        if (rowTop < freePlayScrollY_) freePlayScrollY_ = rowTop;
+        if (rowTop + 32.0f > freePlayScrollY_ + kFpViewH) {
+            freePlayScrollY_ = std::min(maxSc, rowTop + 32.0f - kFpViewH);
+        }
+    }
 
     const bool inList = (tx >= 12 && tx < 304 && ty >= static_cast<int>(kFpTopY) && ty < static_cast<int>(kFpBotY));
     if (touchDown) {
@@ -83,26 +102,32 @@ void DeckUi::updateFreePlay(bool touchDown, int tx, int ty, float dtSec, u32 kDo
         draggingFreePlay_ = false;
     }
 
-    // Check right-side PLAY / UNLOCK button taps (rows 0..7 use menuBtns_, 8..9 use offerBtns_)
+    auto activateBoard = [&](int i) {
+        const auto bid = static_cast<data::BiomeId>(i);
+        if (core::isFreePlayBoardUnlocked(slot, bid)) {
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, i, 0});
+            startFreePlayFlow(bid, state, world, boss, rng);
+        } else {
+            const int cost = core::freePlayBoardCost(bid);
+            if (slot.legendaryTokens >= cost) {
+                slot.legendaryTokens -= cost;
+                core::unlockFreePlayBoard(slot, bid);
+                core::saveSaveSlot(activeSlotIdx_, slot);
+                bus.push({core::EventType::CardCast, 119.0f, 150.0f, 1.1f, i, 5});
+            }
+        }
+    };
+
+    if (kDown & KEY_A) { activateBoard(menuCursor_); return; }
+
     for (int i = 0; i < data::kBiomeCount; ++i) {
         const float ry = kFpTopY + static_cast<float>(i) * kFpRowStepY - freePlayScrollY_;
         if (ry + 32.0f < kFpTopY || ry > kFpBotY) continue;
         TouchButton& btn = (i < 8) ? menuBtns_[i] : offerBtns_[i - 8];
         btn.x = 204.0f; btn.y = ry + 4.0f; btn.w = 90.0f; btn.h = 24.0f;
         if (btn.update(touchDown, tx, ty, dtSec)) {
-            const auto bid = static_cast<data::BiomeId>(i);
-            if (core::isFreePlayBoardUnlocked(slot, bid)) {
-                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, i, 0});
-                startFreePlayFlow(bid, state, world, boss, rng);
-            } else {
-                const int cost = core::freePlayBoardCost(bid);
-                if (slot.legendaryTokens >= cost) {
-                    slot.legendaryTokens -= cost;
-                    core::unlockFreePlayBoard(slot, bid);
-                    core::saveSaveSlot(activeSlotIdx_, slot);
-                    bus.push({core::EventType::CardCast, 119.0f, 150.0f, 1.1f, i, 5});
-                }
-            }
+            menuCursor_ = i;
+            activateBoard(i);
             return;
         }
     }
@@ -128,9 +153,8 @@ void DeckUi::drawFreePlayScreen(const GfxEngine& gfx, const PixelFont& font) con
     if (activeSlotIdx_ < 0) return;
     const core::SaveSlot& s = slots_[activeSlotIdx_];
 
-    // Opaque header & footer masks clip scrolled board rows cleanly.
-    gfx.drawRectSolid(10.0f, 8.0f, 300.0f, 44.0f, 0.65f, pal::kBgDeep);
-    gfx.drawRectSolid(10.0f, kFpBotY, 300.0f, 48.0f, 0.65f, pal::kBgDeep);
+    gfx.drawRectSolid(6.0f, 6.0f, 308.0f, 46.0f, 0.65f, pal::kBgDeep);
+    gfx.drawRectSolid(6.0f, kFpBotY, 308.0f, 52.0f, 0.65f, pal::kBgDeep);
 
     font.drawf(160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.78f,
                "FREE PLAY ARCADE   LEG:%d", static_cast<int>(s.legendaryTokens));
@@ -151,6 +175,7 @@ void DeckUi::drawFreePlayScreen(const GfxEngine& gfx, const PixelFont& font) con
         const int cost = core::freePlayBoardCost(bid);
         drawNineSlice(gfx, unl ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                       14.0f, ry, 284.0f, 32.0f, 5, 0.44f);
+        if (menuCursor_ == i) drawFocusOutline(gfx, 14.0f, ry, 284.0f, 32.0f, 0.60f);
         font.draw(data::biomeName(bid), 22.0f, ry + 6.0f, 1, unl ? pal::kWhiteHi : pal::kSteelLight,
                   TextAlign::Left, 0.50f);
         font.drawf(22.0f, ry + 18.0f, 1, pal::kCyanHi, TextAlign::Left, 0.50f, "BEST: %d", best);
@@ -172,7 +197,7 @@ void DeckUi::drawFreePlayScreen(const GfxEngine& gfx, const PixelFont& font) con
 
     drawFpBox(gfx, font, 14.0f, 188.0f, 66.0f, 34.0f, "UP", sprites_panel_9slice_idx, pal::kCyanHi, 0.72f);
     drawFpBox(gfx, font, 86.0f, 188.0f, 66.0f, 34.0f, "DN", sprites_panel_9slice_idx, pal::kCyanHi, 0.72f);
-    drawFpBox(gfx, font, 160.0f, 188.0f, 146.0f, 34.0f, "BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi, 0.72f);
+    drawFpBox(gfx, font, 160.0f, 188.0f, 146.0f, 34.0f, "B: BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi, 0.72f);
 }
 
 void DeckUi::drawFreePlayDeck(const GfxEngine& gfx, const PixelFont& font,
@@ -194,6 +219,8 @@ void DeckUi::drawFreePlayDeck(const GfxEngine& gfx, const PixelFont& font,
         font.drawf(160.0f, 138.0f, 1, pal::kGoldHi, TextAlign::Center, 0.65f, "BEST: %d", best);
         drawFpBox(gfx, font, 14.0f, 184.0f, 142.0f, 36.0f, "BOARDS", sprites_panel_9slice_idx, pal::kCyanHi, 0.70f);
         drawFpBox(gfx, font, 164.0f, 184.0f, 142.0f, 36.0f, "RETRY", sprites_panel_gold_9slice_idx, pal::kGoldHi, 0.70f);
+        if (menuCursor_ == 1) drawFocusOutline(gfx, 14.0f, 184.0f, 142.0f, 36.0f, 0.80f);
+        else drawFocusOutline(gfx, 164.0f, 184.0f, 142.0f, 36.0f, 0.80f);
     } else {
         font.draw("ARCADE HIGH SCORE", 160.0f, 82.0f, 1, pal::kSteelLight, TextAlign::Center, 0.60f);
         font.drawf(160.0f, 102.0f, 2, pal::kCyanBright, TextAlign::Center, 0.65f, "%d", static_cast<int>(state.freePlayScore()));

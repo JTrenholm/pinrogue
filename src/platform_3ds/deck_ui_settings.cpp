@@ -30,32 +30,26 @@ void DeckUi::init(bool showWireframes, const core::UserSettings& settings) {
     selectedBall_ = data::StarterBallId::Steel;
 
     for (int i = 0; i < 4; ++i) {
-        offerBtns_[i].init(14.0f + static_cast<float>(i % 3) * 102.0f, 46.0f, 88.0f, 122.0f,
+        offerBtns_[i].init(14.0f + static_cast<float>(i % 3) * 102.0f, 40.0f, 88.0f, 110.0f,
                            "", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
     }
     for (int i = 0; i < 3; ++i) {
-        shopUtilBtns_[i].init(10.0f + static_cast<float>(i) * 102.0f, 152.0f, 96.0f, 28.0f,
+        shopUtilBtns_[i].init(10.0f + static_cast<float>(i) * 102.0f, 156.0f, 96.0f, 26.0f,
                               "", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     }
-    rouletteBtns_[0].init(14.0f, 50.0f, 140.0f, 118.0f, "", sprites_panel_9slice_idx, 1, pal::kCyanHi);
-    rouletteBtns_[1].init(166.0f, 50.0f, 140.0f, 118.0f, "", sprites_panel_9slice_idx, 1, pal::kAmber);
+    rouletteBtns_[0].init(12.0f, 50.0f, 144.0f, 118.0f, "", sprites_panel_9slice_idx, 1, pal::kCyanHi);
+    rouletteBtns_[1].init(164.0f, 50.0f, 144.0f, 118.0f, "", sprites_panel_9slice_idx, 1, pal::kAmber);
 
-    static constexpr float kSockRects[cfg::kMaxSockets][4] = {
-        { 22.0f, 40.0f, 104.0f, 42.0f }, { 194.0f, 40.0f, 104.0f, 42.0f },
-        { 14.0f, 90.0f,  92.0f, 42.0f }, { 114.0f, 90.0f,  92.0f, 42.0f },
-        { 214.0f, 90.0f, 92.0f, 42.0f }, { 104.0f, 140.0f, 112.0f, 42.0f }
-    };
     for (int i = 0; i < cfg::kMaxSockets; ++i) {
-        socketBtns_[i].init(kSockRects[i][0], kSockRects[i][1], kSockRects[i][2], kSockRects[i][3],
-                            "", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
+        socketBtns_[i].init(40.0f, 60.0f, 58.0f, 26.0f, "", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     }
-    cancelSocketBtn_.init(60.0f, 190.0f, 200.0f, 34.0f, "CANCEL (REFUND)", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
+    cancelSocketBtn_.init(60.0f, 190.0f, 200.0f, 34.0f, "B: CANCEL (REFUND)", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
 
     prevBtn_.init(4.0f, 94.0f, 20.0f, 30.0f, "<", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     nextBtn_.init(296.0f, 94.0f, 20.0f, 30.0f, ">", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     wireBtn_.init(14.0f, 186.0f, 92.0f, 34.0f, "WIRE", sprites_panel_9slice_idx, 1, pal::kCyanHi);
     pauseBtn_.init(114.0f, 186.0f, 92.0f, 34.0f, "PAUSE", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    deckPeekBtn_.init(222.0f, 10.0f, 84.0f, 24.0f, "DECK", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
+    deckPeekBtn_.init(222.0f, 8.0f, 84.0f, 24.0f, "DECK", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     devBtn_.init(214.0f, 186.0f, 92.0f, 34.0f, "DEV", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     devBtn_.pressedTint = pal::kAmber;
 
@@ -106,6 +100,7 @@ void DeckUi::resetAllButtonStates() {
 
 void DeckUi::enterScreen(AppScreen next) {
     screen_ = next;
+    menuCursor_ = 0;
     waitTouchRelease_ = true;
     resetAllButtonStates();
 }
@@ -124,7 +119,7 @@ void DeckUi::togglePause(core::GameState& state, core::EventBus& bus) {
 void DeckUi::fillAttractBanner(char* outBuf, size_t outSize) const {
     if (!outBuf || outSize == 0) return;
     if (screen_ == AppScreen::Title || screen_ == AppScreen::NamePicker || activeSlotIdx_ < 0) {
-        std::snprintf(outBuf, outSize, "TAP TO ENTER");
+        std::snprintf(outBuf, outSize, "PRESS A OR TAP");
     } else {
         const core::SaveSlot& s = slots_[activeSlotIdx_];
         std::snprintf(outBuf, outSize, "%s  BEST:F%d  LEG:%d",
@@ -156,26 +151,44 @@ DeckActions DeckUi::update(bool touchDown, int tx, int ty, float dtSec,
     }
     switch (screen_) {
         case AppScreen::Title:
-        case AppScreen::NamePicker: updateTitleAndName(touchDown, tx, ty, dtSec, state, bus, act); break;
-        case AppScreen::MainHub:    updateMainHub(touchDown, tx, ty, dtSec, state, world, boss, bus, rng, act); break;
-        case AppScreen::BallSelect: updateBallSelect(touchDown, tx, ty, dtSec, bus); break;
-        case AppScreen::MetaShop:   updateMetaShop(touchDown, tx, ty, dtSec, bus); break;
+        case AppScreen::NamePicker: updateTitleAndName(touchDown, tx, ty, dtSec, kDown, state, bus, act); break;
+        case AppScreen::MainHub:    updateMainHub(touchDown, tx, ty, dtSec, kDown, state, world, boss, bus, rng, act); break;
+        case AppScreen::BallSelect: updateBallSelect(touchDown, tx, ty, dtSec, kDown, bus); break;
+        case AppScreen::MetaShop:   updateMetaShop(touchDown, tx, ty, dtSec, kDown, bus); break;
         case AppScreen::FreePlay:   updateFreePlay(touchDown, tx, ty, dtSec, kDown, kHeld, state, world, boss, bus, rng); break;
         case AppScreen::Logbook:    updateLogbook(touchDown, tx, ty, dtSec, kDown, kHeld, bus); break;
-        case AppScreen::Tutorial:   updateTutorial(touchDown, tx, ty, dtSec, state, world, boss, bus, rng); break;
-        case AppScreen::Settings:   updateSettings(touchDown, tx, ty, dtSec, state, world, boss, tuning, settings, bus, act); break;
-        case AppScreen::Pause:      updatePause(touchDown, tx, ty, dtSec, state, world, boss, bus, act); break;
-        case AppScreen::InRun:      updateInRun(touchDown, tx, ty, dtSec, state, world, boss, tuning, bus, rng, act); break;
+        case AppScreen::Tutorial:   updateTutorial(touchDown, tx, ty, dtSec, kDown, state, world, boss, bus, rng); break;
+        case AppScreen::Settings:   updateSettings(touchDown, tx, ty, dtSec, kDown, state, world, boss, tuning, settings, bus, act); break;
+        case AppScreen::Pause:      updatePause(touchDown, tx, ty, dtSec, kDown, state, world, boss, bus, act); break;
+        case AppScreen::InRun:      updateInRun(touchDown, tx, ty, dtSec, kDown, state, world, boss, tuning, bus, rng, act); break;
     }
     return act;
 }
 
-void DeckUi::updateSettings(bool touchDown, int tx, int ty, float dtSec,
+void DeckUi::updateSettings(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                             core::GameState& state, core::PinballWorld& world,
                             core::BossSystem& boss, cfg::TuningConfig& tuning,
                             core::UserSettings& settings, core::EventBus& bus, DeckActions& act) {
+    menuCursor_ = std::max(0, std::min(8, menuCursor_));
+    if (kDown & KEY_B) {
+        enterScreen(settingsReturn_);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        return;
+    }
+    if (kDown & (KEY_DLEFT | KEY_DRIGHT)) {
+        if (menuCursor_ < 8) { menuCursor_ ^= 1; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+    } else if (kDown & KEY_DUP) {
+        menuCursor_ = (menuCursor_ == 8) ? 7 : ((menuCursor_ < 2) ? 8 : menuCursor_ - 2);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+    } else if (kDown & KEY_DDOWN) {
+        menuCursor_ = (menuCursor_ == 8) ? 0 : ((menuCursor_ >= 6) ? 8 : menuCursor_ + 2);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+    }
+
+    const bool pressA = (kDown & KEY_A) != 0;
     for (int i = 0; i < 8; ++i) {
-        if (!setBtns_[i].update(touchDown, tx, ty, dtSec)) continue;
+        if (!setBtns_[i].update(touchDown, tx, ty, dtSec) && !(pressA && menuCursor_ == i)) continue;
+        menuCursor_ = i;
         switch (i) {
             case 0: settings.sfxEnabled = !settings.sfxEnabled; break;
             case 1:
@@ -221,22 +234,33 @@ void DeckUi::updateSettings(bool touchDown, int tx, int ty, float dtSec,
         deleteHoldSec_ = 0.0f;
     }
 
-    backBtn_.x = 220.0f; backBtn_.y = 174.0f; backBtn_.w = 88.0f; backBtn_.h = 38.0f; backBtn_.label = "BACK";
-    if (backBtn_.update(touchDown, tx, ty, dtSec)) {
+    backBtn_.x = 220.0f; backBtn_.y = 174.0f; backBtn_.w = 88.0f; backBtn_.h = 38.0f;
+    if (backBtn_.update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 8)) {
         enterScreen(settingsReturn_);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     }
 }
 
-void DeckUi::updatePause(bool touchDown, int tx, int ty, float dtSec,
+void DeckUi::updatePause(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                          core::GameState& state, core::PinballWorld& world,
                          core::BossSystem& boss, core::EventBus& bus, DeckActions& act) {
     (void)act;
-    static constexpr const char* kLabels[4] = { "RESUME", "SETTINGS", "SAVE & QUIT", "ABANDON RUN" };
+    menuCursor_ = std::max(0, std::min(3, menuCursor_));
+    if (kDown & KEY_B) {
+        confirmAbandon_ = false;
+        enterScreen(AppScreen::InRun);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        return;
+    }
+    if (kDown & KEY_DUP)   { menuCursor_ = (menuCursor_ + 3) % 4; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+    if (kDown & KEY_DDOWN) { menuCursor_ = (menuCursor_ + 1) % 4; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+
+    const bool pressA = (kDown & KEY_A) != 0;
     for (int i = 0; i < 4; ++i) {
         menuBtns_[i].x = 40.0f; menuBtns_[i].y = 48.0f + static_cast<float>(i) * 42.0f;
-        menuBtns_[i].w = 240.0f; menuBtns_[i].h = 34.0f; menuBtns_[i].label = kLabels[i];
-        if (!menuBtns_[i].update(touchDown, tx, ty, dtSec)) continue;
+        menuBtns_[i].w = 240.0f; menuBtns_[i].h = 34.0f;
+        if (!menuBtns_[i].update(touchDown, tx, ty, dtSec) && !(pressA && menuCursor_ == i)) continue;
+        menuCursor_ = i;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, i, 0});
         if (i == 0) {
             confirmAbandon_ = false;
@@ -281,13 +305,15 @@ void DeckUi::drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
     for (int i = 0; i < 8; ++i) {
         drawBox(gfx, font, setBtns_[i].x, setBtns_[i].y, setBtns_[i].w, setBtns_[i].h,
                 lbls[i], sprites_panel_9slice_idx, pal::kCyanHi);
+        if (menuCursor_ == i) drawFocusOutline(gfx, setBtns_[i].x, setBtns_[i].y, setBtns_[i].w, setBtns_[i].h, 0.80f);
     }
     const u32 delCol = (activeSlotIdx_ >= 0) ? pal::kCrimsonHi : pal::kSteelMid;
     drawBox(gfx, font, 12.0f, 174.0f, 200.0f, 28.0f,
             (activeSlotIdx_ >= 0) ? "HOLD TO DELETE (2.0S)" : "NO ACTIVE PROFILE",
             sprites_panel_9slice_idx, delCol);
     drawChargeBar(gfx, 12.0f, 204.0f, 200.0f, 8.0f, deleteHoldSec_ / 2.0f, pal::kCrimsonHi, pal::kBgDeep, 0.65f);
-    drawBox(gfx, font, 220.0f, 174.0f, 88.0f, 38.0f, "BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi);
+    drawBox(gfx, font, 220.0f, 174.0f, 88.0f, 38.0f, "B:BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi);
+    if (menuCursor_ == 8) drawFocusOutline(gfx, 220.0f, 174.0f, 88.0f, 38.0f, 0.80f);
 }
 
 void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font) const {
@@ -302,9 +328,11 @@ void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font) const 
         confirmAbandon_ ? pal::kGoldHi : pal::kCrimsonHi
     };
     for (int i = 0; i < 4; ++i) {
-        drawBox(gfx, font, 40.0f, 48.0f + static_cast<float>(i) * 42.0f, 240.0f, 34.0f,
-                labels[i], (i == 0 || (i == 3 && confirmAbandon_)) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
+        const float y = 48.0f + static_cast<float>(i) * 42.0f;
+        drawBox(gfx, font, 40.0f, y, 240.0f, 34.0f, labels[i],
+                (i == 0 || (i == 3 && confirmAbandon_)) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                 cols[i]);
+        if (menuCursor_ == i) drawFocusOutline(gfx, 40.0f, y, 240.0f, 34.0f, 0.80f);
     }
 }
 

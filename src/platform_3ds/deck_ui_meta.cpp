@@ -25,7 +25,6 @@ void drawMetaBox(const GfxEngine& gfx, const PixelFont& font, float x, float y, 
     font.draw(lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, 1, col, TextAlign::Center, 0.85f);
 }
 
-// Entry -1 represents FREE PLAY MODE unlock; >=0 represents kItemCatalog index.
 int collectPoolUnlocks(int outEntries[], int maxEntries) {
     int count = 0;
     if (count < maxEntries) outEntries[count++] = -1;
@@ -49,17 +48,17 @@ void drawStarterBallIcon(const GfxEngine& gfx, const data::StarterBallDef& def,
     }
 }
 
-void DeckUi::updateBallSelect(bool touchDown, int tx, int ty, float dtSec, core::EventBus& bus) {
+void DeckUi::updateBallSelect(bool touchDown, int tx, int ty, float dtSec, u32 kDown, core::EventBus& bus) {
     if (activeSlotIdx_ < 0) { enterScreen(AppScreen::Title); return; }
     core::SaveSlot& slot = slots_[activeSlotIdx_];
 
-    prevBtn_.x = 14.0f; prevBtn_.y = 82.0f; prevBtn_.w = 28.0f; prevBtn_.h = 36.0f; prevBtn_.label = "<";
-    nextBtn_.x = 278.0f; nextBtn_.y = 82.0f; nextBtn_.w = 28.0f; nextBtn_.h = 36.0f; nextBtn_.label = ">";
-    if (prevBtn_.update(touchDown, tx, ty, dtSec)) {
+    prevBtn_.x = 14.0f; prevBtn_.y = 82.0f; prevBtn_.w = 28.0f; prevBtn_.h = 36.0f;
+    nextBtn_.x = 278.0f; nextBtn_.y = 82.0f; nextBtn_.w = 28.0f; nextBtn_.h = 36.0f;
+    if (prevBtn_.update(touchDown, tx, ty, dtSec) || (kDown & KEY_DLEFT)) {
         ballBrowseIdx_ = (ballBrowseIdx_ + data::kStarterBallCount - 1) % data::kStarterBallCount;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     }
-    if (nextBtn_.update(touchDown, tx, ty, dtSec)) {
+    if (nextBtn_.update(touchDown, tx, ty, dtSec) || (kDown & KEY_DRIGHT)) {
         ballBrowseIdx_ = (ballBrowseIdx_ + 1) % data::kStarterBallCount;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     }
@@ -67,7 +66,7 @@ void DeckUi::updateBallSelect(bool touchDown, int tx, int ty, float dtSec, core:
     const auto& def = data::kStarterBalls[ballBrowseIdx_];
     const bool unlocked = core::isBallUnlocked(slot, def.id);
     primaryBtn_.x = 110.0f; primaryBtn_.y = 184.0f; primaryBtn_.w = 196.0f; primaryBtn_.h = 38.0f;
-    if (primaryBtn_.update(touchDown, tx, ty, dtSec)) {
+    if (primaryBtn_.update(touchDown, tx, ty, dtSec) || (kDown & KEY_A)) {
         if (unlocked) {
             selectedBall_ = def.id;
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
@@ -79,34 +78,67 @@ void DeckUi::updateBallSelect(bool touchDown, int tx, int ty, float dtSec, core:
             bus.push({core::EventType::CardCast, 119.0f, 150.0f, 1.1f, 0, 0});
         }
     }
-    backBtn_.x = 14.0f; backBtn_.y = 184.0f; backBtn_.w = 88.0f; backBtn_.h = 38.0f; backBtn_.label = "BACK";
-    if (backBtn_.update(touchDown, tx, ty, dtSec)) {
+    backBtn_.x = 14.0f; backBtn_.y = 184.0f; backBtn_.w = 88.0f; backBtn_.h = 38.0f;
+    if (backBtn_.update(touchDown, tx, ty, dtSec) || (kDown & KEY_B)) {
         enterScreen(AppScreen::MainHub);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     }
 }
 
-void DeckUi::updateMetaShop(bool touchDown, int tx, int ty, float dtSec, core::EventBus& bus) {
+void DeckUi::updateMetaShop(bool touchDown, int tx, int ty, float dtSec, u32 kDown, core::EventBus& bus) {
     if (activeSlotIdx_ < 0) { enterScreen(AppScreen::Title); return; }
     core::SaveSlot& slot = slots_[activeSlotIdx_];
 
-    menuBtns_[0].x = 14.0f;  menuBtns_[0].y = 34.0f; menuBtns_[0].w = 142.0f; menuBtns_[0].h = 24.0f;
-    menuBtns_[1].x = 164.0f; menuBtns_[1].y = 34.0f; menuBtns_[1].w = 142.0f; menuBtns_[1].h = 24.0f;
-    if (menuBtns_[0].update(touchDown, tx, ty, dtSec)) { metaTab_ = 0; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); }
-    if (menuBtns_[1].update(touchDown, tx, ty, dtSec)) { metaTab_ = 1; metaPoolPage_ = 0; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); }
-
-    int poolEntries[32]{};
-    const int poolCount = collectPoolUnlocks(poolEntries, 32);
+    int poolEntries[64]{};
+    const int poolCount = collectPoolUnlocks(poolEntries, 64);
     const int totalPages = std::max(1, (poolCount + 3) / 4);
     metaPoolPage_ = std::max(0, std::min(totalPages - 1, metaPoolPage_));
 
     const int startIdx = (metaTab_ == 0) ? 0 : (metaPoolPage_ * 4);
     const int rowCount = (metaTab_ == 0) ? core::kMetaUpgradeCount : std::min(4, poolCount - startIdx);
+    const int maxCur = rowCount + 1; // 0=tab, 1..rowCount=rows, maxCur=BACK
+    menuCursor_ = std::max(0, std::min(maxCur, menuCursor_));
+
+    if (kDown & KEY_B) {
+        enterScreen(AppScreen::MainHub);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        return;
+    }
+    if (kDown & KEY_DUP) {
+        menuCursor_ = (menuCursor_ + maxCur) % (maxCur + 1);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+    } else if (kDown & KEY_DDOWN) {
+        menuCursor_ = (menuCursor_ + 1) % (maxCur + 1);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+    } else if (kDown & (KEY_DLEFT | KEY_DRIGHT)) {
+        if (menuCursor_ == 0) {
+            metaTab_ ^= 1; metaPoolPage_ = 0;
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 0, 0});
+        } else if (metaTab_ == 1) {
+            metaPoolPage_ = (metaPoolPage_ + ((kDown & KEY_DLEFT) ? (totalPages - 1) : 1)) % totalPages;
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 0, 0});
+        }
+    }
+
+    menuBtns_[0].x = 14.0f;  menuBtns_[0].y = 34.0f; menuBtns_[0].w = 142.0f; menuBtns_[0].h = 24.0f;
+    menuBtns_[1].x = 164.0f; menuBtns_[1].y = 34.0f; menuBtns_[1].w = 142.0f; menuBtns_[1].h = 24.0f;
+    if (menuBtns_[0].update(touchDown, tx, ty, dtSec)) { metaTab_ = 0; menuCursor_ = 0; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); }
+    if (menuBtns_[1].update(touchDown, tx, ty, dtSec)) { metaTab_ = 1; metaPoolPage_ = 0; menuCursor_ = 0; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); }
+
+    const bool pressA = (kDown & KEY_A) != 0;
+    if (pressA && menuCursor_ == 0) {
+        metaTab_ ^= 1; metaPoolPage_ = 0;
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        return;
+    }
+
     for (int r = 0; r < rowCount; ++r) {
         TouchButton& rowBtn = menuBtns_[2 + r];
-        rowBtn.x = 14.0f; rowBtn.y = 64.0f + static_cast<float>(r) * 30.0f;
-        rowBtn.w = 292.0f; rowBtn.h = 26.0f;
-        if (!rowBtn.update(touchDown, tx, ty, dtSec)) continue;
+        rowBtn.x = 14.0f; rowBtn.y = 62.0f + static_cast<float>(r) * 30.0f;
+        rowBtn.w = 292.0f; rowBtn.h = 28.0f;
+        const bool triggered = rowBtn.update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == (1 + r));
+        if (!triggered) continue;
+        menuCursor_ = 1 + r;
         if (metaTab_ == 0) {
             const uint8_t lv = slot.metaLevels[r];
             const int cost = 10 + static_cast<int>(lv) * 10;
@@ -152,7 +184,7 @@ void DeckUi::updateMetaShop(bool touchDown, int tx, int ty, float dtSec, core::E
     } else {
         backBtn_.x = 14.0f; backBtn_.y = 188.0f; backBtn_.w = 292.0f; backBtn_.h = 34.0f;
     }
-    if (backBtn_.update(touchDown, tx, ty, dtSec)) {
+    if (backBtn_.update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == maxCur)) {
         enterScreen(AppScreen::MainHub);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     }
@@ -188,14 +220,14 @@ void DeckUi::drawBallSelectScreen(const GfxEngine& gfx, const PixelFont& font) c
         font.draw(kMarkTags[m], mx + 13.5f, 158.0f, 1, has ? pal::kBgDeep : pal::kSteelMid, TextAlign::Center, 0.58f);
     }
 
-    drawMetaBox(gfx, font, 14.0f, 184.0f, 88.0f, 38.0f, "BACK", sprites_panel_9slice_idx, pal::kSteelLight);
+    drawMetaBox(gfx, font, 14.0f, 184.0f, 88.0f, 38.0f, "B:BACK", sprites_panel_9slice_idx, pal::kSteelLight);
     char actLbl[24]{};
     bool canBuy = false;
     if (unlocked) {
-        std::snprintf(actLbl, sizeof(actLbl), (selectedBall_ == def.id) ? "EQUIPPED" : "SELECT");
+        std::snprintf(actLbl, sizeof(actLbl), (selectedBall_ == def.id) ? "EQUIPPED" : "A: SELECT");
         canBuy = true;
     } else if (def.unlockTokens > 0) {
-        std::snprintf(actLbl, sizeof(actLbl), "UNLOCK (%dL)", def.unlockTokens);
+        std::snprintf(actLbl, sizeof(actLbl), "A: UNLOCK %dL", def.unlockTokens);
         canBuy = (s.legendaryTokens >= def.unlockTokens);
     } else {
         std::snprintf(actLbl, sizeof(actLbl), "TRIAL LOCKED");
@@ -203,6 +235,7 @@ void DeckUi::drawBallSelectScreen(const GfxEngine& gfx, const PixelFont& font) c
     drawMetaBox(gfx, font, 110.0f, 184.0f, 196.0f, 38.0f, actLbl,
                 canBuy ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                 canBuy ? pal::kGoldHi : pal::kSteelMid);
+    drawFocusOutline(gfx, 110.0f, 184.0f, 196.0f, 38.0f, 0.80f);
 }
 
 void DeckUi::drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) const {
@@ -216,59 +249,64 @@ void DeckUi::drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) con
     drawMetaBox(gfx, font, 164.0f, 34.0f, 142.0f, 24.0f, "POOL UNLOCKS",
                 metaTab_ == 1 ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                 metaTab_ == 1 ? pal::kGoldHi : pal::kSteelLight);
+    if (menuCursor_ == 0) drawFocusOutline(gfx, metaTab_ == 0 ? 14.0f : 164.0f, 34.0f, 142.0f, 24.0f, 0.80f);
 
     if (metaTab_ == 0) {
         static constexpr const char* kUpNames[4] = {
             "+XP GAIN (+8%/LV)", "+COINS (+8%/LV)", "+BALL SAVE (+1.5S)", "+BASE DMG (+2/LV)"
         };
         for (int r = 0; r < core::kMetaUpgradeCount; ++r) {
-            const float ry = 64.0f + static_cast<float>(r) * 30.0f;
+            const float ry = 62.0f + static_cast<float>(r) * 30.0f;
             const int lv = static_cast<int>(s.metaLevels[r]);
             const int cost = 10 + lv * 10;
-            drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, ry, 292.0f, 26.0f, 5, 0.48f);
-            font.drawf(22.0f, ry + 9.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.85f, "%s LV%d/5", kUpNames[r], lv);
-            if (lv >= 5) font.draw("MAX", 296.0f, ry + 9.0f, 1, pal::kCyanBright, TextAlign::Right, 0.85f);
-            else font.drawf(296.0f, ry + 9.0f, 1, (s.legendaryTokens >= cost) ? pal::kGoldHi : pal::kCrimsonHi,
+            drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, ry, 292.0f, 28.0f, 4, 0.48f);
+            if (menuCursor_ == 1 + r) drawFocusOutline(gfx, 14.0f, ry, 292.0f, 28.0f, 0.80f);
+            font.drawf(22.0f, ry + 10.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.85f, "%s LV%d/5", kUpNames[r], lv);
+            if (lv >= 5) font.draw("MAX", 296.0f, ry + 10.0f, 1, pal::kCyanBright, TextAlign::Right, 0.85f);
+            else font.drawf(296.0f, ry + 10.0f, 1, (s.legendaryTokens >= cost) ? pal::kGoldHi : pal::kCrimsonHi,
                             TextAlign::Right, 0.85f, "%dL", cost);
         }
         drawMetaBox(gfx, font, 14.0f, 188.0f, 292.0f, 34.0f, "BACK", sprites_panel_9slice_idx, pal::kCyanHi);
+        if (menuCursor_ == core::kMetaUpgradeCount + 1) drawFocusOutline(gfx, 14.0f, 188.0f, 292.0f, 34.0f, 0.80f);
     } else {
-        int poolEntries[32]{};
-        const int count = collectPoolUnlocks(poolEntries, 32);
+        int poolEntries[64]{};
+        const int count = collectPoolUnlocks(poolEntries, 64);
         const int totalPages = std::max(1, (count + 3) / 4);
         const int startIdx = metaPoolPage_ * 4;
         const int rows = std::min(4, count - startIdx);
         for (int r = 0; r < rows; ++r) {
-            const float ry = 64.0f + static_cast<float>(r) * 30.0f;
+            const float ry = 62.0f + static_cast<float>(r) * 30.0f;
             const int entry = poolEntries[startIdx + r];
             if (entry < 0) {
                 const bool owned = (s.freePlayUnlocked != 0);
                 drawNineSlice(gfx, owned ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
-                              14.0f, ry, 292.0f, 26.0f, 5, 0.48f);
-                gfx.drawSpriteCentered(sprites_icon_legendary_idx, 28.0f, ry + 13.0f, 0.56f, 0.85f, 0.85f);
-                font.draw("FREE PLAY MODE", 42.0f, ry + 5.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
+                              14.0f, ry, 292.0f, 28.0f, 4, 0.48f);
+                gfx.drawSpriteCentered(sprites_icon_legendary_idx, 28.0f, ry + 14.0f, 0.56f, 0.85f, 0.85f);
+                font.draw("FREE PLAY MODE", 42.0f, ry + 4.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
                 font.draw("3-BALL ARCADE HIGH SCORE", 42.0f, ry + 15.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
-                if (owned) font.draw("UNLOCKED", 296.0f, ry + 9.0f, 1, pal::kCyanBright, TextAlign::Right, 0.85f);
-                else font.drawf(296.0f, ry + 9.0f, 1, (s.legendaryTokens >= core::kFreePlayUnlockTokens) ? pal::kGoldHi : pal::kCrimsonHi,
+                if (owned) font.draw("UNLOCKED", 296.0f, ry + 10.0f, 1, pal::kCyanBright, TextAlign::Right, 0.85f);
+                else font.drawf(296.0f, ry + 10.0f, 1, (s.legendaryTokens >= core::kFreePlayUnlockTokens) ? pal::kGoldHi : pal::kCrimsonHi,
                                 TextAlign::Right, 0.85f, "%dL", core::kFreePlayUnlockTokens);
             } else {
                 const auto& item = data::kItemCatalog[entry];
                 const bool owned = core::isItemUnlocked(s, item.id);
                 drawNineSlice(gfx, owned ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
-                              14.0f, ry, 292.0f, 26.0f, 5, 0.48f);
-                drawItemIcon(gfx, item, 28.0f, ry + 13.0f, 18.0f, 0.56f);
-                font.draw(item.name, 42.0f, ry + 5.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.85f);
+                              14.0f, ry, 292.0f, 28.0f, 4, 0.48f);
+                drawItemIcon(gfx, item, 28.0f, ry + 14.0f, 18.0f, 0.56f);
+                font.draw(item.name, 42.0f, ry + 4.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.85f);
                 font.draw(item.shortDesc, 42.0f, ry + 15.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
-                if (owned) font.draw("UNLOCKED", 296.0f, ry + 9.0f, 1, pal::kCyanBright, TextAlign::Right, 0.85f);
-                else font.drawf(296.0f, ry + 9.0f, 1, (s.legendaryTokens >= item.metaTokenCost) ? pal::kGoldHi : pal::kCrimsonHi,
+                if (owned) font.draw("UNLOCKED", 296.0f, ry + 10.0f, 1, pal::kCyanBright, TextAlign::Right, 0.85f);
+                else font.drawf(296.0f, ry + 10.0f, 1, (s.legendaryTokens >= item.metaTokenCost) ? pal::kGoldHi : pal::kCrimsonHi,
                                 TextAlign::Right, 0.85f, "%dL", item.metaTokenCost);
             }
+            if (menuCursor_ == 1 + r) drawFocusOutline(gfx, 14.0f, ry, 292.0f, 28.0f, 0.80f);
         }
         drawMetaBox(gfx, font, 14.0f, 188.0f, 48.0f, 34.0f, "<", sprites_panel_9slice_idx, pal::kCyanHi);
         char backLbl[28]{};
         std::snprintf(backLbl, sizeof(backLbl), "BACK (%d/%d)", metaPoolPage_ + 1, totalPages);
         drawMetaBox(gfx, font, 68.0f, 188.0f, 184.0f, 34.0f, backLbl, sprites_panel_gold_9slice_idx, pal::kGoldHi);
         drawMetaBox(gfx, font, 258.0f, 188.0f, 48.0f, 34.0f, ">", sprites_panel_9slice_idx, pal::kCyanHi);
+        if (menuCursor_ == rows + 1) drawFocusOutline(gfx, 68.0f, 188.0f, 184.0f, 34.0f, 0.80f);
     }
 }
 

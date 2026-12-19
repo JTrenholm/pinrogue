@@ -328,9 +328,9 @@ inline constexpr int kFloorMutatorCount = static_cast<int>(FloorMutatorId::Count
 inline constexpr FloorMutatorDef kFloorMutators[kFloorMutatorCount] = {
     { FloorMutatorId::StandardCrypt,      "CRYPT HALL",  "BALANCED BOARD",      1.00f, 1.00f, 1.00f, 1.00f, 1.00f, false },
     { FloorMutatorId::LowGravity,         "LOW GRAVITY", "FLOATY / +15% XP",    0.82f, 0.92f, 1.15f, 1.00f, 1.00f, false },
-    { FloorMutatorId::OverclockedBumpers, "ARC SURGE",   "HOT BUMPERS +25% XP", 1.04f, 1.22f, 1.25f, 1.00f, 1.10f, false },
-    { FloorMutatorId::GildedVault,        "GOLD VAULT",  "+40% COINS / +DREAD", 1.05f, 1.05f, 0.95f, 1.40f, 1.25f, false },
-    { FloorMutatorId::RisingDread,        "DREAD CRYPT", "FAST BOSS / +35% XP", 1.08f, 1.10f, 1.35f, 1.20f, 1.45f, false },
+    { FloorMutatorId::OverclockedBumpers, "ARC SURGE",   "HOT BUMP +25% XP", 1.04f, 1.22f, 1.25f, 1.00f, 1.10f, false },
+    { FloorMutatorId::GildedVault,        "GOLD VAULT",  "+40% COIN +DREAD", 1.05f, 1.05f, 0.95f, 1.40f, 1.25f, false },
+    { FloorMutatorId::RisingDread,        "DREAD CRYPT", "FAST BOSS +35%XP", 1.08f, 1.10f, 1.35f, 1.20f, 1.45f, false },
     { FloorMutatorId::TwinKickbacks,      "SAFE HAVEN",  "DUAL KICKBACKS",      0.98f, 1.00f, 0.90f, 1.00f, 0.90f, true  }
 };
 
@@ -340,3 +340,4 @@ inline const FloorMutatorDef& getFloorMutatorDef(FloorMutatorId id) {
 }
 
 } // namespace data
+

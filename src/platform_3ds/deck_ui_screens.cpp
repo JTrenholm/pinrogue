@@ -54,13 +54,6 @@ const char* archShort(data::Archetype arch) {
     }
 }
 
-const char* socketSlotName(int idx) {
-    static constexpr const char* kNames[cfg::kMaxSockets] = {
-        "1:UP-L", "2:UP-R", "3:MID-L", "4:MID-C", "5:MID-R", "6:LOW-C"
-    };
-    return (idx >= 0 && idx < cfg::kMaxSockets) ? kNames[idx] : "SOCKET";
-}
-
 const char* pieceLabel(data::TablePieceKind kind) {
     if (kind == data::TablePieceKind::None) return "EMPTY";
     if (const auto* d = data::findItemByPieceKind(kind)) return d->cardTag;
@@ -69,11 +62,19 @@ const char* pieceLabel(data::TablePieceKind kind) {
 
 void drawBtnPanel(const GfxEngine& gfx, const PixelFont& font, float x, float y, float w, float h,
                   const char* lbl, size_t panelIdx, u32 col) {
-    drawNineSlice(gfx, panelIdx, x, y, w, h, 8, 0.50f);
+    drawNineSlice(gfx, panelIdx, x, y, w, h, 6, 0.50f);
     font.draw(lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, 1, col, TextAlign::Center, 0.85f);
 }
 
 } // namespace
+
+void drawFocusOutline(const GfxEngine& gfx, float x, float y, float w, float h, float depth) {
+    const u32 c = pal::kCyanBright;
+    gfx.drawRectSolid(x - 2.0f, y - 2.0f, w + 4.0f, 2.0f, depth, c);
+    gfx.drawRectSolid(x - 2.0f, y + h,    w + 4.0f, 2.0f, depth, c);
+    gfx.drawRectSolid(x - 2.0f, y,        2.0f,     h,    depth, c);
+    gfx.drawRectSolid(x + w,    y,        2.0f,     h,    depth, c);
+}
 
 bool hasDedicatedCardSprite(const data::ItemDef& def, size_t& outSpriteIdx) {
     switch (def.id) {
@@ -183,8 +184,8 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
                               const char* subLine, bool isCoins, bool isFree, bool showDeckBtn) const {
     const auto& r = state.run();
     if (showDeckBtn) {
-        font.draw(title, 16.0f, 11.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
-        font.draw(subLine, 16.0f, 25.0f, 1, pal::kCyanHi, TextAlign::Left, 0.85f);
+        font.draw(title, 16.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
+        font.draw(subLine, 16.0f, 22.0f, 1, pal::kCyanHi, TextAlign::Left, 0.85f);
         char deckLbl[16]{};
         std::snprintf(deckLbl, sizeof(deckLbl), "DECK %d/%d",
                       static_cast<int>(r.handCardCount), data::kMaxHandCards);
@@ -194,8 +195,8 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
                   deckPeekBtn_.y + (deckPeekBtn_.h - 8.0f) * 0.5f,
                   1, pal::kGoldHi, TextAlign::Center, 0.85f);
     } else {
-        font.draw(title, 160.0f, 12.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
-        font.draw(subLine, 160.0f, 26.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+        font.draw(title, 160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+        font.draw(subLine, 160.0f, 22.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
     }
 
     const int nOffers = state.offerCount();
@@ -205,7 +206,8 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
         const TouchButton& b = offerBtns_[i];
         const float cx = b.x + b.w * 0.5f;
         drawNineSlice(gfx, off.sold ? sprites_panel_9slice_idx : sprites_panel_gold_9slice_idx,
-                      b.x, b.y, b.w, b.h, compact ? 6 : 8, 0.45f);
+                      b.x, b.y, b.w, b.h, compact ? 5 : 6, 0.45f);
+        if (menuCursor_ == i) drawFocusOutline(gfx, b.x, b.y, b.w, b.h, 0.80f);
         if (off.itemId == 0) {
             font.draw("NONE", cx, b.y + b.h * 0.45f, 1, pal::kSteelMid, TextAlign::Center, 0.85f);
             continue;
@@ -213,19 +215,19 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
         const data::ItemDef* def = data::findItemById(off.itemId);
         if (!def) continue;
         const u32 archCol = colorForArchetype(def->archetype);
-        const float boxPx = compact ? 30.0f : 38.0f;
-        drawItemIcon(gfx, *def, cx, b.y + (compact ? 24.0f : 29.0f), boxPx, 0.55f);
-        font.draw(def->cardTag, cx, b.y + (compact ? 45.0f : 55.0f), 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
-        font.draw(archShort(def->archetype), cx, b.y + (compact ? 57.0f : 69.0f), 1, archCol, TextAlign::Center, 0.85f);
+        const float boxPx = compact ? 28.0f : 34.0f;
+        drawItemIcon(gfx, *def, cx, b.y + (compact ? 22.0f : 26.0f), boxPx, 0.55f);
+        font.draw(def->cardTag, cx, b.y + (compact ? 42.0f : 49.0f), 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
+        font.draw(archShort(def->archetype), cx, b.y + (compact ? 53.0f : 62.0f), 1, archCol, TextAlign::Center, 0.85f);
         font.draw((def->kind == data::ItemKind::TablePiece) ? "SOCKET"
                 : ((def->kind == data::ItemKind::ActiveCard) ? "CARD" : "RELIC"),
-                  cx, b.y + (compact ? 69.0f : 83.0f), 1, pal::kSteelLight, TextAlign::Center, 0.85f);
+                  cx, b.y + (compact ? 64.0f : 74.0f), 1, pal::kSteelLight, TextAlign::Center, 0.85f);
 
-        const float priceY = b.y + (compact ? 84.0f : 102.0f);
+        const float priceY = b.y + (compact ? 78.0f : 90.0f);
         if (off.sold) {
             font.draw("OWNED", cx, priceY, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
         } else if (isFree || off.cost == 0) {
-            font.draw(isFree ? "PICK!" : "FREE!", cx, priceY, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+            font.draw(isFree ? "A:PICK" : "FREE!", cx, priceY, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
         } else {
             const int balance = isCoins ? static_cast<int>(r.coins) : static_cast<int>(r.xp);
             const bool afford = (balance >= off.cost);
@@ -233,7 +235,43 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
                        TextAlign::Center, 0.85f, "%d%s", off.cost, isCoins ? "C" : "XP");
         }
     }
-    font.draw(state.statusLine(), 160.0f, compact ? 144.0f : 170.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
+
+    const data::ItemDef* focusDef = nullptr;
+    if (menuCursor_ >= 0 && menuCursor_ < nOffers) {
+        const core::OfferSlot& off = state.offer(menuCursor_);
+        if (off.itemId != 0) focusDef = data::findItemById(off.itemId);
+    }
+
+    if (isFree) {
+        // Starter Pick: dedicated item description box in the lower band
+        drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 156.0f, 292.0f, 64.0f, 6, 0.48f);
+        if (focusDef) {
+            font.drawf(160.0f, 165.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
+                       "%s  (%s)", focusDef->name, archShort(focusDef->archetype));
+            font.draw(focusDef->shortDesc, 160.0f, 182.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
+            font.draw("D-PAD: BROWSE   A: CONFIRM", 160.0f, 202.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+        } else {
+            font.draw(state.statusLine(), 160.0f, 184.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
+        }
+    } else if (!compact) {
+        // Level-Up Draft: focused description bar right above Reroll / Skip
+        gfx.drawRectSolid(14.0f, 150.0f, 292.0f, 26.0f, 0.46f, pal::kBgDeep);
+        if (focusDef) {
+            font.draw(focusDef->name, 160.0f, 153.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+            font.draw(focusDef->shortDesc, 160.0f, 164.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+        } else {
+            font.draw(state.statusLine(), 160.0f, 159.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
+        }
+    } else {
+        // Between-Floor Shop: crisp 1-line preview bar between cards & utility buttons
+        gfx.drawRectSolid(10.0f, 135.0f, 300.0f, 17.0f, 0.46f, pal::kBgDeep);
+        if (focusDef) {
+            font.drawf(160.0f, 140.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f,
+                       "%s: %s", focusDef->cardTag, focusDef->shortDesc);
+        } else {
+            font.draw(state.statusLine(), 160.0f, 140.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
+        }
+    }
 }
 
 void DeckUi::drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
@@ -259,7 +297,8 @@ void DeckUi::drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
             ? ((bId == data::BiomeId::CosmicCore) ? "ACT 5 CORE" : "NEW ACT!")
             : data::floorVariantTag(bId, nextFloorInAct, variants[i]);
         drawNineSlice(gfx, isNewAct ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
-                      b.x, b.y, b.w, b.h, 8, 0.45f);
+                      b.x, b.y, b.w, b.h, 6, 0.45f);
+        if (menuCursor_ == i) drawFocusOutline(gfx, b.x, b.y, b.w, b.h, 0.80f);
         gfx.drawSpriteCentered(sprites_roulette_pointer_idx, cx, b.y + 18.0f, 0.55f);
         font.draw(data::biomeShortName(bId), cx, b.y + 34.0f, 1,
                   isNewAct ? pal::kGoldHi : pal::kCyanBright, TextAlign::Center, 0.85f);
@@ -272,31 +311,47 @@ void DeckUi::drawRouletteScreen(const GfxEngine& gfx, const PixelFont& font,
     }
     drawBtnPanel(gfx, font, 34.0f, 182.0f, 252.0f, 38.0f, "FREE RANDOM SPIN!",
                  sprites_panel_gold_9slice_idx, pal::kGoldHi);
+    if (menuCursor_ == 2) drawFocusOutline(gfx, 34.0f, 182.0f, 252.0f, 38.0f, 0.80f);
 }
 
 void DeckUi::drawSocketBlueprintScreen(const GfxEngine& gfx, const PixelFont& font,
                                          const core::GameState& state) const {
-    font.draw("TAP A SOCKET TO BOLT", 160.0f, 11.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
-    font.draw(state.pendingSocketPieceName(), 160.0f, 24.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
+    font.drawf(160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
+               "BOLT ON: %s", state.pendingSocketPieceName());
+    font.drawf(160.0f, 22.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f,
+               "%s  (D-PAD + A / B:CANCEL)", socketBiomeName_);
 
-    gfx.drawLine(74.0f, 61.0f, 60.0f, 111.0f, 2.0f, 0.35f, pal::kSteelDark);
-    gfx.drawLine(246.0f, 61.0f, 260.0f, 111.0f, 2.0f, 0.35f, pal::kSteelDark);
-    gfx.drawLine(60.0f, 111.0f, 260.0f, 111.0f, 2.0f, 0.35f, pal::kSteelDark);
-    gfx.drawLine(160.0f, 111.0f, 160.0f, 161.0f, 2.0f, 0.35f, pal::kSteelDark);
+    // Dynamic table blueprint silhouette frame matching current board orientation
+    gfx.drawRectSolid(16.0f, 36.0f, 288.0f, 148.0f, 0.30f, pal::kBgDeep);
+    gfx.drawLine(24.0f, 40.0f, 296.0f, 40.0f, 1.5f, 0.34f, pal::kSteelDark);
+    gfx.drawLine(24.0f, 40.0f, 24.0f, 178.0f, 1.5f, 0.34f, pal::kSteelDark);
+    gfx.drawLine(296.0f, 40.0f, 296.0f, 178.0f, 1.5f, 0.34f, pal::kSteelDark);
+    // Flipper reference chevrons at bottom of minimap
+    gfx.drawLine(98.0f, 174.0f, 146.0f, 181.0f, 2.5f, 0.36f, pal::kCyanBright);
+    gfx.drawLine(222.0f, 174.0f, 174.0f, 181.0f, 2.5f, 0.36f, pal::kAmber);
 
-    for (int i = 0; i < cfg::kMaxSockets; ++i) {
+    const int n = std::min(socketMapCount_, cfg::kMaxSockets);
+    for (int i = 0; i < n; ++i) {
         const TouchButton& b = socketBtns_[i];
         const auto pk = state.socketPiece(i);
         const bool empty = (pk == data::TablePieceKind::None);
         const float cx = b.x + b.w * 0.5f;
+        const float cy = b.y + b.h * 0.5f;
+        if (std::hypot(socketMapPts_[i].x - cx, socketMapPts_[i].y - cy) > 4.0f) {
+            gfx.drawLine(cx, cy, socketMapPts_[i].x, socketMapPts_[i].y, 1.5f, 0.42f, pal::kSteelMid);
+            gfx.drawRectSolid(socketMapPts_[i].x - 2.0f, socketMapPts_[i].y - 2.0f, 4.0f, 4.0f, 0.44f, pal::kCyanHi);
+        }
         drawNineSlice(gfx, empty ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
-                      b.x, b.y, b.w, b.h, 6, 0.48f);
-        font.draw(socketSlotName(i), cx, b.y + 8.0f, 1, empty ? pal::kGoldHi : pal::kSteelLight,
-                  TextAlign::Center, 0.85f);
-        font.draw(pieceLabel(pk), cx, b.y + 24.0f, 1, empty ? pal::kCyanBright : pal::kAmber,
+                      b.x, b.y, b.w, b.h, 4, 0.48f);
+        if (menuCursor_ == i) drawFocusOutline(gfx, b.x, b.y, b.w, b.h, 0.80f);
+        font.drawf(cx, b.y + 4.0f, 1, empty ? pal::kGoldHi : pal::kSteelLight,
+                   TextAlign::Center, 0.85f, "S%d", i + 1);
+        font.draw(pieceLabel(pk), cx, b.y + 14.0f, 1, empty ? pal::kCyanBright : pal::kAmber,
                   TextAlign::Center, 0.85f);
     }
     cancelSocketBtn_.draw(gfx, font, 0.60f);
+    if (menuCursor_ == n) drawFocusOutline(gfx, cancelSocketBtn_.x, cancelSocketBtn_.y,
+                                           cancelSocketBtn_.w, cancelSocketBtn_.h, 0.80f);
 }
 
 void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
@@ -331,6 +386,8 @@ void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
 
     drawBtnPanel(gfx, font, 14.0f, 184.0f, 142.0f, 36.0f, "MAIN HUB", sprites_panel_9slice_idx, pal::kCyanHi);
     drawBtnPanel(gfx, font, 164.0f, 184.0f, 142.0f, 36.0f, "NEW RUN", sprites_panel_gold_9slice_idx, pal::kGoldHi);
+    if (menuCursor_ == 1) drawFocusOutline(gfx, 14.0f, 184.0f, 142.0f, 36.0f, 0.80f);
+    else drawFocusOutline(gfx, 164.0f, 184.0f, 142.0f, 36.0f, 0.80f);
 }
 
 } // namespace plat

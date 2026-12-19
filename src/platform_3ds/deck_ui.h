@@ -40,9 +40,6 @@ struct DeckActions {
     bool exitApp = false;
 };
 
-/**
- * @brief Bottom-screen UI: Attract/Profiles, Hub, Ball Picker, Meta-Shop, Settings, Pause & Balatro Carousel.
- */
 class DeckUi {
 public:
     void init(bool showWireframes, const core::UserSettings& settings);
@@ -70,33 +67,34 @@ public:
 private:
     void enterScreen(AppScreen next);
     void resetAllButtonStates();
+    void syncDynamicSockets(const core::PinballWorld& world);
     void startNewRunFlow(core::GameState& state, core::PinballWorld& world,
                          core::BossSystem& boss, core::Rng& rng);
     void startFreePlayFlow(data::BiomeId biome, core::GameState& state, core::PinballWorld& world,
                            core::BossSystem& boss, core::Rng& rng);
 
-    void updateTitleAndName(bool touchDown, int tx, int ty, float dtSec,
+    void updateTitleAndName(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                             core::GameState& state, core::EventBus& bus, DeckActions& act);
-    void updateMainHub(bool touchDown, int tx, int ty, float dtSec,
+    void updateMainHub(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                        core::GameState& state, core::PinballWorld& world,
                        core::BossSystem& boss, core::EventBus& bus, core::Rng& rng, DeckActions& act);
-    void updateBallSelect(bool touchDown, int tx, int ty, float dtSec, core::EventBus& bus);
-    void updateMetaShop(bool touchDown, int tx, int ty, float dtSec, core::EventBus& bus);
+    void updateBallSelect(bool touchDown, int tx, int ty, float dtSec, u32 kDown, core::EventBus& bus);
+    void updateMetaShop(bool touchDown, int tx, int ty, float dtSec, u32 kDown, core::EventBus& bus);
     void updateFreePlay(bool touchDown, int tx, int ty, float dtSec, u32 kDown, u32 kHeld,
                         core::GameState& state, core::PinballWorld& world,
                         core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
     void updateLogbook(bool touchDown, int tx, int ty, float dtSec, u32 kDown, u32 kHeld, core::EventBus& bus);
-    void updateTutorial(bool touchDown, int tx, int ty, float dtSec,
+    void updateTutorial(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                         core::GameState& state, core::PinballWorld& world,
                         core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
-    void updateSettings(bool touchDown, int tx, int ty, float dtSec,
+    void updateSettings(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                         core::GameState& state, core::PinballWorld& world,
                         core::BossSystem& boss, cfg::TuningConfig& tuning,
                         core::UserSettings& settings, core::EventBus& bus, DeckActions& act);
-    void updatePause(bool touchDown, int tx, int ty, float dtSec,
+    void updatePause(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                      core::GameState& state, core::PinballWorld& world,
                      core::BossSystem& boss, core::EventBus& bus, DeckActions& act);
-    void updateInRun(bool touchDown, int tx, int ty, float dtSec,
+    void updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                      core::GameState& state, core::PinballWorld& world,
                      core::BossSystem& boss, cfg::TuningConfig& tuning,
                      core::EventBus& bus, core::Rng& rng, DeckActions& act);
@@ -142,6 +140,7 @@ private:
     bool waitTouchRelease_ = false;
     bool confirmAbandon_ = false;
     bool inspectingDeck_ = false;
+    int menuCursor_ = 0;
 
     char nameBuf_[13]{};
     int nameLen_ = 0;
@@ -158,6 +157,10 @@ private:
     bool draggingFreePlay_ = false;
     int freePlayLastY_ = 0;
     float deleteHoldSec_ = 0.0f;
+
+    data::Vec2 socketMapPts_[cfg::kMaxSockets]{};
+    int socketMapCount_ = cfg::kMaxSockets;
+    const char* socketBiomeName_ = "ARCADE CRYPT";
 
     core::SpringFloat carouselScroll_{0.0f, 0.0f, 0.0f, 220.0f, 20.0f};
     core::SpringFloat cardFocus_[data::kMaxHandCards]{};
@@ -201,5 +204,6 @@ void drawStarterBallIcon(const GfxEngine& gfx, const data::StarterBallDef& def,
                          float cx, float cy, float scale, float depth);
 void drawCardArt(const GfxEngine& gfx, const data::ItemDef& def, float cx, float cy,
                  float scale, float angleRad, float depth, bool ready, bool isFocused);
+void drawFocusOutline(const GfxEngine& gfx, float x, float y, float w, float h, float depth = 0.80f);
 
 } // namespace plat

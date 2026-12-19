@@ -1,6 +1,7 @@
 #include "platform_3ds/deck_ui.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 #include "data/constants.h"
@@ -17,7 +18,54 @@ void drawRunBox(const GfxEngine& gfx, const PixelFont& font, float x, float y, f
 
 } // namespace
 
-void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec,
+void DeckUi::syncDynamicSockets(const core::PinballWorld& world) {
+    const auto& tbl = world.table();
+    socketBiomeName_ = tbl.tableName;
+    socketMapCount_ = std::max(0, std::min(tbl.socketCount, cfg::kMaxSockets));
+
+    const float playW = std::max(1.0f, tbl.rightPlayfieldXPx - tbl.leftWallXPx);
+    const float minY = 64.0f;
+    const float maxY = std::max(minY + 40.0f, static_cast<float>(tbl.boardH) - 76.0f);
+    constexpr float kMapX = 24.0f, kMapY = 40.0f, kMapW = 272.0f, kMapH = 136.0f;
+    constexpr float kBtnW = 58.0f, kBtnH = 26.0f;
+
+    for (int i = 0; i < socketMapCount_; ++i) {
+        const float u = std::max(0.05f, std::min(0.95f, (tbl.sockets[i].x - tbl.leftWallXPx) / playW));
+        const float v = std::max(0.08f, std::min(0.92f, (tbl.sockets[i].y - minY) / (maxY - minY)));
+        socketMapPts_[i] = { kMapX + u * kMapW, kMapY + v * kMapH };
+        socketBtns_[i].w = kBtnW;
+        socketBtns_[i].h = kBtnH;
+        socketBtns_[i].x = std::max(14.0f, std::min(306.0f - kBtnW, socketMapPts_[i].x - kBtnW * 0.5f));
+        socketBtns_[i].y = std::max(38.0f, std::min(182.0f - kBtnH, socketMapPts_[i].y - kBtnH * 0.5f));
+    }
+
+    // 4-pass overlap relaxation keeps adjacent socket buttons cleanly separated
+    for (int pass = 0; pass < 4; ++pass) {
+        for (int i = 0; i < socketMapCount_; ++i) {
+            for (int j = i + 1; j < socketMapCount_; ++j) {
+                const float cix = socketBtns_[i].x + kBtnW * 0.5f, ciy = socketBtns_[i].y + kBtnH * 0.5f;
+                const float cjx = socketBtns_[j].x + kBtnW * 0.5f, cjy = socketBtns_[j].y + kBtnH * 0.5f;
+                const float ox = (kBtnW + 3.0f) - std::fabs(cjx - cix);
+                const float oy = (kBtnH + 3.0f) - std::fabs(cjy - ciy);
+                if (ox > 0.0f && oy > 0.0f) {
+                    if (ox < oy) {
+                        const float push = (cjx >= cix ? 0.5f : -0.5f) * ox;
+                        socketBtns_[i].x -= push; socketBtns_[j].x += push;
+                    } else {
+                        const float push = (cjy >= ciy ? 0.5f : -0.5f) * oy;
+                        socketBtns_[i].y -= push; socketBtns_[j].y += push;
+                    }
+                    socketBtns_[i].x = std::max(14.0f, std::min(306.0f - kBtnW, socketBtns_[i].x));
+                    socketBtns_[i].y = std::max(38.0f, std::min(182.0f - kBtnH, socketBtns_[i].y));
+                    socketBtns_[j].x = std::max(14.0f, std::min(306.0f - kBtnW, socketBtns_[j].x));
+                    socketBtns_[j].y = std::max(38.0f, std::min(182.0f - kBtnH, socketBtns_[j].y));
+                }
+            }
+        }
+    }
+}
+
+void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
                          core::GameState& state, core::PinballWorld& world,
                          core::BossSystem& boss, cfg::TuningConfig& tuning,
                          core::EventBus& bus, core::Rng& rng, DeckActions& act) {
@@ -25,12 +73,30 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec,
     const bool placing = state.isPlacingSocketPiece();
     if (ph != lastPhase_ || placing != lastPlacingSocket_) {
         lastPhase_ = ph; lastPlacingSocket_ = placing;
-        inspectingDeck_ = false; waitTouchRelease_ = true;
+        inspectingDeck_ = false; waitTouchRelease_ = true; menuCursor_ = 0;
+        if (placing) syncDynamicSockets(world);
         return;
     }
 
     if (placing) {
-        for (int i = 0; i < cfg::kMaxSockets; ++i) {
+        syncDynamicSockets(world);
+        const int n = std::max(1, socketMapCount_);
+        const int total = n + 1;
+        menuCursor_ = std::max(0, std::min(n, menuCursor_));
+        if (kDown & KEY_B) { state.cancelPendingSocketPiece(bus); return; }
+        if (kDown & (KEY_DLEFT | KEY_DUP)) {
+            menuCursor_ = (menuCursor_ + total - 1) % total;
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+        } else if (kDown & (KEY_DRIGHT | KEY_DDOWN)) {
+            menuCursor_ = (menuCursor_ + 1) % total;
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+        }
+        if (kDown & KEY_A) {
+            if (menuCursor_ < n) state.placePendingSocketPiece(menuCursor_, world, bus, rng);
+            else state.cancelPendingSocketPiece(bus);
+            return;
+        }
+        for (int i = 0; i < n; ++i) {
             if (socketBtns_[i].update(touchDown, tx, ty, dtSec)) {
                 state.placePendingSocketPiece(i, world, bus, rng); return;
             }
@@ -41,13 +107,14 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec,
 
     if (state.isFreePlay()) {
         if (state.isFreePlayGameOver()) {
+            if (kDown & (KEY_DLEFT | KEY_DRIGHT)) { menuCursor_ ^= 1; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
             secondaryBtn_.x = 14.0f; secondaryBtn_.y = 184.0f; secondaryBtn_.w = 142.0f; secondaryBtn_.h = 36.0f;
             primaryBtn_.x = 164.0f; primaryBtn_.y = 184.0f; primaryBtn_.w = 142.0f; primaryBtn_.h = 36.0f;
-            if (secondaryBtn_.update(touchDown, tx, ty, dtSec)) {
+            if (secondaryBtn_.update(touchDown, tx, ty, dtSec) || (kDown & KEY_B) || ((kDown & KEY_A) && menuCursor_ == 1)) {
                 state.exitFreePlay(); boss.reset(); world.reset();
                 freePlayScrollY_ = 0.0f; enterScreen(AppScreen::FreePlay);
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
-            } else if (primaryBtn_.update(touchDown, tx, ty, dtSec)) {
+            } else if (primaryBtn_.update(touchDown, tx, ty, dtSec) || ((kDown & KEY_A) && menuCursor_ == 0)) {
                 startFreePlayFlow(static_cast<data::BiomeId>(state.run().currentBiomeId), state, world, boss, rng);
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
             }
@@ -82,10 +149,15 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec,
     }
 
     if (ph == core::RunPhase::StarterPick) {
+        menuCursor_ = std::max(0, std::min(2, menuCursor_));
+        if (kDown & KEY_DLEFT)  { menuCursor_ = (menuCursor_ + 2) % 3; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+        if (kDown & KEY_DRIGHT) { menuCursor_ = (menuCursor_ + 1) % 3; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+        if (kDown & KEY_A) { state.pickStarterOption(menuCursor_, world, bus, rng); return; }
         for (int i = 0; i < 3; ++i) {
             offerBtns_[i].x = 14.0f + static_cast<float>(i) * 102.0f;
-            offerBtns_[i].y = 46.0f; offerBtns_[i].w = 88.0f; offerBtns_[i].h = 122.0f;
+            offerBtns_[i].y = 40.0f; offerBtns_[i].w = 88.0f; offerBtns_[i].h = 110.0f;
             if (offerBtns_[i].update(touchDown, tx, ty, dtSec)) {
+                menuCursor_ = i;
                 state.pickStarterOption(i, world, bus, rng); return;
             }
         }
@@ -95,28 +167,88 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec,
     if (ph == core::RunPhase::LevelUpDraft || ph == core::RunPhase::BetweenShop) {
         const bool isDraft = (ph == core::RunPhase::LevelUpDraft);
         if (inspectingDeck_) {
+            if (kDown & KEY_DLEFT) scrollCarousel(-1, state, bus);
+            if (kDown & KEY_DRIGHT) scrollCarousel(1, state, bus);
             updateCarousel(touchDown, tx, ty, dtSec, state, world, boss, bus, rng, false);
             primaryBtn_.x = 34.0f; primaryBtn_.y = 186.0f; primaryBtn_.w = 252.0f; primaryBtn_.h = 34.0f;
-            if (primaryBtn_.update(touchDown, tx, ty, dtSec)) {
+            if (primaryBtn_.update(touchDown, tx, ty, dtSec) || (kDown & (KEY_B | KEY_Y | KEY_A))) {
                 inspectingDeck_ = false; waitTouchRelease_ = true;
                 bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
             }
             return;
         }
-        if (deckPeekBtn_.update(touchDown, tx, ty, dtSec)) {
+        if (deckPeekBtn_.update(touchDown, tx, ty, dtSec) || (kDown & KEY_Y)) {
             inspectingDeck_ = true; waitTouchRelease_ = true;
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); return;
         }
+
+        if (isDraft) {
+            // Cursor: 0..2 offers, 3=REROLL, 4=SKIP/LAUNCH
+            menuCursor_ = std::max(0, std::min(4, menuCursor_));
+            if (kDown & KEY_DLEFT) {
+                menuCursor_ = (menuCursor_ < 3) ? ((menuCursor_ + 2) % 3) : ((menuCursor_ == 3) ? 4 : 3);
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+            } else if (kDown & KEY_DRIGHT) {
+                menuCursor_ = (menuCursor_ < 3) ? ((menuCursor_ + 1) % 3) : ((menuCursor_ == 3) ? 4 : 3);
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+            } else if (kDown & (KEY_DUP | KEY_DDOWN)) {
+                menuCursor_ = (menuCursor_ < 3) ? ((menuCursor_ == 0) ? 3 : 4) : ((menuCursor_ == 3) ? 0 : 2);
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+            }
+            if (kDown & KEY_B) { state.finishDraftAndLaunch(world, bus, rng); return; }
+            if (kDown & KEY_A) {
+                if (menuCursor_ < 3) state.buyDraftOption(menuCursor_, world, bus, rng);
+                else if (menuCursor_ == 3) state.rerollDraftOffers(bus, rng);
+                else state.finishDraftAndLaunch(world, bus, rng);
+                return;
+            }
+        } else {
+            // Shop cursor: 0..3 offers, 4..6 utils (REROLL/HULL/MK2), 7=+6DMG, 8=ROULETTE
+            menuCursor_ = std::max(0, std::min(8, menuCursor_));
+            if (kDown & KEY_DLEFT) {
+                if (menuCursor_ < 4) menuCursor_ = (menuCursor_ + 3) % 4;
+                else if (menuCursor_ < 7) menuCursor_ = 4 + ((menuCursor_ - 4 + 2) % 3);
+                else menuCursor_ = (menuCursor_ == 7) ? 8 : 7;
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+            } else if (kDown & KEY_DRIGHT) {
+                if (menuCursor_ < 4) menuCursor_ = (menuCursor_ + 1) % 4;
+                else if (menuCursor_ < 7) menuCursor_ = 4 + ((menuCursor_ - 4 + 1) % 3);
+                else menuCursor_ = (menuCursor_ == 7) ? 8 : 7;
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+            } else if (kDown & KEY_DDOWN) {
+                if (menuCursor_ < 4) menuCursor_ = (menuCursor_ == 0) ? 4 : ((menuCursor_ <= 2) ? 5 : 6);
+                else if (menuCursor_ < 7) menuCursor_ = (menuCursor_ == 4) ? 7 : 8;
+                else menuCursor_ = (menuCursor_ == 7) ? 0 : 3;
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+            } else if (kDown & KEY_DUP) {
+                if (menuCursor_ < 4) menuCursor_ = (menuCursor_ < 2) ? 7 : 8;
+                else if (menuCursor_ < 7) menuCursor_ = (menuCursor_ == 4) ? 0 : ((menuCursor_ == 5) ? 1 : 3);
+                else menuCursor_ = (menuCursor_ == 7) ? 4 : 6;
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+            }
+            if (kDown & KEY_B) { menuCursor_ = 8; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+            if (kDown & KEY_A) {
+                if (menuCursor_ < 4) state.buyShopOption(menuCursor_, bus);
+                else if (menuCursor_ == 4) state.rerollShopOffers(bus, rng);
+                else if (menuCursor_ == 5) state.buyShopHullPatch(bus);
+                else if (menuCursor_ == 6) state.buyShopMk2Upgrade(bus);
+                else if (menuCursor_ == 7) state.buyShopBonusUpgrade(bus);
+                else state.enterBoardRoulette(bus, rng);
+                return;
+            }
+        }
+
         const int nOffers = isDraft ? 3 : 4;
         for (int i = 0; i < nOffers; ++i) {
             if (isDraft) {
                 offerBtns_[i].x = 14.0f + static_cast<float>(i) * 102.0f;
-                offerBtns_[i].y = 46.0f; offerBtns_[i].w = 88.0f; offerBtns_[i].h = 122.0f;
+                offerBtns_[i].y = 38.0f; offerBtns_[i].w = 88.0f; offerBtns_[i].h = 108.0f;
             } else {
                 offerBtns_[i].x = 10.0f + static_cast<float>(i) * 76.0f;
-                offerBtns_[i].y = 38.0f; offerBtns_[i].w = 72.0f; offerBtns_[i].h = 102.0f;
+                offerBtns_[i].y = 36.0f; offerBtns_[i].w = 72.0f; offerBtns_[i].h = 96.0f;
             }
             if (offerBtns_[i].update(touchDown, tx, ty, dtSec)) {
+                menuCursor_ = i;
                 if (isDraft) state.buyDraftOption(i, world, bus, rng);
                 else state.buyShopOption(i, bus);
                 return;
@@ -127,6 +259,7 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec,
                 shopUtilBtns_[u].x = 10.0f + static_cast<float>(u) * 102.0f;
                 shopUtilBtns_[u].y = 156.0f; shopUtilBtns_[u].w = 96.0f; shopUtilBtns_[u].h = 26.0f;
                 if (shopUtilBtns_[u].update(touchDown, tx, ty, dtSec)) {
+                    menuCursor_ = 4 + u;
                     if (u == 0) state.rerollShopOffers(bus, rng);
                     else if (u == 1) state.buyShopHullPatch(bus);
                     else state.buyShopMk2Upgrade(bus);
@@ -134,13 +267,13 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec,
                 }
             }
         }
-        secondaryBtn_.x = isDraft ? 14.0f : 10.0f; secondaryBtn_.y = isDraft ? 182.0f : 188.0f;
+        secondaryBtn_.x = isDraft ? 14.0f : 10.0f; secondaryBtn_.y = isDraft ? 182.0f : 187.0f;
         secondaryBtn_.w = isDraft ? 132.0f : 146.0f; secondaryBtn_.h = isDraft ? 38.0f : 34.0f;
         if (secondaryBtn_.update(touchDown, tx, ty, dtSec)) {
             if (isDraft) state.rerollDraftOffers(bus, rng);
             else state.buyShopBonusUpgrade(bus);
         }
-        primaryBtn_.x = isDraft ? 154.0f : 164.0f; primaryBtn_.y = isDraft ? 182.0f : 188.0f;
+        primaryBtn_.x = isDraft ? 154.0f : 164.0f; primaryBtn_.y = isDraft ? 182.0f : 187.0f;
         primaryBtn_.w = isDraft ? 152.0f : 146.0f; primaryBtn_.h = isDraft ? 38.0f : 34.0f;
         if (primaryBtn_.update(touchDown, tx, ty, dtSec)) {
             if (isDraft) state.finishDraftAndLaunch(world, bus, rng);
@@ -150,6 +283,19 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec,
     }
 
     if (ph == core::RunPhase::BoardRoulette) {
+        menuCursor_ = std::max(0, std::min(2, menuCursor_));
+        if (kDown & (KEY_DLEFT | KEY_DRIGHT)) {
+            if (menuCursor_ < 2) menuCursor_ ^= 1;
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+        } else if (kDown & (KEY_DUP | KEY_DDOWN)) {
+            menuCursor_ = (menuCursor_ < 2) ? 2 : 0;
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
+        }
+        if (kDown & KEY_A) {
+            if (menuCursor_ < 2) state.pickRouletteOption(menuCursor_, world, boss, bus, rng);
+            else state.spinFreeRoulette(world, boss, bus, rng);
+            return;
+        }
         for (int i = 0; i < 2; ++i) {
             if (rouletteBtns_[i].update(touchDown, tx, ty, dtSec)) {
                 state.pickRouletteOption(i, world, boss, bus, rng); return;
@@ -161,13 +307,14 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec,
     }
 
     if (ph == core::RunPhase::RunSummary) {
+        if (kDown & (KEY_DLEFT | KEY_DRIGHT)) { menuCursor_ ^= 1; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
         secondaryBtn_.x = 14.0f; secondaryBtn_.y = 184.0f; secondaryBtn_.w = 142.0f; secondaryBtn_.h = 36.0f;
         primaryBtn_.x = 164.0f; primaryBtn_.y = 184.0f; primaryBtn_.w = 142.0f; primaryBtn_.h = 36.0f;
-        if (secondaryBtn_.update(touchDown, tx, ty, dtSec)) {
+        if (secondaryBtn_.update(touchDown, tx, ty, dtSec) || (kDown & KEY_B) || ((kDown & KEY_A) && menuCursor_ == 1)) {
             boss.reset(); world.reset();
             enterScreen(activeSlotIdx_ >= 0 ? AppScreen::MainHub : AppScreen::Title);
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
-        } else if (primaryBtn_.update(touchDown, tx, ty, dtSec)) {
+        } else if (primaryBtn_.update(touchDown, tx, ty, dtSec) || ((kDown & KEY_A) && menuCursor_ == 0)) {
             startNewRunFlow(state, world, boss, rng);
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         }
@@ -209,6 +356,8 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
                                (r.coins >= 15) ? pal::kGoldHi : pal::kSteelMid);
                     drawRunBox(gfx, font, 154.0f, 182.0f, 152.0f, 38.0f, "SKIP / LAUNCH",
                                sprites_panel_gold_9slice_idx, pal::kGoldHi);
+                    if (menuCursor_ == 3) drawFocusOutline(gfx, 14.0f, 182.0f, 132.0f, 38.0f, 0.80f);
+                    else if (menuCursor_ == 4) drawFocusOutline(gfx, 154.0f, 182.0f, 152.0f, 38.0f, 0.80f);
                 }
             } else if (ph == core::RunPhase::BetweenShop) {
                 if (inspectingDeck_) drawPlayDeck(gfx, font, state, settings, true);
@@ -229,9 +378,16 @@ void DeckUi::draw(const GfxEngine& gfx, const PixelFont& font, const core::GameS
                                state.canBuyShopMk2() ? "MK II 90C" : "MK II MAX",
                                sprites_panel_9slice_idx, mk2Ok ? pal::kGoldHi : pal::kSteelMid);
                     std::snprintf(dmgLbl, sizeof(dmgLbl), "+6 DMG (%dC)", state.shopDmgCost());
-                    drawRunBox(gfx, font, 10.0f, 188.0f, 146.0f, 34.0f, dmgLbl, sprites_panel_9slice_idx, pal::kAmber);
-                    drawRunBox(gfx, font, 164.0f, 188.0f, 146.0f, 34.0f, "NEXT: ROULETTE",
+                    drawRunBox(gfx, font, 10.0f, 187.0f, 146.0f, 34.0f, dmgLbl, sprites_panel_9slice_idx, pal::kAmber);
+                    drawRunBox(gfx, font, 164.0f, 187.0f, 146.0f, 34.0f, "NEXT: ROULETTE",
                                sprites_panel_gold_9slice_idx, pal::kGoldHi);
+                    if (menuCursor_ >= 4 && menuCursor_ <= 6) {
+                        drawFocusOutline(gfx, 10.0f + static_cast<float>(menuCursor_ - 4) * 102.0f, 156.0f, 96.0f, 26.0f, 0.80f);
+                    } else if (menuCursor_ == 7) {
+                        drawFocusOutline(gfx, 10.0f, 187.0f, 146.0f, 34.0f, 0.80f);
+                    } else if (menuCursor_ == 8) {
+                        drawFocusOutline(gfx, 164.0f, 187.0f, 146.0f, 34.0f, 0.80f);
+                    }
                 }
             } else if (ph == core::RunPhase::BoardRoulette) drawRouletteScreen(gfx, font, state);
             else if (ph == core::RunPhase::RunSummary) drawSummaryScreen(gfx, font, state);

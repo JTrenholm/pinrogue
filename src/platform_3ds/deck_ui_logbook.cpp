@@ -10,7 +10,8 @@
 namespace plat {
 namespace {
 
-constexpr float kRowStepY = 38.0f;
+constexpr float kRowCardH = 40.0f;
+constexpr float kRowStepY = 43.0f;
 constexpr float kMarkRowStepY = 22.0f;
 constexpr float kViewTopY = 54.0f;
 constexpr float kViewBotY = 184.0f;
@@ -32,8 +33,22 @@ void drawLogBox(const GfxEngine& gfx, const PixelFont& font, float x, float y, f
 
 void DeckUi::updateLogbook(bool touchDown, int tx, int ty, float dtSec, u32 kDown, u32 kHeld,
                            core::EventBus& bus) {
-    (void)kDown;
     if (activeSlotIdx_ < 0) { enterScreen(AppScreen::Title); return; }
+
+    if (kDown & KEY_B) {
+        enterScreen(AppScreen::MainHub);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
+        return;
+    }
+    if (kDown & KEY_DLEFT) {
+        logbookTab_ = (logbookTab_ + 2) % 3;
+        logbookScrollY_ = 0.0f; draggingLogbook_ = false;
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, logbookTab_, 0});
+    } else if (kDown & KEY_DRIGHT) {
+        logbookTab_ = (logbookTab_ + 1) % 3;
+        logbookScrollY_ = 0.0f; draggingLogbook_ = false;
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, logbookTab_, 0});
+    }
 
     menuBtns_[0].x = 14.0f;  menuBtns_[0].y = 28.0f; menuBtns_[0].w = 94.0f; menuBtns_[0].h = 20.0f;
     menuBtns_[1].x = 113.0f; menuBtns_[1].y = 28.0f; menuBtns_[1].w = 94.0f; menuBtns_[1].h = 20.0f;
@@ -54,7 +69,7 @@ void DeckUi::updateLogbook(bool touchDown, int tx, int ty, float dtSec, u32 kDow
         if (kHeld & KEY_DUP) logbookScrollY_ = std::max(0.0f, logbookScrollY_ - 170.0f * dtSec);
         if (kHeld & KEY_DDOWN) logbookScrollY_ = std::min(maxSc, logbookScrollY_ + 170.0f * dtSec);
 
-        const bool inList = (tx >= 12 && tx < 308 && ty >= 52 && ty < 186);
+        const bool inList = (tx >= 12 && tx < 308 && ty >= 54 && ty < 184);
         if (touchDown) {
             if (!draggingLogbook_ && inList) {
                 draggingLogbook_ = true;
@@ -96,8 +111,9 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
     const core::SaveSlot& s = slots_[activeSlotIdx_];
     const core::RunChallengeSnapshot emptyRun{};
 
-    gfx.drawRectSolid(10.0f, 8.0f, 300.0f, 44.0f, 0.65f, pal::kBgDeep);
-    gfx.drawRectSolid(10.0f, kViewBotY, 300.0f, 46.0f, 0.65f, pal::kBgDeep);
+    // Full-coverage header & footer masks prevent any scrolled row from bleeding top or bottom
+    gfx.drawRectSolid(6.0f, 6.0f, 308.0f, 48.0f, 0.65f, pal::kBgDeep);
+    gfx.drawRectSolid(6.0f, kViewBotY, 308.0f, 50.0f, 0.65f, pal::kBgDeep);
 
     const int cleared = core::countChallengesCompleted(s);
     font.drawf(160.0f, 12.0f, 1, pal::kGoldHi, TextAlign::Center, 0.78f,
@@ -116,34 +132,34 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
     if (logbookTab_ == 0) {
         for (int i = 0; i < data::kChallengeCount; ++i) {
             const float ry = kViewTopY + static_cast<float>(i) * kRowStepY - logbookScrollY_;
-            if (ry + 35.0f < kViewTopY || ry > kViewBotY) continue;
+            if (ry + kRowCardH < kViewTopY || ry > kViewBotY) continue;
             const auto& def = data::kChallenges[i];
             const bool done = core::isChallengeDone(s, i);
             const bool rev = core::isChallengeRevealed(s, i);
             drawNineSlice(gfx, done ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
-                          14.0f, ry, 284.0f, 35.0f, 5, 0.44f);
+                          14.0f, ry, 284.0f, kRowCardH, 4, 0.44f);
             if (!rev) {
                 char gate[48]{};
                 core::formatChallengeLockGate(s, i, gate, sizeof(gate));
-                font.drawf(20.0f, ry + 5.0f, 1, pal::kSteelLight, TextAlign::Left, 0.50f, "#%02d  ???", i + 1);
-                font.draw("[LOCKED]", 292.0f, ry + 5.0f, 1, pal::kCrimsonHi, TextAlign::Right, 0.50f);
-                font.draw(gate, 20.0f, ry + 19.0f, 1, pal::kSteelMid, TextAlign::Left, 0.50f);
+                font.drawf(20.0f, ry + 6.0f, 1, pal::kSteelLight, TextAlign::Left, 0.50f, "#%02d  ???", i + 1);
+                font.draw("[LOCKED]", 292.0f, ry + 6.0f, 1, pal::kCrimsonHi, TextAlign::Right, 0.50f);
+                font.draw(gate, 20.0f, ry + 22.0f, 1, pal::kSteelMid, TextAlign::Left, 0.50f);
             } else {
-                font.drawf(20.0f, ry + 4.0f, 1, done ? pal::kGoldHi : pal::kWhiteHi,
+                font.drawf(20.0f, ry + 5.0f, 1, done ? pal::kGoldHi : pal::kWhiteHi,
                            TextAlign::Left, 0.50f, "#%02d %s", i + 1, def.title);
-                if (done) font.draw("[CLEAR]", 292.0f, ry + 4.0f, 1, pal::kGoldHi, TextAlign::Right, 0.50f);
+                if (done) font.draw("[CLEAR]", 292.0f, ry + 5.0f, 1, pal::kGoldHi, TextAlign::Right, 0.50f);
                 else {
                     const int32_t prog = core::getChallengeProgress(s, emptyRun, i);
                     if (def.metric == data::ChallengeMetric::FastestBossSec) {
-                        font.drawf(292.0f, ry + 4.0f, 1, pal::kCyanHi, TextAlign::Right, 0.50f,
+                        font.drawf(292.0f, ry + 5.0f, 1, pal::kCyanHi, TextAlign::Right, 0.50f,
                                    prog > 0 ? "%d/%dS" : "--/%dS", static_cast<int>(prog), static_cast<int>(def.target));
                     } else {
-                        font.drawf(292.0f, ry + 4.0f, 1, pal::kCyanHi, TextAlign::Right, 0.50f,
+                        font.drawf(292.0f, ry + 5.0f, 1, pal::kCyanHi, TextAlign::Right, 0.50f,
                                    "%d/%d", static_cast<int>(std::min(prog, def.target)), static_cast<int>(def.target));
                     }
                 }
-                font.draw(def.hint, 20.0f, ry + 14.0f, 1, pal::kSteelLight, TextAlign::Left, 0.50f);
-                font.drawf(20.0f, ry + 24.0f, 1, done ? pal::kCyanBright : pal::kAmber,
+                font.draw(def.hint, 20.0f, ry + 16.0f, 1, pal::kSteelLight, TextAlign::Left, 0.50f);
+                font.drawf(20.0f, ry + 27.0f, 1, done ? pal::kCyanBright : pal::kAmber,
                            TextAlign::Left, 0.50f, "REWARD: %s", done ? def.rewardName : "???");
             }
         }
@@ -153,7 +169,7 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
         gfx.drawRectSolid(301.0f, kViewTopY + 2.0f + frac * (kViewH - 22.0f), 4.0f, 18.0f, 0.58f, pal::kGoldHi);
         drawLogBox(gfx, font, 14.0f, 190.0f, 66.0f, 32.0f, "UP", sprites_panel_9slice_idx, pal::kCyanHi);
         drawLogBox(gfx, font, 86.0f, 190.0f, 66.0f, 32.0f, "DN", sprites_panel_9slice_idx, pal::kCyanHi);
-        drawLogBox(gfx, font, 160.0f, 190.0f, 146.0f, 32.0f, "BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi);
+        drawLogBox(gfx, font, 160.0f, 190.0f, 146.0f, 32.0f, "B: BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi);
         return;
     }
 
@@ -185,7 +201,7 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
         gfx.drawRectSolid(301.0f, kViewTopY + 2.0f + frac * (kViewH - 22.0f), 4.0f, 18.0f, 0.58f, pal::kGoldHi);
         drawLogBox(gfx, font, 14.0f, 190.0f, 66.0f, 32.0f, "UP", sprites_panel_9slice_idx, pal::kCyanHi);
         drawLogBox(gfx, font, 86.0f, 190.0f, 66.0f, 32.0f, "DN", sprites_panel_9slice_idx, pal::kCyanHi);
-        drawLogBox(gfx, font, 160.0f, 190.0f, 146.0f, 32.0f, "BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi);
+        drawLogBox(gfx, font, 160.0f, 190.0f, 146.0f, 32.0f, "B: BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi);
         return;
     }
 
@@ -207,7 +223,7 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
     font.drawf(166.0f, 131.0f, 1, pal::kCyanBright,TextAlign::Left,0.55f, "INF BST: F%d", static_cast<int>(s.infiniteBestFloor));
     font.drawf(166.0f, 148.0f, 1, pal::kGoldHi,   TextAlign::Left, 0.55f, "MAX CMB: %dX", static_cast<int>(s.maxComboEver));
     font.drawf(166.0f, 165.0f, 1, pal::kSteelLight,TextAlign::Left, 0.55f, "VAULTS : %d", static_cast<int>(s.secretVaultsTriggered));
-    drawLogBox(gfx, font, 14.0f, 190.0f, 292.0f, 32.0f, "BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi);
+    drawLogBox(gfx, font, 14.0f, 190.0f, 292.0f, 32.0f, "B: BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi);
 }
 
 } // namespace plat
