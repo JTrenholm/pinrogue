@@ -17,6 +17,15 @@ void tallyArchetype(SynergyCounts& sc, data::Archetype arch) {
 
 } // namespace
 
+const char* GameState::bossArenaStyleLabel(data::BossArenaStyle style) {
+    switch (style) {
+        case data::BossArenaStyle::OuterBumpers: return "OUTER BUMPERS";
+        case data::BossArenaStyle::GearArena:    return "GEAR PIT";
+        case data::BossArenaStyle::GrandArena:   return "GRAND ARENA";
+        default:                                 return "OPEN ARENA";
+    }
+}
+
 int GameState::miniActFloorInAct(int floorNum, bool isInfinite) {
     if (!isInfinite && floorNum >= 17 && floorNum <= 20) return floorNum - 16;
     return ((std::max(1, floorNum) - 1) % 2) + 1;
@@ -58,6 +67,11 @@ const ActiveRunSave& GameState::run() const {
         return summaryCache_;
     }
     return slot_->run;
+}
+
+const PrepLootDrone& GameState::prepDrone(int i) const {
+    static const PrepLootDrone kEmpty{};
+    return (i >= 0 && i < kMaxPrepDrones) ? prepDrones_[i] : kEmpty;
 }
 
 data::TablePieceKind GameState::socketPiece(int i) const {
@@ -119,6 +133,8 @@ void GameState::resetRuntimeCounters() {
     lastCastCardId_ = 0;
     gamblerGravMult_ = gamblerDmgMult_ = gamblerCoinMult_ = 1.0f;
     skillChainStage_ = 0;
+    clearPrepDrones();
+    arenaBannerTimer_ = 0.0f;
 }
 
 void GameState::persistCheckpoint() {
@@ -272,6 +288,8 @@ void GameState::prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId,
     dreadCriticalWarned_ = false;
     antimatterPhaseReady_ = true;
     prevInPlayfieldBalls_ = 0;
+    clearPrepDrones();
+    arenaBannerTimer_ = 0.0f;
 }
 
 void GameState::dismissBoardIntro(EventBus& bus) {
@@ -339,6 +357,8 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
     const bool oneHit = (syn.kinetic >= 4) ||
         (r.starterBallId == static_cast<uint8_t>(data::StarterBallId::Ironclad));
     boss.startEncounter(bid, r.floorNum, enragedBarrier, oneHit, isHardMode());
+    clearPrepDrones();
+    arenaBannerTimer_ = 2.8f;
     world.setBossArenaActive(true, &bus);
     setStatus(enragedBarrier ? "DREAD MAX! ENRAGED %s!" : "BOSS: %s!", boss.def().name);
     bus.push({EventType::CardCast, 119.0f, 130.0f, 1.3f, 0, 2});
@@ -377,6 +397,11 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
 }
 
 } // namespace core
+
+
+
+
+
 
 
 

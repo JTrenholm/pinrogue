@@ -154,6 +154,105 @@ void GameState::stepMountedSockets(float dtSec, PinballWorld& world, BossSystem&
     stepAutoSockets(dtSec, ctx);
 }
 
+void GameState::clearPrepDrones() {
+    for (int i = 0; i < kMaxPrepDrones; ++i) prepDrones_[i] = PrepLootDrone{};
+    prepDroneSpawnTimer_ = 3.5f;
+}
+
+void GameState::stepPrepDrones(float dtSec, PinballWorld& world, BossSystem& boss,
+                               BossStepResult& bossAccum, EventBus& bus, Rng& rng) {
+    (void)boss;
+    if (phase() != RunPhase::PrepBalls || freePlayActive_) {
+        clearPrepDrones();
+        return;
+    }
+
+    const auto& table = world.table();
+    const float minX = 46.0f;
+    const float maxX = 192.0f;
+    const float minY = 104.0f;
+    const float maxY = std::max(minY + 36.0f, std::min(224.0f, table.funnelTopYPx - 108.0f));
+    const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(run().starterBallId));
+
+    int activeCount = 0;
+    for (int i = 0; i < kMaxPrepDrones; ++i) {
+        if (prepDrones_[i].active) ++activeCount;
+    }
+
+    if (world.inPlayfieldBallCount() > 0 && activeCount < kMaxPrepDrones) {
+        prepDroneSpawnTimer_ -= dtSec;
+        if (prepDroneSpawnTimer_ <= 0.0f) {
+            for (int i = 0; i < kMaxPrepDrones; ++i) {
+                if (prepDrones_[i].active) continue;
+                PrepLootDrone& d = prepDrones_[i];
+                const bool fromLeft = rng.chance(0.5f);
+                d.active = true;
+                d.kind = static_cast<uint8_t>(rng.rangeInt(0, 2));
+                d.xPx = fromLeft ? (minX + 6.0f) : (maxX - 6.0f);
+                d.yPx = rng.rangeFloat(minY + 10.0f, maxY - 10.0f);
+                const float spd = rng.rangeFloat(36.0f, 52.0f);
+                d.vxPx = fromLeft ? spd : -spd;
+                d.vyPx = rng.rangeFloat(-14.0f, 14.0f);
+                d.radiusPx = 10.5f;
+                d.spinRad = 0.0f;
+                d.lifeSec = 14.0f;
+                bus.push({EventType::UiClick, d.xPx, d.yPx, 0.72f, 0, 10});
+                break;
+            }
+            prepDroneSpawnTimer_ = rng.rangeFloat(7.5f, 10.5f);
+        }
+    }
+
+    for (int i = 0; i < kMaxPrepDrones; ++i) {
+        PrepLootDrone& d = prepDrones_[i];
+        if (!d.active) continue;
+        d.lifeSec -= dtSec;
+        if (d.lifeSec <= 0.0f) {
+            d.active = false;
+            continue;
+        }
+        d.xPx += d.vxPx * dtSec;
+        d.yPx += d.vyPx * dtSec;
+        if (d.xPx < minX) { d.xPx = minX; d.vxPx = std::fabs(d.vxPx); }
+        else if (d.xPx > maxX) { d.xPx = maxX; d.vxPx = -std::fabs(d.vxPx); }
+        if (d.yPx < minY) { d.yPx = minY; d.vyPx = std::fabs(d.vyPx); }
+        else if (d.yPx > maxY) { d.yPx = maxY; d.vyPx = -std::fabs(d.vyPx); }
+        d.spinRad += ((d.kind == 1u) ? -5.0f : 4.2f) * dtSec;
+
+        for (int b = 0; b < world.maxBalls(); ++b) {
+            const BallSnapshot& ball = world.ball(b);
+            if (!ball.active || !ball.inPlayfield || ball.captured || ball.onRail || ball.rescuing) continue;
+            const float dx = ball.xPx - d.xPx;
+            const float dy = ball.yPx - d.yPx;
+            const float dist = std::hypot(dx, dy);
+            if (dist > d.radiusPx + ball.radiusPx + 2.0f) continue;
+
+            if (d.kind == 0u) {
+                addCoins(5, world);
+                addXp(14, world);
+                setStatus("LOOT DRONE! +5C +14XP");
+            } else if (d.kind == 1u) {
+                cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.20f);
+                addXp(18, world);
+                setStatus("VOLT DRONE! +20%% EMP +18XP");
+            } else {
+                addXp(30, world);
+                addCoins(2, world);
+                setStatus("DATA DRONE! +30XP +2C");
+            }
+
+            world.addCombo(1, 3.2f);
+            bossAccum.minionsKilled += 1;
+            bus.push({EventType::MinionKilled, d.xPx, d.yPx, 1.1f, static_cast<int>(d.kind), d.kind});
+            if (!starter.piercesMinions && dist > 0.5f) {
+                world.applyBallImpulse(b, (dx / dist) * 0.06f, (dy / dist) * 0.06f);
+            }
+            d.active = false;
+            break;
+        }
+    }
+}
+
 void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
                          const cfg::TuningConfig& baseTuning, EventBus& bus, Rng& rng) {
     if (!isPlayablePhase()) return;
@@ -169,6 +268,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
     bulletTimeTimer_ = std::max(0.0f, bulletTimeTimer_ - dtSec);
     floatTimer_ = std::max(0.0f, floatTimer_ - dtSec);
     cardCastCooldown_ = std::max(0.0f, cardCastCooldown_ - dtSec);
+    arenaBannerTimer_ = std::max(0.0f, arenaBannerTimer_ - dtSec);
     plasmaAoeCd_ = std::max(0.0f, plasmaAoeCd_ - dtSec);
     flipProcCd_ = std::max(0.0f, flipProcCd_ - dtSec);
     bossHitProcCd_ = std::max(0.0f, bossHitProcCd_ - dtSec);
@@ -236,6 +336,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 
     BossStepResult bossAccum{};
     stepMountedSockets(dtSec, world, boss, bossAccum, bus, rng);
+    stepPrepDrones(dtSec, world, boss, bossAccum, bus, rng);
     ItemActionContext gCtx = makeActionCtx(world, boss, bossAccum, bus, rng, st);
     applyBallGimmickStep(dtSec, gCtx);
     processPlayEvents(world, boss, bossAccum, bus, rng);
@@ -369,6 +470,9 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 }
 
 } // namespace core
+
+
+
 
 
 

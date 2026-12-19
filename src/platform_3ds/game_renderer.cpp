@@ -314,6 +314,47 @@ void drawShadowsAndEntities(const GfxEngine& gfx, const core::PinballWorld& worl
     }
 }
 
+void drawPrepDrones(const GfxEngine& gfx, const core::GameState* state, core::ColorblindMode cb,
+                    float animTimeSec, float boardX, float boardY, float scale) {
+    if (!state) return;
+    for (int i = 0; i < core::GameState::kMaxPrepDrones; ++i) {
+        const core::PrepLootDrone& d = state->prepDrone(i);
+        if (!d.active) continue;
+        if (d.lifeSec < 2.5f && std::sin(animTimeSec * 22.0f) < -0.15f) continue;
+
+        const float dx = boardX + d.xPx * scale;
+        const float dy = boardY + d.yPx * scale;
+        const float pulse = 0.5f + 0.5f * std::sin(animTimeSec * 10.0f + static_cast<float>(i) * 2.0f);
+        const u32 ringCol = cbColor(
+            (d.kind == 0u) ? pal::kGoldHi : ((d.kind == 1u) ? pal::kCyanBright : pal::kVioletBright), cb);
+
+        gfx.drawSpriteCentered(sprites_shadow_circle_idx, dx + 2.5f * scale, dy + 3.5f * scale,
+                               0.30f, 0.95f * scale, 0.95f * scale);
+        gfx.drawCircleOutline(dx, dy, (d.radiusPx + 1.5f + 1.4f * pulse) * scale,
+                              std::max(1.0f, 1.4f * scale), 0.49f, withAlpha(ringCol, 0.55f + 0.40f * pulse), 16);
+        gfx.drawSpriteCentered(sprites_minion_gear_idx, dx, dy, 0.50f, scale, scale,
+                               d.spinRad, ringCol, 0.48f);
+        C2D_DrawCircleSolid(dx, dy, 0.51f, 2.4f * scale, pal::kWhiteHi);
+    }
+}
+
+void drawArenaShiftBanner(const GfxEngine& gfx, const PixelFont& font,
+                          const core::PinballWorld& world, const core::GameState* state,
+                          const TopHudInfo& hud) {
+    if (!state || hud.attractMode || !world.isBossArenaActive()) return;
+    const float t = state->arenaBannerTimer();
+    if (t <= 0.0f) return;
+    const float slideIn = core::easeOutCubic(core::clamp01((2.8f - t) / 0.25f));
+    const float slideOut = core::clamp01(t / 0.30f);
+    const float vis = std::min(slideIn, slideOut);
+    const float baseY = hud.hasToast ? 66.0f : 32.0f;
+    const float by = baseY - (1.0f - vis) * 24.0f;
+
+    drawNineSlice(gfx, sprites_panel_gold_9slice_idx, 96.0f, by, 208.0f, 18.0f, 5, 0.85f);
+    font.drawf(200.0f, by + 5.0f, 1, pal::kGoldHi, TextAlign::Center, 0.86f,
+               "ARENA: %s", core::GameState::bossArenaStyleLabel(world.table().bossArenaStyle));
+}
+
 } // namespace
 
 void GameRenderer::reset() { cameraY_ = static_cast<float>(cfg::kCameraMaxYPx); animTimeSec_ = 0.0f; mode_ = CameraMode::Follow; }
@@ -382,8 +423,10 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
     drawMountedPieces(gfx, world, state, boardX, boardY, s);
     drawTableHardware(gfx, world, hud.colorblind, boardX, boardY, s);
     drawShadowsAndEntities(gfx, world, animTimeSec_, boardX, boardY, s, ballContentIdx, isGildedBall);
+    drawPrepDrones(gfx, state, hud.colorblind, animTimeSec_, boardX, boardY, s);
     drawBossLayer(gfx, font, boss, hud, boardX, boardY, s);
     drawEncounterOverlay(gfx, font, hud);
+    drawArenaShiftBanner(gfx, font, world, state, hud);
     drawTrailsAndWireframes(gfx, world, tuning.showWireframes, hud.colorblind, boardX, boardY, s);
     drawOverheadWireformAndBalls(gfx, world, boardX, boardY, s, ballContentIdx, isGildedBall);
     vfx.drawWorld(gfx, font, boardX, boardY, s);
@@ -392,3 +435,5 @@ void GameRenderer::renderTop(const GfxEngine& gfx, const PixelFont& font, const 
     drawFadeCurtain(gfx, fadeAlpha, static_cast<float>(cfg::kTopScreenWidthPx), static_cast<float>(cfg::kTopScreenHeightPx));
 }
 } // namespace plat
+
+

@@ -38,13 +38,27 @@ struct SynergyCounts {
     int greed = 0;
 };
 
+struct PrepLootDrone {
+    bool active = false;
+    uint8_t kind = 0; // 0=Gold Coin, 1=Volt Empower, 2=Data XP
+    float xPx = 0.0f;
+    float yPx = 0.0f;
+    float vxPx = 0.0f;
+    float vyPx = 0.0f;
+    float radiusPx = 10.5f;
+    float spinRad = 0.0f;
+    float lifeSec = 0.0f;
+};
+
 /**
  * @brief Pure-C++17 roguelite & Free Play arcade state machine.
  */
 class GameState {
 public:
     static constexpr int kMaxOfferSlots = 4;
+    static constexpr int kMaxPrepDrones = 2;
     static int miniActFloorInAct(int floorNum, bool isInfinite);
+    static const char* bossArenaStyleLabel(data::BossArenaStyle style);
 
     void bindSlot(SaveSlot* slot, int slotIndex);
     void beginNewRun(Rng& rng, data::StarterBallId ballId = data::StarterBallId::Steel, uint8_t modeFlags = 0);
@@ -135,6 +149,8 @@ public:
     int cardShards() const { return cardShards_; }
     float cardCastCooldown() const { return cardCastCooldown_; }
     float cardPowerBonus01() const { return cardPowerBonus01_; }
+    const PrepLootDrone& prepDrone(int i) const;
+    float arenaBannerTimer() const { return arenaBannerTimer_; }
     const char* statusLine() const { return statusLine_; }
 
     data::FloorEncounterKind activeEncounterKind() const;
@@ -177,6 +193,9 @@ private:
     void applyPhysicsModifiers(PinballWorld& world, const cfg::TuningConfig& baseTuning, const BossSystem& boss);
     void stepMountedSockets(float dtSec, PinballWorld& world, BossSystem& boss,
                             BossStepResult& bossAccum, EventBus& bus, Rng& rng);
+    void clearPrepDrones();
+    void stepPrepDrones(float dtSec, PinballWorld& world, BossSystem& boss,
+                        BossStepResult& bossAccum, EventBus& bus, Rng& rng);
     void stepFreePlay(PinballWorld& world, EventBus& bus, Rng& rng);
     void processFreePlayEvents(PinballWorld& world, EventBus& bus);
     void processPlayEvents(PinballWorld& world, BossSystem& boss,
@@ -262,6 +281,10 @@ private:
     int32_t runHardBossWith3Curses_ = 0;
     float bossFightSec_ = 0.0f;
 
+    PrepLootDrone prepDrones_[kMaxPrepDrones]{};
+    float prepDroneSpawnTimer_ = 3.5f;
+    float arenaBannerTimer_ = 0.0f;
+
     float encTimerSec_ = 0.0f;
     float encSpawnTimer_ = 0.0f;
     float encMortarTimer_ = 0.0f;
@@ -274,6 +297,11 @@ private:
 };
 
 } // namespace core
+
+
+
+
+
 
 
 
