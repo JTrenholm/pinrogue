@@ -13,7 +13,7 @@ namespace {
 void drawRunBox(const GfxEngine& gfx, const PixelFont& font, float x, float y, float w, float h,
                 const char* lbl, size_t panelIdx, u32 col) {
     drawNineSlice(gfx, panelIdx, x, y, w, h, 6, 0.50f);
-    font.draw(lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, 1, col, TextAlign::Center, 0.85f);
+    drawFittedText(font, lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, w - 8.0f, 1, col, TextAlign::Center, 0.85f);
 }
 
 } // namespace
@@ -72,8 +72,9 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
     const core::RunPhase ph = state.phase();
     const bool boardIntro = state.isBoardIntroActive();
     const bool sockOverlay = !boardIntro && state.isSocketOverlayActive();
-    if (ph != lastPhase_ || boardIntro != lastBoardIntro_ || sockOverlay != lastPlacingSocket_) {
-        lastPhase_ = ph; lastBoardIntro_ = boardIntro; lastPlacingSocket_ = sockOverlay;
+    const bool fpOver = state.isFreePlayGameOver();
+    if (ph != lastPhase_ || boardIntro != lastBoardIntro_ || sockOverlay != lastPlacingSocket_ || fpOver != lastFreePlayOver_) {
+        lastPhase_ = ph; lastBoardIntro_ = boardIntro; lastPlacingSocket_ = sockOverlay; lastFreePlayOver_ = fpOver;
         inspectingDeck_ = false; waitTouchRelease_ = true; menuCursor_ = 0;
         rouletteSpinning_ = false; rouletteSpinTimer_ = 0.0f;
         if (sockOverlay) syncDynamicSockets(world);
@@ -154,6 +155,7 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
 
     if (state.isFreePlay()) {
         if (state.isFreePlayGameOver()) {
+            menuCursor_ &= 1;
             if (kDown & (KEY_DLEFT | KEY_DRIGHT)) { menuCursor_ ^= 1; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
             secondaryBtn_.x = 14.0f; secondaryBtn_.y = 184.0f; secondaryBtn_.w = 142.0f; secondaryBtn_.h = 36.0f;
             primaryBtn_.x = 164.0f; primaryBtn_.y = 184.0f; primaryBtn_.w = 142.0f; primaryBtn_.h = 36.0f;
@@ -185,13 +187,14 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
 
     if (ph == core::RunPhase::PrepBalls || ph == core::RunPhase::BossBattle) {
         (void)tuning;
-        updateCarousel(touchDown, tx, ty, dtSec, state, world, boss, bus, rng);
+        const bool canCastNow = !state.isInBonusRoom() && !world.hasBallInShooter() && world.inPlayfieldBallCount() > 0;
+        updateCarousel(touchDown, tx, ty, dtSec, state, world, boss, bus, rng, canCastNow);
         wireBtn_.x = 14.0f;  wireBtn_.y = 186.0f;  wireBtn_.w = 142.0f; wireBtn_.h = 34.0f;
         pauseBtn_.x = 164.0f; pauseBtn_.y = 186.0f; pauseBtn_.w = 142.0f; pauseBtn_.h = 34.0f;
         if (wireBtn_.update(touchDown, tx, ty, dtSec)) {
             act.toggleCam = true; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         }
-        if (pauseBtn_.update(touchDown, tx, ty, dtSec)) { togglePause(state, bus); return; }
+        if (!state.isInBonusRoom() && pauseBtn_.update(touchDown, tx, ty, dtSec)) { togglePause(state, bus); return; }
         return;
     }
 

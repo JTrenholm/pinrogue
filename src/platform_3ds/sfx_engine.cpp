@@ -603,7 +603,7 @@ void SfxEngine::consumeEvents(const core::EventBus& bus, bool sfxEnabled) {
                 play(SfxId::BumperHit, 1.35f, 0.62f * intensity, pan);
                 break;
             case core::EventType::PortalEntered:
-                play(SfxId::PortalWarp, (e.tag == 2u) ? 1.24f : 0.86f, 0.90f, pan);
+                play(SfxId::PortalWarp, (e.tag == 2u || e.tag == 5u) ? 1.24f : 0.86f, 0.90f, pan);
                 break;
             case core::EventType::BarrierShattered:
                 play(SfxId::BarrierShattered, 1.0f, 0.88f * intensity, pan);

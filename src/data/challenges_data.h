@@ -101,7 +101,7 @@ inline constexpr ChallengeDef kChallenges[kChallengeCount] = {
     { 30, "MEGA SLAYER III", "CLEAR FLOOR 12 MEGA BOSS",   "3 COSMIC SHARDS",    2, 15,  8, false, ChallengeMetric::BestFloor,            13, ChallengeRewardKind::CosmicShards,    3,  6 },
     { 31, "MEGA SLAYER IV",  "CLEAR FLOOR 16 MEGA BOSS",   "4 COSMIC SHARDS",    2, 30, 12, false, ChallengeMetric::BestFloor,            17, ChallengeRewardKind::CosmicShards,    4,  8 },
     { 32, "PORTAL SEEKER",   "TRIGGER 12 SECRET VAULTS",   "VOIDWALKER BALL",    2,  7,  8, false, ChallengeMetric::SecretVaultsTriggered,12, ChallengeRewardKind::UnlockBall,     22,  8 },
-    { 33, "ALL REALMS CLEAR","CLEAR ALL 10 BIOME MEGAs",   "EXTRA BALL RELIC",   2, 29, 14, false, ChallengeMetric::BiomesClearedCount,   10, ChallengeRewardKind::UnlockItem,    145, 10 },
+    { 33, "ALL REALMS CLEAR","CLEAR ALL 10 BIOME MEGAS",   "EXTRA BALL RELIC",   2, 29, 14, false, ChallengeMetric::BiomesClearedCount,   10, ChallengeRewardKind::UnlockItem,    145, 10 },
     { 34, "PINBALL GOD 60",  "REACH A 60X COMBO",          "ARC TEMPEST CARD",   2, 18, 10, false, ChallengeMetric::MaxCombo,             60, ChallengeRewardKind::UnlockItem,     43,  8 },
     { 35, "IRON FORTRESS",   "BEAT 15 BOSSES FLAWLESSLY",  "AEGIS CROWN RELIC",  2, 17, 10, false, ChallengeMetric::FlawlessBosses,       15, ChallengeRewardKind::UnlockItem,    186,  8 },
     { 36, "RAIL LEGEND",     "CLEAR 120 OVERHEAD RAMPS",   "NITRO PLUNGER RLC",  2,  9, 10, false, ChallengeMetric::TotalRampsCleared,   120, ChallengeRewardKind::UnlockItem,    140,  7 },

@@ -13,9 +13,9 @@ detail::mkCard(40, "STORM CALL",  "STORM",    "7 DMG PER 2X COMBO",      Archety
 detail::mkCard(41, "RAILGUN",     "RAILGUN",  "PIERCE SHOT 65 DMG",      Archetype::Volt,    ItemDuration::FullRun,  ItemRarity::Epic,   EffectOp::CardRailgunShot,    65.0f,   1.0f, 150, 105,  9, 0, 52, UnlockGate::MetaShop),
 detail::mkCard(42, "STATIC JOLT", "STATIC",   "ZAP ALL MINIONS +20 DMG", Archetype::Volt,    ItemDuration::FullRun,  ItemRarity::Common, EffectOp::VoltSurge,           0.22f, 20.0f,  90,  40,   3, 0, 53, UnlockGate::MetaShop),
 detail::mkCard(43, "ARC TEMPEST", "TEMPEST",  "10 DMG PER 2X COMBO",     Archetype::Volt,    ItemDuration::FullRun,  ItemRarity::Epic,   EffectOp::CardComboLightning, 10.0f,   2.0f, 155, 110,  0, 0, 54, UnlockGate::TrialReward),
-detail::mkCard(44, "DYNAMO",      "DYNAMO",   "+50% EMPOWER NEXT CARD", Archetype::Volt,    ItemDuration::FullRun,  ItemRarity::Rare,   EffectOp::CardChargeAll,      45.0f,   0.0f, 120,  65,   5, 0, 55, UnlockGate::MetaShop),
+detail::mkCard(44, "DYNAMO",      "DYNAMO",   "+45% NEXT CARD BOOST",  Archetype::Volt,    ItemDuration::FullRun,  ItemRarity::Rare,   EffectOp::CardChargeAll,      45.0f,   0.0f, 120,  65,   5, 0, 55, UnlockGate::MetaShop),
 detail::mkCard(45, "OVERLOAD",    "OVERLD",   "FIRE ALL 6 SOCKETS NOW",  Archetype::Volt,    ItemDuration::FullRun,  ItemRarity::Epic,   EffectOp::CardOverloadSockets, 1.35f,  0.0f, 155, 108,  0, 0, 56, UnlockGate::TrialReward),
-detail::mkCard(46, "TESLA SPIRE", "SPIRE",    "40 ARC + 25% EMPOWER",   Archetype::Volt,    ItemDuration::FullRun,  ItemRarity::Rare,   EffectOp::NovaBlast,          40.0f,  25.0f, 125,  70,  5, 0, 57, UnlockGate::MetaShop),
+detail::mkCard(46, "TESLA SPIRE", "SPIRE",    "40 ARC + 25% CARD BOOST",Archetype::Volt,    ItemDuration::FullRun,  ItemRarity::Rare,   EffectOp::NovaBlast,          40.0f,  25.0f, 125,  70,  5, 0, 57, UnlockGate::MetaShop),
 detail::mkCard(47, "EMP PULSE",   "EMP",      "SHATTER BARRIERS + STUN", Archetype::Volt,    ItemDuration::FullRun,  ItemRarity::Rare,   EffectOp::CardRailgunShot,    35.0f,   3.0f, 125,  68,   5, 0, 58, UnlockGate::MetaShop),
 // --- SWARM NEW CARDS (IDs 48..54) ---
 detail::mkCard(48, "CLONE SURGE", "CLONE",    "DUP ALL MINI BALLS 8S",   Archetype::Swarm,   ItemDuration::FullRun,  ItemRarity::Epic,   EffectOp::CardCloneMinis,      2.0f,   8.0f, 155, 108,  0, 1, 59, UnlockGate::TrialReward),
@@ -36,7 +36,7 @@ detail::mkCard(61, "TITAN FIST",  "FIST",     "FIRE SOCKETS + 45 DMG",   Archety
 // --- GREED NEW CARDS (IDs 62..68) ---
 detail::mkCard(62, "BRIBE",       "BRIBE",    "PAY 20C: BREAK ALL SHLD", Archetype::Greed,   ItemDuration::FullRun,  ItemRarity::Rare,   EffectOp::CardBribeBreak,     20.0f,   4.0f, 115,  60,   5, 5, 76, UnlockGate::MetaShop),
 detail::mkCard(63, "JACKPOT",     "JACKPOT",  "RANDOM: COINS/NUKE/BALL", Archetype::Greed,   ItemDuration::FullRun,  ItemRarity::Rare,   EffectOp::CardGambleWild,      1.0f,  25.0f, 120,  64,   0, 5, 82, UnlockGate::StarterPool),
-detail::mkCard(64, "TAX REFUND",  "REFUND",   "+12C + 30% CARD EMPWR",  Archetype::Greed,   ItemDuration::FullRun,  ItemRarity::Common, EffectOp::CoinBurstHit,        1.0f,  12.0f,  95,  45,   0, 5, 80, UnlockGate::StarterPool),
+detail::mkCard(64, "TAX REFUND",  "REFUND",   "+12C + 25% CARD BOOST",  Archetype::Greed,   ItemDuration::FullRun,  ItemRarity::Common, EffectOp::CoinBurstHit,        1.0f,  12.0f,  95,  45,   0, 5, 80, UnlockGate::StarterPool),
 detail::mkCard(65, "MIDAS TOUCH", "MIDAS",    "DMG = 25% OF YOUR COINS", Archetype::Greed,   ItemDuration::FullRun,  ItemRarity::Epic,   EffectOp::CardBribeBreak,      0.0f,   0.25f,155, 110,  0, 5, 75, UnlockGate::TrialReward),
 detail::mkCard(66, "VAULT KEY",   "VLTKEY",   "PAY 35C: RESTORE 1 HULL", Archetype::Greed,   ItemDuration::FullRun,  ItemRarity::Epic,   EffectOp::CardHullPatch,      35.0f,   1.0f, 150, 105,  9, 5, 78, UnlockGate::MetaShop),
 detail::mkCard(67, "HIGH ROLL",   "HIROLL",   "WILD GAMBLE (2X POWER)",  Archetype::Greed,   ItemDuration::FullRun,  ItemRarity::Epic,   EffectOp::CardGambleWild,      2.0f,  50.0f, 145,  98,  0, 5, 79, UnlockGate::BiomeMega),
@@ -45,7 +45,7 @@ detail::mkCard(68, "GOLD RUSH",   "GLDRUSH",  "COMBO->COINS + 1.3X SPD", Archety
 detail::mkCard(69, "BLOOD BOIL",  "BLDBOIL",  "70 DMG (+20% DREAD)",     Archetype::Kinetic, ItemDuration::FullRun,  ItemRarity::Cursed, EffectOp::CursedPactCast,     70.0f,   0.0f, 105,  44,   6, 4, 83, UnlockGate::MetaShop),
 detail::mkCard(70, "SOUL REAP",   "HARVEST",  "KILL MINIONS: 35D EACH",  Archetype::Swarm,   ItemDuration::FullRun,  ItemRarity::Rare,   EffectOp::CardExecuteMinions, 35.0f,   0.0f, 125,  68,   5, 4, 84, UnlockGate::MetaShop),
 detail::mkCard(71, "DREAD NOVA",  "DRDNOVA",  "35 + 1.5X DREAD% DMG",    Archetype::Volt,    ItemDuration::FullRun,  ItemRarity::Cursed, EffectOp::CardDreadNuke,      35.0f,   1.5f, 125,  52,  0, 4, 86, UnlockGate::TrialReward),
-detail::mkCard(72, "DARK SCROLL", "SCROLL",   "+75% EMPOWER (+22% DRD)",Archetype::Volt,    ItemDuration::FullRun,  ItemRarity::Cursed, EffectOp::CardChargeAll,      65.0f,  22.0f, 115,  48,   6, 4, 87, UnlockGate::MetaShop),
+detail::mkCard(72, "DARK SCROLL", "SCROLL",   "+65% BOOST (+22% DREAD)",Archetype::Volt,    ItemDuration::FullRun,  ItemRarity::Cursed, EffectOp::CardChargeAll,      65.0f,  22.0f, 115,  48,   6, 4, 87, UnlockGate::MetaShop),
 detail::mkCard(73, "GLASS EDGE",  "GLSSEDG",  "110 CRIT (+25% DREAD)",   Archetype::Kinetic, ItemDuration::FullRun,  ItemRarity::Cursed, EffectOp::CursedPactCast,    110.0f,   0.0f, 130,  55,  0, 4, 88, UnlockGate::TrialReward),
 detail::mkCard(74, "SOUL BIND",   "SOULBND",  "EXECUTE MINIONS +1 HULL", Archetype::Swarm,   ItemDuration::OneBoard, ItemRarity::Cursed, EffectOp::CardExecuteMinions, 45.0f,   1.0f, 140,  58,  0, 4, 89, UnlockGate::BallMark),
 // --- CONTROL & HARD-MODE-ONLY APEX CARDS (IDs 75..80) ---

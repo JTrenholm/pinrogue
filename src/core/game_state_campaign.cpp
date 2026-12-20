@@ -173,6 +173,11 @@ void GameState::tickDurations(data::ItemDuration target) {
 }
 
 void GameState::handleDiveSacrifice(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
+    if (freePlayActive_ || phase() != RunPhase::PrepBalls || isFloorOverlayActive() || isInBonusRoom() ||
+        world.inPlayfieldBallCount() <= 0 || world.hasBallInShooter() ||
+        world.ballSaveTimer() > 0.0f || world.isBallSaveRescuing()) {
+        return;
+    }
     ActiveRunSave& r = mutRun();
     r.runDivesUsed += 1;
     if (slot_) slot_->totalSacrifices += 1;
@@ -314,6 +319,7 @@ void GameState::completeBossVictory(PinballWorld& world, BossSystem& boss, Event
     const RunComputedStats st = computeStats(world);
     ItemActionContext ctx = makeActionCtx(world, boss, dummyAcc, bus, rng, st);
     fireRelicTriggers(data::TriggerKind::OnFloorClear, 119.0f, 150.0f, ctx);
+    boss.reset();
     tickDurations(data::ItemDuration::OneBoard);
     r.shopRerollsThisFloor = 0;
     r.phase = static_cast<uint8_t>(RunPhase::BetweenShop);

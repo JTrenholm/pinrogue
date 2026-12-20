@@ -145,8 +145,8 @@ void GameRenderer::drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
         const float baseY = (hud.inBossBattle || hud.inEncounter) ? 34.0f : 8.0f;
         const float ty = baseY - (1.0f - vis) * 36.0f;
         drawNineSlice(gfx, sprites_panel_gold_9slice_idx, 70.0f, ty, 260.0f, 28.0f, 6, 0.96f);
-        font.draw(hud.toastTitle, 200.0f, ty + 5.0f, 1, pal::kGoldHi, TextAlign::Center, 0.97f);
-        font.draw(hud.toastDetail, 200.0f, ty + 15.0f, 1, pal::kCyanHi, TextAlign::Center, 0.97f);
+        drawFittedText(font, hud.toastTitle, 200.0f, ty + 5.0f, 248.0f, 1, pal::kGoldHi, TextAlign::Center, 0.97f);
+        drawFittedText(font, hud.toastDetail, 200.0f, ty + 15.0f, 248.0f, 1, pal::kCyanHi, TextAlign::Center, 0.97f);
     }
 }
 
@@ -159,8 +159,8 @@ void GameRenderer::drawAttractOverlay(const GfxEngine& gfx, const PixelFont& fon
     drawNineSlice(gfx, sprites_panel_gold_9slice_idx, 78.0f, 134.0f, 244.0f, 28.0f, 8, 0.85f);
     const bool blink = (std::sin(animTimeSec_ * 4.5f) > 0.0f);
     const u32 txtCol = blink ? pal::kCyanHi : pal::kGoldHi;
-    font.draw(hud.attractBanner[0] ? hud.attractBanner : "TAP TO ENTER",
-              200.0f, 144.0f, 1, txtCol, TextAlign::Center, 0.87f);
+    drawFittedText(font, hud.attractBanner[0] ? hud.attractBanner : "TAP TO ENTER",
+                   200.0f, 144.0f, 232.0f, 1, txtCol, TextAlign::Center, 0.87f);
 }
 
 } // namespace plat

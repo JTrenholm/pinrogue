@@ -180,35 +180,49 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
             }
         }
 
-        // Strict outlane-gated kickback check (never fires for balls in left inlane)
+        // Full-chute outlane kickback check (covers upper barrel + under-wall corner, never triggers in left inlane)
+        const float kbWallX = table_->kickbackCenterPx.x + table_->kickbackHalfW;
         if (bs.inPlayfield && kickbackCharges_ > 0 && !tilted_ && kickbackCooldown_ <= 0.0f) {
             const float vyMps = bs.body->GetLinearVelocity().y;
             const float kbTop = table_->kickbackCenterPx.y - table_->kickbackHalfH;
-            const float kbBot = table_->kickbackCenterPx.y + table_->kickbackHalfH;
-            const float kbRight = table_->kickbackCenterPx.x + table_->kickbackHalfW - 1.5f;
-            if (xPx > table_->leftWallXPx && xPx < kbRight && yPx >= kbTop && yPx <= kbBot && vyMps > 0.2f) {
+            const float kbCornerY = table_->funnelTopYPx - 21.8f;
+            const float kbBot = table_->funnelTopYPx + 12.0f;
+            const bool inUpperChute = (xPx > table_->leftWallXPx && xPx < kbWallX - 0.5f &&
+                                       yPx >= kbTop && yPx <= kbCornerY);
+            const float wallSlopeY = kbCornerY + (xPx - kbWallX) * (25.0f / std::max(1.0f, 69.0f - kbWallX));
+            const bool inLowerChute = (xPx > table_->leftWallXPx && xPx < 42.0f &&
+                                       yPx > kbCornerY && yPx <= kbBot && yPx > wallSlopeY + 5.0f);
+            if ((inUpperChute || inLowerChute) && vyMps > -1.0f) {
                 fireKickback(bs, bus);
             }
         }
 
-        // Global Anti-Trap Watchdog (upward shake at 1.1s, guaranteed warp-unstuck at 2.6s)
+        // Global Anti-Trap Watchdog (covers main playfield + left outlane chute)
         if (bs.inPlayfield) {
             const float spd = bs.body->GetLinearVelocity().Length();
-            if (spd < 0.45f && yPx < table_->funnelTopYPx - 21.0f) {
+            const bool inLeftChute = (xPx > table_->leftWallXPx - 1.0f && xPx < kbWallX + 2.0f &&
+                                      yPx >= table_->funnelTopYPx - 76.0f && yPx < table_->drainYPx - 10.0f);
+            if (spd < 0.45f && (yPx < table_->funnelTopYPx - 21.0f || inLeftChute)) {
                 bs.stuckSec += dtSec;
                 if (bs.stuckSec > 1.1f) {
-                    const float side = (xPx < table_->centerlineX) ? 1.0f : -1.0f;
                     bs.body->SetAwake(true);
-                    bs.body->SetLinearVelocity(b2Vec2(side * 4.2f, -4.5f));
+                    if (inLeftChute) {
+                        bs.body->SetTransform(b2Vec2(cfg::pxToM(table_->kickbackCenterPx.x), cfg::pxToM(yPx)), 0.0f);
+                        bs.body->SetLinearVelocity(b2Vec2(0.0f, -12.5f));
+                    } else {
+                        const float side = (xPx < table_->centerlineX) ? 1.0f : -1.0f;
+                        bs.body->SetLinearVelocity(b2Vec2(side * 4.2f, -4.5f));
+                    }
                     bs.stuckSec = 0.0f;
                 }
             } else {
                 bs.stuckSec = 0.0f;
             }
 
-            if (yPx < table_->funnelTopYPx - 42.0f && std::hypot(xPx - bs.trapAnchorPx.x, yPx - bs.trapAnchorPx.y) < 24.0f) {
+            if ((yPx < table_->funnelTopYPx - 42.0f || inLeftChute) &&
+                std::hypot(xPx - bs.trapAnchorPx.x, yPx - bs.trapAnchorPx.y) < 24.0f) {
                 bs.trapSec += dtSec;
-                if (bs.trapSec > 2.6f) {
+                if (bs.trapSec > 2.4f) {
                     const float rx = table_->centerlineX + rng.rangeFloat(-10.0f, 10.0f);
                     const float ry = table_->funnelTopYPx - 62.0f;
                     bs.body->SetTransform(b2Vec2(cfg::pxToM(rx), cfg::pxToM(ry)), 0.0f);
@@ -273,6 +287,7 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
 }
 
 } // namespace core
+
 
 
 

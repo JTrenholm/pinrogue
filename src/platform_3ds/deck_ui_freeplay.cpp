@@ -21,7 +21,7 @@ float maxFreePlayScroll() {
 void drawFpBox(const GfxEngine& gfx, const PixelFont& font, float x, float y, float w, float h,
                const char* lbl, size_t panelIdx, u32 col, float depth = 0.72f) {
     drawNineSlice(gfx, panelIdx, x, y, w, h, 5, depth);
-    font.draw(lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, 1, col, TextAlign::Center, depth + 0.04f);
+    drawFittedText(font, lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, w - 8.0f, 1, col, TextAlign::Center, depth + 0.04f);
 }
 
 void cycleUnlockedBall(const core::SaveSlot& slot, data::StarterBallId& ball, int dir) {
@@ -176,8 +176,8 @@ void DeckUi::drawFreePlayScreen(const GfxEngine& gfx, const PixelFont& font) con
         drawNineSlice(gfx, unl ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                       14.0f, ry, 284.0f, 32.0f, 5, 0.44f);
         if (menuCursor_ == i) drawFocusOutline(gfx, 14.0f, ry, 284.0f, 32.0f, 0.60f);
-        font.draw(data::biomeName(bid), 22.0f, ry + 6.0f, 1, unl ? pal::kWhiteHi : pal::kSteelLight,
-                  TextAlign::Left, 0.50f);
+        drawFittedText(font, data::biomeName(bid), 22.0f, ry + 6.0f, 178.0f, 1, unl ? pal::kWhiteHi : pal::kSteelLight,
+                       TextAlign::Left, 0.50f);
         font.drawf(22.0f, ry + 18.0f, 1, pal::kCyanHi, TextAlign::Left, 0.50f, "BEST: %d", best);
         if (unl) {
             drawFpBox(gfx, font, 204.0f, ry + 4.0f, 90.0f, 24.0f, "PLAY",

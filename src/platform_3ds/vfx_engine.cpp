@@ -226,9 +226,14 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 spawnShockwave(e.xPx, e.yPx, 0.35f, 2.10f, 0.26f, pal::kVioletBright);
                 if (e.tag != 3u) spawnShockwave(e.xPx, e.yPx, 0.30f, 1.90f, 0.24f, pal::kCyanHi);
                 addTrauma((e.tag == 3u) ? 0.26f : (0.48f * intensity));
-                const char* txt = (e.tag == 3u) ? "WARP!" : ((e.tag == 2u) ? "CLEAR!" : "DIVE!");
-                spawnText(e.xPx, e.yPx - 14.0f, -44.0f, 0.78f, (e.tag == 3u) ? 1 : 2,
-                          (e.tag == 3u) ? pal::kCyanBright : pal::kVioletHi, "%s", txt);
+                const char* txt = (e.tag == 3u) ? "WARP!"
+                                : ((e.tag == 2u) ? "CLEAR!"
+                                : ((e.tag == 4u) ? "SECRET PORTAL!"
+                                : ((e.tag == 5u) ? "BONUS!" : "DIVE!")));
+                const int sc = (e.tag == 3u || e.tag == 4u) ? 1 : 2;
+                spawnText(e.xPx, e.yPx - 14.0f, -44.0f, 0.82f, sc,
+                          (e.tag == 3u) ? pal::kCyanBright : ((e.tag == 4u || e.tag == 5u) ? pal::kGoldHi : pal::kVioletHi),
+                          "%s", txt);
                 break;
             }
             case core::EventType::NudgeWarn: {
@@ -243,6 +248,21 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                                0.20f, 0.40f, 1.0f, pal::kVioletBright, pal::kVioletHi, 50.0f);
                     addTrauma(0.32f * intensity);
                     spawnText(e.xPx, e.yPx - 12.0f, -36.0f, 0.85f, 1, pal::kVioletHi, "FLIPPER JAM!");
+                } else if (e.tag == 12) {
+                    spawnBurst(rng, e.xPx, e.yPx, 10, 60.0f, 145.0f, 0.0f, kTwoPi,
+                               0.20f, 0.40f, 1.0f, pal::kVioletBright, pal::kGoldHi, 50.0f);
+                    addTrauma(0.28f * intensity);
+                    spawnText(e.xPx, e.yPx - 12.0f, -36.0f, 0.85f, 1, pal::kVioletHi, "SIPHON!");
+                } else if (e.tag == 13) {
+                    spawnBurst(rng, e.xPx, e.yPx, 14, 70.0f, 165.0f, 0.0f, kTwoPi,
+                               0.22f, 0.44f, 1.05f, pal::kCyanBright, pal::kGoldHi, 40.0f);
+                    addTrauma(0.38f * intensity);
+                    spawnText(e.xPx, e.yPx - 12.0f, -36.0f, 0.85f, 1, pal::kCyanBright, "ARENA SHIFT!");
+                } else if (e.tag == 14) {
+                    spawnBurst(rng, e.xPx, e.yPx, 14, 70.0f, 165.0f, 0.0f, kTwoPi,
+                               0.22f, 0.44f, 1.05f, pal::kCrimsonHi, pal::kGoldHi, 40.0f);
+                    addTrauma(0.34f * intensity);
+                    spawnText(e.xPx, e.yPx - 12.0f, -36.0f, 0.90f, 1, pal::kGoldHi, "BOSS IN 5S!");
                 } else {
                     spawnBurst(rng, e.xPx, e.yPx, 8, 55.0f, 130.0f, 0.0f, kTwoPi,
                                0.20f, 0.38f, 0.95f, pal::kAmber, pal::kGoldHi, 50.0f);

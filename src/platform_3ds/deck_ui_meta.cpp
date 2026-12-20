@@ -126,7 +126,10 @@ void DeckUi::updateMetaShop(bool touchDown, int tx, int ty, float dtSec, u32 kDo
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 0, 0});
         } else if (metaTab_ == 1) {
             metaPoolPage_ = (metaPoolPage_ + ((kDown & KEY_DLEFT) ? (totalPages - 1) : 1)) % totalPages;
+            const int newRows = std::min(4, poolCount - metaPoolPage_ * 4);
+            menuCursor_ = std::max(0, std::min(newRows + 1, menuCursor_));
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 0, 0});
+            return;
         }
     }
 
@@ -205,8 +208,10 @@ void DeckUi::drawBallSelectScreen(const GfxEngine& gfx, const PixelFont& font) c
     const core::SaveSlot& s = slots_[activeSlotIdx_];
     const auto& def = data::kStarterBalls[ballBrowseIdx_];
     const bool unlocked = core::isBallUnlocked(s, def.id);
-    font.drawf(160.0f, 12.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
-               "STARTER BALL (%d/%d)  LEG:%d", ballBrowseIdx_ + 1, data::kStarterBallCount, static_cast<int>(s.legendaryTokens));
+    char hdrBuf[48]{};
+    std::snprintf(hdrBuf, sizeof(hdrBuf), "STARTER BALL (%d/%d)  LEG:%d",
+                  ballBrowseIdx_ + 1, data::kStarterBallCount, static_cast<int>(s.legendaryTokens));
+    drawFittedText(font, hdrBuf, 160.0f, 12.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
     drawMetaBox(gfx, font, 14.0f, 82.0f, 28.0f, 36.0f, "<", sprites_panel_9slice_idx, pal::kCyanHi);
     drawMetaBox(gfx, font, 278.0f, 82.0f, 28.0f, 36.0f, ">", sprites_panel_9slice_idx, pal::kCyanHi);
     drawNineSlice(gfx, unlocked ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
@@ -214,13 +219,13 @@ void DeckUi::drawBallSelectScreen(const GfxEngine& gfx, const PixelFont& font) c
     drawStarterBallIcon(gfx, def, 160.0f, 62.0f, 2.0f, 0.56f);
     if (def.hardOnly) font.draw("[HARD]", 264.0f, 40.0f, 1, pal::kCrimsonHi, TextAlign::Right, 0.60f);
     font.draw(def.name, 160.0f, 82.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
-    font.draw(def.tagLine, 160.0f, 98.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+    drawFittedText(font, def.tagLine, 160.0f, 98.0f, 212.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
     font.drawf(160.0f, 113.0f, 1, pal::kAmber, TextAlign::Center, 0.85f,
                "GRV %.2f   DMG %.2fX", def.gravityScale, def.bossDmgMult);
     font.drawf(160.0f, 126.0f, 1, pal::kAmber, TextAlign::Center, 0.85f,
                "COIN %.1fX  CMBO %.2fX", def.coinYieldMult, def.comboWindowScale);
-    font.draw(unlocked ? (selectedBall_ == def.id ? "STATUS: EQUIPPED" : "STATUS: UNLOCKED") : def.unlockHint,
-              160.0f, 142.0f, 1, unlocked ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
+    drawFittedText(font, unlocked ? (selectedBall_ == def.id ? "STATUS: EQUIPPED" : "STATUS: UNLOCKED") : def.unlockHint,
+                   160.0f, 142.0f, 212.0f, 1, unlocked ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
     static constexpr const char* kMarkTags[4] = { "A2", "A4", "20", "H20" };
     static constexpr u32 kMarkCols[4] = { pal::kCyanBright, pal::kAmber, pal::kGoldHi, pal::kCrimsonHi };
     for (int m = 0; m < 4; ++m) {
@@ -251,8 +256,9 @@ void DeckUi::drawBallSelectScreen(const GfxEngine& gfx, const PixelFont& font) c
 void DeckUi::drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) const {
     if (activeSlotIdx_ < 0) return;
     const core::SaveSlot& s = slots_[activeSlotIdx_];
-    font.drawf(160.0f, 14.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
-               "META SHOP   LEGEND TOKENS: %d", static_cast<int>(s.legendaryTokens));
+    char hdrBuf[48]{};
+    std::snprintf(hdrBuf, sizeof(hdrBuf), "META SHOP   LEGEND TOKENS: %d", static_cast<int>(s.legendaryTokens));
+    drawFittedText(font, hdrBuf, 160.0f, 14.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
     drawMetaBox(gfx, font, 14.0f, 34.0f, 142.0f, 24.0f, "UPGRADES",
                 metaTab_ == 0 ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                 metaTab_ == 0 ? pal::kGoldHi : pal::kSteelLight);
@@ -271,7 +277,9 @@ void DeckUi::drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) con
             const int cost = metaUpgradeCostForLevel(lv);
             drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, ry, 292.0f, 28.0f, 4, 0.48f);
             if (menuCursor_ == 1 + r) drawFocusOutline(gfx, 14.0f, ry, 292.0f, 28.0f, 0.80f);
-            font.drawf(22.0f, ry + 10.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.85f, "%s LV%d/5", kUpNames[r], lv);
+            char upBuf[48]{};
+            std::snprintf(upBuf, sizeof(upBuf), "%s LV%d/5", kUpNames[r], lv);
+            drawFittedText(font, upBuf, 22.0f, ry + 10.0f, 228.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.85f);
             if (lv >= 5) font.draw("MAX", 296.0f, ry + 10.0f, 1, pal::kCyanBright, TextAlign::Right, 0.85f);
             else font.drawf(296.0f, ry + 10.0f, 1, (s.legendaryTokens >= cost) ? pal::kGoldHi : pal::kCrimsonHi,
                             TextAlign::Right, 0.85f, "%dL", cost);
@@ -293,7 +301,7 @@ void DeckUi::drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) con
                               14.0f, ry, 292.0f, 28.0f, 4, 0.48f);
                 gfx.drawSpriteCentered(sprites_icon_legendary_idx, 28.0f, ry + 14.0f, 0.56f, 0.85f, 0.85f);
                 font.draw("FREE PLAY MODE", 42.0f, ry + 4.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
-                font.draw("3-BALL ARCADE HIGH SCORE", 42.0f, ry + 15.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
+                drawFittedText(font, "3-BALL ARCADE HIGH SCORE", 42.0f, ry + 15.0f, 184.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
                 if (owned) font.draw("UNLOCKED", 296.0f, ry + 10.0f, 1, pal::kCyanBright, TextAlign::Right, 0.85f);
                 else font.drawf(296.0f, ry + 10.0f, 1, (s.legendaryTokens >= core::kFreePlayUnlockTokens) ? pal::kGoldHi : pal::kCrimsonHi,
                                 TextAlign::Right, 0.85f, "%dL", core::kFreePlayUnlockTokens);
@@ -304,7 +312,7 @@ void DeckUi::drawMetaShopScreen(const GfxEngine& gfx, const PixelFont& font) con
                               14.0f, ry, 292.0f, 28.0f, 4, 0.48f);
                 drawItemIcon(gfx, item, 28.0f, ry + 14.0f, 18.0f, 0.56f);
                 font.draw(item.name, 42.0f, ry + 4.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.85f);
-                font.draw(item.shortDesc, 42.0f, ry + 15.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
+                drawFittedText(font, item.shortDesc, 42.0f, ry + 15.0f, 184.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
                 if (owned) font.draw("UNLOCKED", 296.0f, ry + 10.0f, 1, pal::kCyanBright, TextAlign::Right, 0.85f);
                 else font.drawf(296.0f, ry + 10.0f, 1, (s.legendaryTokens >= item.metaTokenCost) ? pal::kGoldHi : pal::kCrimsonHi,
                                 TextAlign::Right, 0.85f, "%dL", item.metaTokenCost);

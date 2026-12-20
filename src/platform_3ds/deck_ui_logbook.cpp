@@ -116,9 +116,10 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
     gfx.drawRectSolid(6.0f, kViewBotY, 308.0f, 50.0f, 0.65f, pal::kBgDeep);
 
     const int cleared = core::countChallengesCompleted(s);
-    font.drawf(160.0f, 12.0f, 1, pal::kGoldHi, TextAlign::Center, 0.78f,
-               "LOGBOOK  %d/%d  MARKS %d/%d", cleared, data::kChallengeCount,
-               core::countTotalBallMarks(s), data::kStarterBallCount * 4);
+    char logHdr[48]{};
+    std::snprintf(logHdr, sizeof(logHdr), "LOGBOOK  %d/%d  MARKS %d/%d", cleared, data::kChallengeCount,
+                  core::countTotalBallMarks(s), data::kStarterBallCount * 4);
+    drawFittedText(font, logHdr, 160.0f, 12.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.78f);
 
     char tLbl[16]{};
     std::snprintf(tLbl, sizeof(tLbl), "TRIALS %d", cleared);
@@ -129,6 +130,7 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
                    tabs[t], sel ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                    sel ? pal::kGoldHi : pal::kSteelLight, 0.72f);
     }
+    drawFocusOutline(gfx, 14.0f + static_cast<float>(logbookTab_) * 99.0f, 28.0f, 94.0f, 20.0f, 0.80f);
 
     if (logbookTab_ == 0) {
         for (int i = 0; i < data::kChallengeCount; ++i) {
@@ -144,7 +146,7 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
                 core::formatChallengeLockGate(s, i, gate, sizeof(gate));
                 font.drawf(20.0f, ry + 6.0f, 1, pal::kSteelLight, TextAlign::Left, 0.50f, "#%02d  ???", i + 1);
                 font.draw("[LOCKED]", 292.0f, ry + 6.0f, 1, pal::kCrimsonHi, TextAlign::Right, 0.50f);
-                font.draw(gate, 20.0f, ry + 22.0f, 1, pal::kSteelMid, TextAlign::Left, 0.50f);
+                drawFittedText(font, gate, 20.0f, ry + 22.0f, 272.0f, 1, pal::kSteelMid, TextAlign::Left, 0.50f);
             } else {
                 font.drawf(20.0f, ry + 5.0f, 1, done ? pal::kGoldHi : pal::kWhiteHi,
                            TextAlign::Left, 0.50f, "#%02d %s", i + 1, def.title);
@@ -152,16 +154,22 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
                 else {
                     const int32_t prog = core::getChallengeProgress(s, emptyRun, i);
                     if (def.metric == data::ChallengeMetric::FastestBossSec) {
-                        font.drawf(292.0f, ry + 5.0f, 1, pal::kCyanHi, TextAlign::Right, 0.50f,
-                                   prog > 0 ? "%d/%dS" : "--/%dS", static_cast<int>(prog), static_cast<int>(def.target));
+                        if (prog > 0) {
+                            font.drawf(292.0f, ry + 5.0f, 1, pal::kCyanHi, TextAlign::Right, 0.50f,
+                                       "%d/%dS", static_cast<int>(prog), static_cast<int>(def.target));
+                        } else {
+                            font.drawf(292.0f, ry + 5.0f, 1, pal::kCyanHi, TextAlign::Right, 0.50f,
+                                       "--/%dS", static_cast<int>(def.target));
+                        }
                     } else {
                         font.drawf(292.0f, ry + 5.0f, 1, pal::kCyanHi, TextAlign::Right, 0.50f,
                                    "%d/%d", static_cast<int>(std::min(prog, def.target)), static_cast<int>(def.target));
                     }
                 }
-                font.draw(def.hint, 20.0f, ry + 16.0f, 1, pal::kSteelLight, TextAlign::Left, 0.50f);
-                font.drawf(20.0f, ry + 27.0f, 1, done ? pal::kCyanBright : pal::kAmber,
-                           TextAlign::Left, 0.50f, "REWARD: %s", done ? def.rewardName : "???");
+                drawFittedText(font, def.hint, 20.0f, ry + 16.0f, 272.0f, 1, pal::kSteelLight, TextAlign::Left, 0.50f);
+                char rewBuf[64]{};
+                std::snprintf(rewBuf, sizeof(rewBuf), "REWARD: %s", done ? def.rewardName : "???");
+                drawFittedText(font, rewBuf, 20.0f, ry + 27.0f, 272.0f, 1, done ? pal::kCyanBright : pal::kAmber, TextAlign::Left, 0.50f);
             }
         }
         const float maxSc = maxScrollForTab(0);
@@ -346,8 +354,9 @@ void DeckUi::drawCodexScreen(const GfxEngine& gfx, const PixelFont& font) const 
     const int seenItems = core::countEncounteredItems(s);
     const int seenSyn = core::countDiscoveredSynergies(s);
 
-    font.drawf(160.0f, 11.0f, 1, ui::kHeader, TextAlign::Center, 0.85f,
-               "CODEX  ITEMS %d/%d  SYN %d/8", seenItems, data::kItemCatalogCount, seenSyn);
+    char codexHdr[48]{};
+    std::snprintf(codexHdr, sizeof(codexHdr), "CODEX  ITEMS %d/%d  SYN %d/8", seenItems, data::kItemCatalogCount, seenSyn);
+    drawFittedText(font, codexHdr, 160.0f, 11.0f, 296.0f, 1, ui::kHeader, TextAlign::Center, 0.85f);
 
     drawLogBox(gfx, font, 14.0f, 26.0f, 142.0f, 20.0f, "ITEMS",
                codexTab_ == 0 ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
@@ -355,6 +364,7 @@ void DeckUi::drawCodexScreen(const GfxEngine& gfx, const PixelFont& font) const 
     drawLogBox(gfx, font, 164.0f, 26.0f, 142.0f, 20.0f, "SYNERGIES",
                codexTab_ == 1 ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
                codexTab_ == 1 ? ui::kActionPrimary : ui::kActionMuted, 0.72f);
+    drawFocusOutline(gfx, (codexTab_ == 0) ? 14.0f : 164.0f, 26.0f, 142.0f, 20.0f, 0.80f);
 
     if (codexTab_ == 0) {
         const int n = data::kItemCatalogCount;

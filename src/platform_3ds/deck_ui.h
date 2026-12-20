@@ -54,7 +54,11 @@ public:
 
     AppScreen screen() const { return screen_; }
     bool isInRun() const { return screen_ == AppScreen::InRun; }
-    bool isAttractMode() const { return screen_ != AppScreen::InRun && screen_ != AppScreen::Pause; }
+    bool isAttractMode() const {
+        if (screen_ == AppScreen::InRun || screen_ == AppScreen::Pause) return false;
+        if (screen_ == AppScreen::Settings && settingsReturn_ == AppScreen::Pause) return false;
+        return true;
+    }
     void fillAttractBanner(char* outBuf, size_t outSize) const;
 
     DeckActions update(bool touchDown, int tx, int ty, float dtSec,
@@ -144,6 +148,7 @@ private:
     core::RunPhase lastPhase_ = core::RunPhase::None;
     bool lastPlacingSocket_ = false;
     bool lastBoardIntro_ = false;
+    bool lastFreePlayOver_ = false;
     bool waitTouchRelease_ = false;
     bool confirmAbandon_ = false;
     bool inspectingDeck_ = false;

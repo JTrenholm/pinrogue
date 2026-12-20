@@ -212,7 +212,8 @@ int main() {
         if (activePlay) {
             input.plungerHeld = ((kHeld & KEY_A) != 0) ||
                                 (world->hasBallInShooter() && ((kHeld & KEY_DDOWN) != 0));
-            if (!gameState.isFreePlay() && (kDown & (KEY_X | KEY_Y))) {
+            if (!gameState.isFreePlay() && !gameState.isInBonusRoom() && !world->hasBallInShooter() &&
+                (kDown & (KEY_X | KEY_Y))) {
                 deckUi->castFocusedCard(gameState, *world, bossSystem, bus, rng);
             }
         }
@@ -314,15 +315,23 @@ int main() {
         plat::BgmTrack desiredBgm = plat::BgmTrack::Menu;
         if (!attract) {
             const auto ph = gameState.phase();
-            if (gameState.isInBonusRoom()) {
+            if (ph == core::RunPhase::RunSummary || gameState.isFreePlayGameOver()) {
+                desiredBgm = plat::BgmTrack::Menu;
+            } else if (gameState.isInBonusRoom()) {
                 desiredBgm = (gameState.bonusRoomKind() == core::BonusRoomKind::ShadowMiniBoss)
                     ? plat::BgmTrack::Boss : plat::BgmTrack::Shop;
-            } else if (ph == core::RunPhase::BetweenShop || ph == core::RunPhase::BoardRoulette) desiredBgm = plat::BgmTrack::Shop;
-            else if (ph == core::RunPhase::BossBattle && !gameState.isNonBossEncounterActive()) desiredBgm = plat::BgmTrack::Boss;
-            else desiredBgm = plat::BgmTrack::Play;
+            } else if (ph == core::RunPhase::BetweenShop || ph == core::RunPhase::BoardRoulette) {
+                desiredBgm = plat::BgmTrack::Shop;
+            } else if (ph == core::RunPhase::BossBattle && !gameState.isNonBossEncounterActive()) {
+                desiredBgm = plat::BgmTrack::Boss;
+            } else {
+                desiredBgm = plat::BgmTrack::Play;
+            }
         }
         const bool bgmOn = settings.sfxEnabled && settings.bgmEnabled;
-        const bool bgmDuck = (deckUi->screen() == plat::AppScreen::Pause) || devMenu.isOpen();
+        const bool bgmDuck = (deckUi->screen() == plat::AppScreen::Pause) ||
+                             (deckUi->screen() == plat::AppScreen::Settings && !attract) ||
+                             devMenu.isOpen();
         sfx.setBgmState(desiredBgm, bgmOn, bgmDuck);
         bus.clear();
 

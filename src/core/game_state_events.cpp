@@ -105,7 +105,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
             secretPortalYPx_ = world.table().funnelTopYPx - 92.0f;
             secretPortalTimer_ = isVoid ? (kSecretPortalDurationSec + 6.0f) : kSecretPortalDurationSec;
             setStatus(isVoid ? "VOID PORTAL OPEN! (24S)" : "SECRET PORTAL OPEN! (18S)");
-            bus.push({EventType::PortalEntered, kSecretPortalXPx, secretPortalYPx_, 1.2f, 0, 1});
+            bus.push({EventType::PortalEntered, kSecretPortalXPx, secretPortalYPx_, 1.2f, 0, 4});
         } else {
             const int vMult = isVoid ? 2 : 1;
             addXp(25 * vMult, world);
@@ -162,7 +162,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                         }
                     }
                 }
-                setStatus("COMBO %dX! (+%d%% XP)", combo, std::min(100, combo * 5));
+                setStatus("COMBO %dX! (+%d%% XP)", combo, std::min(60, combo * 4));
                 break;
             }
             case EventType::SlingshotHit:
@@ -220,7 +220,7 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 } else if (e.tag == 4) {
                     if (run().handCardCount > 0) cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.30f);
                     addXp(8, world);
-                    setStatus("LANE SURGE! +8XP +PWR");
+                    setStatus("LANE SURGE! +8XP +BOOST");
                 }
                 break;
             case EventType::BarrierHit:
@@ -285,8 +285,8 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
 
 bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
     ActiveRunSave& r = mutRun();
-    if (freePlayActive_ || !isPlayablePhase() || relocatingSockets_ || cardCastCooldown_ > 0.0f) return false;
-    if (world.inPlayfieldBallCount() <= 0) {
+    if (freePlayActive_ || !isPlayablePhase() || isFloorOverlayActive() || isInBonusRoom() || cardCastCooldown_ > 0.0f) return false;
+    if (world.inPlayfieldBallCount() <= 0 || world.hasBallInShooter()) {
         setStatus("LAUNCH BALL FIRST!");
         return false;
     }
@@ -357,7 +357,7 @@ void GameState::devFillAndChargeDeck(EventBus& bus) {
     for (int i = 0; i < r.handCardCount; ++i) handCharge01_[i] = 1.0f;
     cardCastCooldown_ = 0.0f;
     cardPowerBonus01_ = 1.0f;
-    setStatus("DEV: +100%% CARD EMPOWER");
+    setStatus("DEV: +100%% CARD BOOST");
     bus.push({EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
 }
 
@@ -388,7 +388,7 @@ bool GameState::devApplyGrant(int grantId, EventBus& bus) {
             slot_->freePlayBoardsMask |= 0x03FFu;
             setStatus("DEV: FREE PLAY + 10 BOARDS!");
             break;
-        case 6: // UNLOCK ALL 16 BALLS + HARD/INF
+        case 6: // UNLOCK ALL 24 BALLS + HARD/INF
             if (!slot_) return false;
             slot_->hardModeUnlocked = 1;
             slot_->infiniteModeUnlocked = 1;
@@ -420,7 +420,7 @@ void GameState::grantCardShardReward(EventBus& bus, Rng& rng) {
     r.coins += 4;
     if (slot_ && r.coins > slot_->maxCoinsHeld) slot_->maxCoinsHeld = r.coins;
     cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.40f);
-    setStatus("SHARD BURST! +15XP +4C +PWR");
+    setStatus("SHARD BURST! +15XP +4C +BST");
     bus.push({EventType::CardCast, 119.0f, 150.0f, 1.2f, 0, 5});
 }
 

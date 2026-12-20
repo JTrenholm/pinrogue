@@ -73,9 +73,10 @@ TableDef makeBaseCabinetCore(BiomeId id, const char* name, int boardH) {
     t.plungerZoneMinYPx = 300.0f + dy;
     t.funnelTopYPx = 326.0f + dy;
     t.centerPostPosPx = {119.0f, 346.0f + dy};
-    // Fair 17px left outlane (x=6..23) with matching kickback zone
-    t.kickbackCenterPx = {14.5f, 302.0f + dy};
-    t.kickbackHalfW = 8.5f;
+    // Fair 19.5px left outlane (x=6..25.5, 18.0px clear at post) with full-chute kickback
+    t.kickbackCenterPx = {15.75f, 302.0f + dy};
+    t.kickbackHalfW = 9.75f;
+    t.kickbackHalfH = 20.0f;
     t.dome = { {6.0f, 56.0f}, {6.0f, -12.0f}, {254.0f, -12.0f}, {254.0f, 56.0f}, kDomeSegments };
 
     t.walls[0].count = 2; t.walls[0].pts[0] = {81.0f, 56.0f};  t.walls[0].pts[1] = {81.0f, 78.0f};
@@ -83,7 +84,7 @@ TableDef makeBaseCabinetCore(BiomeId id, const char* name, int boardH) {
     t.walls[2].count = 2; t.walls[2].pts[0] = {132.0f, 54.0f}; t.walls[2].pts[1] = {132.0f, 78.0f};
     t.walls[3].count = 2; t.walls[3].pts[0] = {157.0f, 56.0f}; t.walls[3].pts[1] = {157.0f, 78.0f};
     t.walls[4].count = 3;
-    t.walls[4].pts[0] = {23.0f, 258.0f + dy}; t.walls[4].pts[1] = {23.0f, 304.2f + dy}; t.walls[4].pts[2] = {69.0f, 329.2f + dy};
+    t.walls[4].pts[0] = {25.5f, 258.0f + dy}; t.walls[4].pts[1] = {25.5f, 304.2f + dy}; t.walls[4].pts[2] = {69.0f, 329.2f + dy};
     t.walls[5].count = 4;
     t.walls[5].pts[0] = {232.0f, 250.0f + dy}; t.walls[5].pts[1] = {220.0f, 270.0f + dy};
     t.walls[5].pts[2] = {220.0f, 301.5f + dy}; t.walls[5].pts[3] = {169.0f, 329.2f + dy};
@@ -109,7 +110,7 @@ TableDef makeBaseCabinetCore(BiomeId id, const char* name, int boardH) {
     };
 
     t.postCount = 2;
-    t.posts[0] = { {23.0f, 258.0f + dy}, 3.0f, true };
+    t.posts[0] = { {25.5f, 258.0f + dy}, 1.5f, true };
     t.posts[1] = { {220.0f, 270.0f + dy}, 3.0f, true };
     return t;
 }
@@ -391,5 +392,8 @@ TableDef buildVoidObservatoryTable() {
 
 } // namespace detail
 } // namespace data
+
+
+
 
 

@@ -60,36 +60,44 @@ void BossSystem::startEncounter(data::BossId id, int floorNum, bool enragedBarri
     active_ = true;
     enraged_ = enragedBarrier;
     hardMode_ = hardMode;
-    const int actIdx = std::max(0, (floorNum - 1) / 4);
+    const int f = std::max(0, floorNum - 1);
     if (def_->isFinalBoss) {
         if (hardMode) {
             bossMaxWaves_ = 3;
             bossWave_ = 1;
-            maxHp_ = 1350 + std::max(0, floorNum - 20) * 60;
+            maxHp_ = 2300 + std::max(0, floorNum - 20) * 140;
         } else {
             bossMaxWaves_ = 1;
             bossWave_ = 1;
-            maxHp_ = 2400 + std::max(0, floorNum - 20) * 100;
+            maxHp_ = 4800 + std::max(0, floorNum - 20) * 320;
         }
     } else {
+        const int stdHp = 420 + f * 105 + f * f * 4;
         const int baseHp = def_->isMegaBoss
-            ? (650 + actIdx * 360)
-            : (380 + std::max(0, floorNum - 1) * 55);
+            ? static_cast<int>(std::lround(static_cast<float>(stdHp) * 1.40f))
+            : stdHp;
         maxHp_ = hardMode ? static_cast<int>(std::lround(static_cast<float>(baseHp) * 1.45f)) : baseHp;
     }
     hp_ = maxHp_;
     xPx_ = mirrorTwinXPx_ = def_->homeXPx;
     yPx_ = mirrorTwinYPx_ = def_->homeYPx;
     spawnGraceTimer_ = kSpawnGraceSec;
-    attackCooldown_ = def_->attackCooldownSec * 0.65f;
+    attackCooldown_ = def_->attackCooldownSec * clampf(0.65f - static_cast<float>(f) * 0.015f, 0.40f, 0.65f);
     if (isMultiWave()) {
         const int barHp = oneHitBarriers ? 2 : 3;
         spawnBarrier(80.0f, 190.0f, barHp);
         spawnBarrier(158.0f, 190.0f, barHp);
-    } else if (enragedBarrier) {
-        spawnBarrier(119.0f, 192.0f, oneHitBarriers ? 1 : 2);
     } else if (def_->primaryAttack == data::BossAttackKind::ShieldPlates) {
         shieldPlatesMask_ = 0x7u;
+        if (enragedBarrier) spawnBarrier(119.0f, 192.0f, oneHitBarriers ? 1 : 2);
+    } else if (enragedBarrier || def_->isMegaBoss || floorNum >= 5) {
+        const int barHp = oneHitBarriers ? 1 : ((def_->isMegaBoss || floorNum >= 9 || enragedBarrier) ? 2 : 1);
+        if (def_->isMegaBoss && floorNum >= 8) {
+            spawnBarrier(84.0f, 192.0f, barHp);
+            spawnBarrier(154.0f, 192.0f, barHp);
+        } else {
+            spawnBarrier(119.0f, 192.0f, barHp);
+        }
     }
 }
 
@@ -139,7 +147,7 @@ void BossSystem::openVictoryPortal() {
 
 int BossSystem::dealExternalDamage(int dmg, float srcX, float srcY, uint8_t tag, EventBus& bus) {
     if (!active_ || encounterOnly_ || defeated_ || isSpawning() || dmg <= 0) return 0;
-    const int hitCap = std::max(28, std::min(350, static_cast<int>(std::lround(static_cast<float>(maxHp_) * 0.28f))));
+    const int hitCap = std::max(28, std::min(550, static_cast<int>(std::lround(static_cast<float>(maxHp_) * 0.28f))));
     const int applied = std::min(hp_, std::min(dmg, hitCap));
     hp_ -= applied;
     hitFlashTimer_ = 0.14f;
@@ -303,10 +311,12 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
             telegraphTimer_ = std::max(0.0f, telegraphTimer_ - dtSec);
             if (telegraphTimer_ == 0.0f) {
                 executeAttack(pendingAttack_, mods, bus, rng);
+                const float hpTempo = def_->isFinalBoss ? 1.0f
+                    : clampf(1.04f - (static_cast<float>(maxHp_) / 6500.0f), 0.64f, 1.0f);
                 const float stageMult = isMultiWave()
                     ? ((bossWave_ == 3) ? 0.55f : ((bossWave_ == 2) ? 0.72f : 0.90f))
                     : ((def_->isFinalBoss && bossStage_ == 3) ? 0.60f
-                      : ((def_->isFinalBoss && bossStage_ == 2) ? 0.72f : 1.0f));
+                      : ((def_->isFinalBoss && bossStage_ == 2) ? 0.72f : hpTempo));
                 attackCooldown_ = def_->attackCooldownSec * stageMult;
             }
         } else {
@@ -342,6 +352,9 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
 }
 
 } // namespace core
+
+
+
 
 
 

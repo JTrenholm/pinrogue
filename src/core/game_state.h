@@ -317,6 +317,8 @@ private:
     int32_t runHardBossWith3Curses_ = 0;
     float bossFightSec_ = 0.0f;
     float prepSurvivorDmgBonus_ = 0.0f;
+    float prepActivityTimer_ = 4.0f;
+    bool prepStallWarned_ = false;
     bool secretPortalUsedFloor_ = false;
     int floorPortalRamps_ = 0;
     bool floorPortalDropBank_ = false;
@@ -349,6 +351,7 @@ private:
 };
 
 } // namespace core
+
 
 
 

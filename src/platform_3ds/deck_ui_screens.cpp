@@ -63,7 +63,7 @@ const char* pieceLabel(data::TablePieceKind kind) {
 void drawBtnPanel(const GfxEngine& gfx, const PixelFont& font, float x, float y, float w, float h,
                   const char* lbl, size_t panelIdx, u32 col) {
     drawNineSlice(gfx, panelIdx, x, y, w, h, 6, 0.50f);
-    font.draw(lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, 1, col, TextAlign::Center, 0.85f);
+    drawFittedText(font, lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, w - 8.0f, 1, col, TextAlign::Center, 0.85f);
 }
 
 } // namespace
@@ -279,30 +279,32 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
         // Starter Pick: dedicated item description box in the lower band
         drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 156.0f, 292.0f, 64.0f, 6, 0.48f);
         if (focusDef) {
-            font.drawf(160.0f, 165.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
-                       "%s  (%s)", focusDef->name, archShort(focusDef->archetype));
-            font.draw(focusDef->shortDesc, 160.0f, 182.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
+            char nameBuf[48]{};
+            std::snprintf(nameBuf, sizeof(nameBuf), "%s  (%s)", focusDef->name, archShort(focusDef->archetype));
+            drawFittedText(font, nameBuf, 160.0f, 165.0f, 280.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+            drawFittedText(font, focusDef->shortDesc, 160.0f, 182.0f, 280.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
             font.draw("D-PAD: BROWSE   A: CONFIRM", 160.0f, 202.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
         } else {
-            font.draw(state.statusLine(), 160.0f, 184.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
+            drawFittedText(font, state.statusLine(), 160.0f, 184.0f, 280.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
         }
     } else if (!compact) {
         // Level-Up Draft: focused description bar right above Reroll / Skip
         gfx.drawRectSolid(14.0f, 150.0f, 292.0f, 26.0f, 0.46f, pal::kBgDeep);
         if (focusDef) {
-            font.draw(focusDef->name, 160.0f, 153.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
-            font.draw(focusDef->shortDesc, 160.0f, 164.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+            drawFittedText(font, focusDef->name, 160.0f, 153.0f, 280.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+            drawFittedText(font, focusDef->shortDesc, 160.0f, 164.0f, 280.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
         } else {
-            font.draw(state.statusLine(), 160.0f, 159.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
+            drawFittedText(font, state.statusLine(), 160.0f, 159.0f, 280.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
         }
     } else {
         // Between-Floor Shop: crisp 1-line preview bar between cards & utility buttons
         gfx.drawRectSolid(10.0f, 135.0f, 300.0f, 17.0f, 0.46f, pal::kBgDeep);
         if (focusDef) {
-            font.drawf(160.0f, 140.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f,
-                       "%s: %s", focusDef->cardTag, focusDef->shortDesc);
+            char prevBuf[64]{};
+            std::snprintf(prevBuf, sizeof(prevBuf), "%s: %s", focusDef->cardTag, focusDef->shortDesc);
+            drawFittedText(font, prevBuf, 160.0f, 140.0f, 292.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
         } else {
-            font.draw(state.statusLine(), 160.0f, 140.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
+            drawFittedText(font, state.statusLine(), 160.0f, 140.0f, 292.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
         }
     }
 }
@@ -365,14 +367,16 @@ void DeckUi::drawSocketBlueprintScreen(const GfxEngine& gfx, const PixelFont& fo
     const bool reloc = state.isRelocatingSockets();
     const int heldIdx = state.relocateSelectedSocket();
     if (reloc) {
-        font.drawf(160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
-                   "RELOCATE PIECES: %s", socketBiomeName_);
-        font.draw(state.statusLine(), 160.0f, 22.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+        char hdrBuf[64]{};
+        std::snprintf(hdrBuf, sizeof(hdrBuf), "RELOCATE PIECES: %s", socketBiomeName_);
+        drawFittedText(font, hdrBuf, 160.0f, 10.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+        drawFittedText(font, state.statusLine(), 160.0f, 22.0f, 296.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
     } else {
-        font.drawf(160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
-                   "BOLT ON: %s (OVERWRITE +10C)", state.pendingSocketPieceName());
-        font.drawf(160.0f, 22.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f,
-                   "%s  (D-PAD + A / B:CANCEL)", socketBiomeName_);
+        char hdrBuf[64]{}, subBuf[64]{};
+        std::snprintf(hdrBuf, sizeof(hdrBuf), "BOLT ON: %s (OVERWRITE +10C)", state.pendingSocketPieceName());
+        std::snprintf(subBuf, sizeof(subBuf), "%s  (D-PAD + A / B:CANCEL)", socketBiomeName_);
+        drawFittedText(font, hdrBuf, 160.0f, 10.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+        drawFittedText(font, subBuf, 160.0f, 22.0f, 296.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
     }
 
     gfx.drawRectSolid(16.0f, 36.0f, 288.0f, 148.0f, 0.30f, pal::kBgDeep);
@@ -429,9 +433,10 @@ void DeckUi::drawBoardOverviewScreen(const GfxEngine& gfx, const PixelFont& font
     char hdr[40]{};
     std::snprintf(hdr, sizeof(hdr), "FLOOR %d - %s", static_cast<int>(r.floorNum), data::biomeName(biome));
     drawFittedText(font, hdr, 160.0f, 11.0f, 296.0f, 1, ui::kHeader, TextAlign::Center, 0.85f);
-    font.drawf(160.0f, 24.0f, 1, ui::kSubheader, TextAlign::Center, 0.85f,
-               "LAYOUT: %s   %s", varTag,
-               state.isHardMode() ? "HARD MODE" : (state.isInfiniteMode() ? "INFINITE" : "NORMAL"));
+    char layoutBuf[48]{};
+    std::snprintf(layoutBuf, sizeof(layoutBuf), "LAYOUT: %s   %s", varTag,
+                  state.isHardMode() ? "HARD MODE" : (state.isInfiniteMode() ? "INFINITE" : "NORMAL"));
+    drawFittedText(font, layoutBuf, 160.0f, 24.0f, 296.0f, 1, ui::kSubheader, TextAlign::Center, 0.85f);
 
     // Panel 1: Active Floor Modifier & Exact Numbers
     drawNineSlice(gfx, sprites_panel_gold_9slice_idx, 14.0f, 38.0f, 292.0f, 52.0f, 6, 0.46f);
@@ -470,8 +475,8 @@ void DeckUi::drawBoardOverviewScreen(const GfxEngine& gfx, const PixelFont& font
 
     // Clarity Strip
     gfx.drawRectSolid(14.0f, 148.0f, 292.0f, 26.0f, 0.44f, pal::kBgDeep);
-    drawFittedText(font, "SURVIVE TIMER: SPARE BALLS = +HULL/DMG", 160.0f, 152.0f, 286.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
-    drawFittedText(font, "PAUSE ANYTIME FOR RELICS & SYNERGIES", 160.0f, 163.0f, 286.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+    drawFittedText(font, "SURVIVE PREP: SPARE=+HULL/+15%DMG/+C", 160.0f, 152.0f, 286.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+    drawFittedText(font, "2 RAMPS+DROP: SECRET PORTAL (1/FLR)", 160.0f, 163.0f, 286.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
 
     const char* goLbl = state.isRelocatingSockets() ? "A: MOVE PIECES" : "A: START FLOOR";
     drawBtnPanel(gfx, font, 14.0f, 184.0f, 138.0f, 36.0f, "B: SAVE & QUIT", sprites_panel_9slice_idx, ui::kActionUtil);
@@ -495,8 +500,9 @@ void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
     const bool isWin = (r.bossHullHearts > 0 && r.floorNum >= 20);
     font.draw(isWin ? "CAMPAIGN VICTORY!" : "RUN SUMMARY", 160.0f, 12.0f, 1,
               isWin ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
-    font.drawf(160.0f, 26.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
-               "FLOOR %d REACHED  (BOSSES: %d)", static_cast<int>(r.floorNum), runBosses);
+    char floorBuf[48]{};
+    std::snprintf(floorBuf, sizeof(floorBuf), "FLOOR %d REACHED  (BOSSES: %d)", static_cast<int>(r.floorNum), runBosses);
+    drawFittedText(font, floorBuf, 160.0f, 26.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
 
     drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 42.0f, 292.0f, 130.0f, 8, 0.45f);
     font.drawf(24.0f, 54.0f,  1, pal::kWhiteHi,  TextAlign::Left, 0.85f, "BOSS DMG: %d", static_cast<int>(r.runBossDamage));
@@ -507,8 +513,9 @@ void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
     font.drawf(168.0f, 72.0f, 1, pal::kCyanHi,   TextAlign::Left, 0.85f, "RAMPS   : %d", static_cast<int>(r.runRampsCleared));
     font.drawf(168.0f, 90.0f, 1, pal::kGoldHi,   TextAlign::Left, 0.85f, "DIVES   : %d", static_cast<int>(r.runDivesUsed));
     font.drawf(168.0f, 108.0f,1, pal::kSteelLight, TextAlign::Left, 0.85f, "LIFETIME: %dB", totalBosses);
-    font.drawf(160.0f, 140.0f, 1, pal::kGoldHi,  TextAlign::Center, 0.85f,
-               "LEGEND: %d (+%d THIS RUN)", leg, static_cast<int>(r.runLegendEarned));
+    char legBuf[48]{};
+    std::snprintf(legBuf, sizeof(legBuf), "LEGEND: %d (+%d THIS RUN)", leg, static_cast<int>(r.runLegendEarned));
+    drawFittedText(font, legBuf, 160.0f, 140.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
 
     drawBtnPanel(gfx, font, 14.0f, 184.0f, 142.0f, 36.0f, "MAIN HUB", sprites_panel_9slice_idx, pal::kCyanHi);
     drawBtnPanel(gfx, font, 164.0f, 184.0f, 142.0f, 36.0f, "NEW RUN", sprites_panel_gold_9slice_idx, pal::kGoldHi);

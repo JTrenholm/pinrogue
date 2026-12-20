@@ -343,10 +343,13 @@ void DeckUi::drawTitleScreen(const GfxEngine& gfx, const PixelFont& font) const 
             font.drawf(24.0f, y + 10.0f, 1, ui::kActionMuted, TextAlign::Left, 0.85f, "SLOT %d - EMPTY", i + 1);
             font.draw("PRESS A TO CREATE PROFILE", 24.0f, y + 25.0f, 1, ui::kSubheader, TextAlign::Left, 0.85f);
         } else {
-            font.drawf(24.0f, y + 9.0f, 1, ui::kActionUtil, TextAlign::Left, 0.85f, "%d. %s", i + 1, s.playerName);
-            font.drawf(24.0f, y + 25.0f, 1, ui::kCurrencyCoin, TextAlign::Left, 0.85f,
-                       "BEST F%d  LEG:%d  RUNS:%d", static_cast<int>(s.bestFloor),
-                       static_cast<int>(s.legendaryTokens), static_cast<int>(s.totalRuns));
+            char nameLine[32]{};
+            std::snprintf(nameLine, sizeof(nameLine), "%d. %s", i + 1, s.playerName);
+            drawFittedText(font, nameLine, 24.0f, y + 9.0f, s.run.active ? 196.0f : 272.0f, 1, ui::kActionUtil, TextAlign::Left, 0.85f);
+            char statLine[48]{};
+            std::snprintf(statLine, sizeof(statLine), "BEST F%d  LEG:%d  RUNS:%d",
+                          static_cast<int>(s.bestFloor), static_cast<int>(s.legendaryTokens), static_cast<int>(s.totalRuns));
+            drawFittedText(font, statLine, 24.0f, y + 25.0f, 272.0f, 1, ui::kCurrencyCoin, TextAlign::Left, 0.85f);
             if (s.run.active) {
                 drawNineSlice(gfx, sprites_panel_gold_9slice_idx, 224.0f, y + 8.0f, 74.0f, 18.0f, 4, 0.55f);
                 font.drawf(261.0f, y + 13.0f, 1, ui::kCurrencyLegend, TextAlign::Center, 0.88f,
@@ -391,10 +394,12 @@ void DeckUi::drawMainHubScreen(const GfxEngine& gfx, const PixelFont& font) cons
     const auto& bdef = data::getStarterBallDef(selectedBall_);
 
     // Cohesive semantic hierarchy: Gold=Primary CTA/Meta, Cyan=Progression/Play, White=Utility, Crimson=Exit
-    font.drawf(160.0f, 10.0f, 1, ui::kHeader, TextAlign::Center, 0.85f,
-               "%s   LEG:%d   SHD:%d", s.playerName, static_cast<int>(s.legendaryTokens), static_cast<int>(s.cosmicShards));
-    font.drawf(160.0f, 22.0f, 1, ui::kSubheader, TextAlign::Center, 0.85f,
-               "BALL:%s   BEST:F%d", bdef.name, static_cast<int>(s.bestFloor));
+    char hdrBuf[56]{}, subBuf[56]{};
+    std::snprintf(hdrBuf, sizeof(hdrBuf), "%s   LEG:%d   SHD:%d",
+                  s.playerName, static_cast<int>(s.legendaryTokens), static_cast<int>(s.cosmicShards));
+    std::snprintf(subBuf, sizeof(subBuf), "BALL:%s   BEST:F%d", bdef.name, static_cast<int>(s.bestFloor));
+    drawFittedText(font, hdrBuf, 160.0f, 10.0f, 296.0f, 1, ui::kHeader, TextAlign::Center, 0.85f);
+    drawFittedText(font, subBuf, 160.0f, 22.0f, 296.0f, 1, ui::kSubheader, TextAlign::Center, 0.85f);
 
     if (hasActive) {
         drawTouchBox(gfx, font, 14.0f, 36.0f, 142.0f, 34.0f, "CONTINUE RUN", sprites_panel_gold_9slice_idx, ui::kActionPrimary);
@@ -451,17 +456,26 @@ void DeckUi::drawTutorialScreen(const GfxEngine& gfx, const PixelFont& font) con
     font.draw("CRYPT PINBALL ROGUELITE", 160.0f, 24.0f, 1, ui::kSubheader, TextAlign::Center, 0.85f);
     drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 38.0f, 292.0f, 138.0f, 8, 0.48f);
     static constexpr size_t kIcons[4] = { sprites_flipper_l_idx, sprites_ball_volt_idx, sprites_boss_clockwork_idx, sprites_portal_void_idx };
-    static constexpr const char* kLines[4] = {
-        "L/R FLIP - DPAD NUDGE - X CAST",
-        "A LAUNCH - HOLD A SACRIFICE",
-        "CPAD L/R SCROLLS 1-USE CARDS",
-        "COMBO:+XP/DMG  2 RAMPS=KICK"
+    static constexpr const char* kTopLines[4] = {
+        "L/R: FLIP  DPAD: NUDGE  A: LAUNCH",
+        "SURVIVE PREP TIMER: SPARE BALLS->",
+        "HOLD A IN PLAY: DIVE FOR BONUS XP",
+        "2 RAMPS + FULL DROP BANK (1/FLR):"
+    };
+    static constexpr const char* kBotLines[4] = {
+        "CPAD: SCROLL 1-USE CARDS  X: CAST",
+        "+HULL, +15% BOSS DMG & BONUS COINS",
+        "HITS FILL CARD BOOST FOR NEXT CAST",
+        "OPEN SECRET PORTAL TO BONUS ROOM!"
     };
     for (int i = 0; i < 4; ++i) {
-        const float ry = 56.0f + static_cast<float>(i) * 30.0f;
+        const float ry = 53.0f + static_cast<float>(i) * 31.0f;
         const float sc = (i == 2) ? 0.32f : ((i == 0) ? 0.45f : ((i == 3) ? 0.55f : 1.0f));
         gfx.drawSpriteCentered(kIcons[i], 36.0f, ry, 0.55f, sc, sc);
-        font.draw(kLines[i], 58.0f, ry - 4.0f, 1, (i == 3) ? ui::kHeader : ui::kActionUtil, TextAlign::Left, 0.85f);
+        drawFittedText(font, kTopLines[i], 56.0f, ry - 8.0f, 244.0f, 1,
+                       (i == 1 || i == 3) ? ui::kHeader : ui::kActionUtil, TextAlign::Left, 0.85f);
+        drawFittedText(font, kBotLines[i], 56.0f, ry + 3.0f, 244.0f, 1,
+                       (i == 1 || i == 3) ? ui::kSubheader : pal::kSteelLight, TextAlign::Left, 0.85f);
     }
     drawTouchBox(gfx, font, 14.0f, 184.0f, 112.0f, 38.0f, "SKIP", sprites_panel_9slice_idx, ui::kActionMuted);
     drawTouchBox(gfx, font, 134.0f, 184.0f, 172.0f, 38.0f, "START RUN", sprites_panel_gold_9slice_idx, ui::kActionPrimary);

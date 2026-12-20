@@ -120,7 +120,7 @@ void DevMenu::init() {
     grantBtns_[0].init(12.0f,  54.0f, 144.0f, 19.0f, "+200 COINS",              sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     grantBtns_[1].init(164.0f, 54.0f, 144.0f, 19.0f, "+500 L-TOK",              sprites_panel_gold_9slice_idx, 1, pal::kCyanHi);
     grantBtns_[2].init(12.0f,  75.0f, 144.0f, 19.0f, "+25 SHARDS",              sprites_panel_9slice_idx,      1, pal::kVioletHi);
-    grantBtns_[3].init(164.0f, 75.0f, 144.0f, 19.0f, "CHARGE HAND",             sprites_panel_9slice_idx,      1, pal::kCyanHi);
+    grantBtns_[3].init(164.0f, 75.0f, 144.0f, 19.0f, "MAX CARD BOOST",          sprites_panel_9slice_idx,      1, pal::kCyanHi);
     grantBtns_[4].init(12.0f,  96.0f, 296.0f, 19.0f, "UNLOCK FREE PLAY + 10 BOARDS", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     grantBtns_[5].init(12.0f, 117.0f, 296.0f, 19.0f, "UNLOCK ALL 24 BALLS + MODES",  sprites_panel_9slice_idx,      1, pal::kAmber);
     grantBtns_[6].init(12.0f, 138.0f, 296.0f, 19.0f, "UNLOCK ALL 185 ITEMS",         sprites_panel_9slice_idx,      1, pal::kVioletHi);
@@ -233,7 +233,7 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
             "+200 RUN COINS!",
             "+500 LEGEND TOKENS!",
             "+25 COSMIC SHARDS!",
-            "HAND CARDS CHARGED!",
+            "CARD BOOST +100%!",
             "FREE PLAY + 10 BOARDS!",
             "ALL 24 BALLS + MODES!",
             "ALL 185 ITEMS UNLOCKED!"
@@ -242,7 +242,7 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
             "ADDED 200 COINS TO CURRENT RUN",
             "ADDED 500 L-TOK TO ACTIVE PROFILE",
             "ADDED 25 SHARDS TO ACTIVE PROFILE",
-            "CHARGED OWNED HAND CARDS TO 100%",
+            "SET NEXT CARD BOOST TO +100%",
             "FREE PLAY & ALL 10 BOARDS UNLOCKED",
             "ALL 24 BALLS + HARD/INF UNLOCKED",
             "ALL 185 ITEMS ADDED TO RUN POOL"
@@ -353,7 +353,7 @@ void DevMenu::draw(const GfxEngine& gfx, const PixelFont& font,
     prevBtn_.draw(gfx, font, 0.60f);
     nextBtn_.draw(gfx, font, 0.60f);
     if (bannerTimer_ > 0.0f) {
-        font.draw(bannerText_, 160.0f, 14.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
+        drawFittedText(font, bannerText_, 160.0f, 14.0f, 196.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
     } else if (page_ == 3) {
         font.draw("DEV QA GRANTS 4/4", 160.0f, 14.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
     } else {
@@ -386,7 +386,7 @@ void DevMenu::draw(const GfxEngine& gfx, const PixelFont& font,
     }
 
     gfx.drawRectSolid(10.0f, 160.0f, 300.0f, 15.0f, 0.35f, pal::kBgDeep);
-    font.draw(hintText_ ? hintText_ : kDefaultHint, 160.0f, 164.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+    drawFittedText(font, hintText_ ? hintText_ : kDefaultHint, 160.0f, 164.0f, 292.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
 
     wireBtn_.draw(gfx, font, 0.60f); godBtn_.draw(gfx, font, 0.60f); sfxBtn_.draw(gfx, font, 0.60f);
     biomeBtn_.draw(gfx, font, 0.60f); bossBtn_.draw(gfx, font, 0.60f);

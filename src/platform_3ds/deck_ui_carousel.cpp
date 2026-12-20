@@ -186,7 +186,7 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
                    "KIN:%d SWM:%d VLT:%d GRD:%d  RLC:%d",
                    syn.kinetic, syn.swarm, syn.volt, syn.greed, static_cast<int>(r.relicCount));
     } else {
-        font.draw(state.statusLine(), 160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+        drawFittedText(font, state.statusLine(), 160.0f, 10.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
         int mountedPcs = 0;
         for (int s = 0; s < cfg::kMaxSockets; ++s) { if (r.socketPieces[s] != 0) ++mountedPcs; }
         const int boostPct = static_cast<int>(std::lround(state.cardPowerBonus01() * 100.0f));
@@ -196,8 +196,10 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
             font.drawf(304.0f, 21.0f, 1, boostPct > 0 ? pal::kCyanBright : pal::kSteelMid, TextAlign::Right, 0.85f,
                        "CARD BOOST:+%d%%", boostPct);
         } else {
-            font.drawf(160.0f, 21.0f, 1, pal::kSteelLight, TextAlign::Center, 0.85f,
-                       "RELICS:%d   PIECES:%d   START:LOADOUT", static_cast<int>(r.relicCount), mountedPcs);
+            char hdrBuf[48]{};
+            std::snprintf(hdrBuf, sizeof(hdrBuf), "RELICS:%d  PIECES:%d  START:LOADOUT",
+                          static_cast<int>(r.relicCount), mountedPcs);
+            drawFittedText(font, hdrBuf, 160.0f, 21.0f, 296.0f, 1, pal::kSteelLight, TextAlign::Center, 0.85f);
         }
     }
 
@@ -227,9 +229,10 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
                                            carouselTimeSec_, castRecoil_, sxOff, syOff);
 
         const float cd = state.cardCastCooldown();
+        const bool inBonus = state.isInBonusRoom();
         const bool ballLive = state.hasPlayfieldBall();
-        const float ch = inspectMode ? 1.0f : (ballLive ? std::max(0.0f, std::min(1.0f, 1.0f - cd)) : 0.0f);
-        const bool ready = inspectMode || (cd <= 0.001f && ballLive);
+        const float ch = inspectMode ? 1.0f : ((ballLive && !inBonus) ? std::max(0.0f, std::min(1.0f, 1.0f - cd)) : 0.0f);
+        const bool ready = inspectMode || (cd <= 0.001f && ballLive && !inBonus);
         const u32 col = colorForArch(def->archetype);
         const float depth = 0.36f + static_cast<float>(k) * 0.06f;
         const bool isFocused = (i == focusedCard_);
@@ -257,7 +260,7 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
                 font.drawf(pose.cx, pose.cy + 28.0f * pose.sc, 1,
                            ready ? pal::kGoldHi : pal::kSteelMid,
                            TextAlign::Center, depth + 0.02f,
-                           ready ? "1-USE RDY" : (!ballLive ? "LAUNCH BALL" : "WAIT..."));
+                           ready ? "1-USE RDY" : (inBonus ? "BONUS ROOM" : (!ballLive ? "LAUNCH BALL" : "WAIT...")));
                 drawChargeBar(gfx, pose.cx - 32.0f * pose.sc, pose.cy + 40.0f * pose.sc,
                               64.0f * pose.sc, 7.0f, ch, ready ? col : pal::kSteelMid, pal::kBgDeep, depth + 0.03f);
             }
@@ -271,7 +274,7 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
         drawNineSlice(gfx, sprites_panel_9slice_idx, 28.0f, 82.0f, 264.0f, 48.0f, 6, 0.45f);
         font.draw("NO 1-USE CARDS IN HAND", 160.0f, 94.0f, 1, pal::kSteelLight, TextAlign::Center, 0.60f);
         font.draw("DRAFT OR BUY IN CRYPT SHOP", 160.0f, 110.0f, 1, pal::kCyanHi, TextAlign::Center, 0.60f);
-        font.draw("COMBO:+XP/DMG  2 RAMPS=KICKBACK", 160.0f, 169.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+        drawFittedText(font, "2 RAMPS+DROP = SECRET PORTAL (1/FLR)", 160.0f, 169.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
     } else if (focusedCard_ >= 0 && focusedCard_ < count) {
         if (const auto* fdef = data::findItemById(r.handCardIds[focusedCard_])) {
             char descBuf[56]{};
@@ -290,7 +293,7 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
         drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 186.0f, 142.0f, 34.0f, 6, 0.70f);
         font.draw("CAM VIEW", 85.0f, 199.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
         drawNineSlice(gfx, sprites_panel_9slice_idx, 164.0f, 186.0f, 142.0f, 34.0f, 6, 0.70f);
-        font.draw("PAUSE", 235.0f, 199.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
+        font.draw("PAUSE", 235.0f, 199.0f, 1, state.isInBonusRoom() ? pal::kSteelMid : pal::kWhiteHi, TextAlign::Center, 0.85f);
     }
 }
 

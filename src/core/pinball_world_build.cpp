@@ -297,7 +297,7 @@ void PinballWorld::buildTableGeometry() {
 
     // Left outlane dynamic energy kickback sensor
     {
-        const float kbHalfW = std::max(3.0f, t.kickbackHalfW - 5.5f);
+        const float kbHalfW = std::max(4.0f, t.kickbackHalfW - 1.5f);
         b2PolygonShape kbBox;
         kbBox.SetAsBox(cfg::pxToM(kbHalfW), cfg::pxToM(t.kickbackHalfH),
                        toMeters(t.kickbackCenterPx), 0.0f);
@@ -359,4 +359,5 @@ void PinballWorld::buildTableGeometry() {
     staticPolyCount_ = polygonFixtures_.size();
 }
 } // namespace core
+
 

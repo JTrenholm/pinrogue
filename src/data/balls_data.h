@@ -106,7 +106,7 @@ inline constexpr StarterBallDef kStarterBalls[kStarterBallCount] = {
         false, -1, BallGimmick::None
     },
     {
-        StarterBallId::Gilded, "GILDED", "+50% COINS / TAX HOLD",
+        StarterBallId::Gilded, "GILDED", "+50% COINS + PASSIVE C",
         2, 1.05f, 1.12f, -0.02f, 1.00f, 1.00f, 1.00f, 1.50f,
         false, false, 0, 1, 0, "TRIAL: HOLD 250 COINS",
         false, -1, BallGimmick::None
@@ -204,7 +204,7 @@ inline constexpr StarterBallDef kStarterBalls[kStarterBallCount] = {
     {
         StarterBallId::Architect, "ARCHITECT", "STARTS +2 TABLE PIECES",
         2, 1.04f, 1.10f,  0.00f, 0.95f, 0.95f, 1.05f, 1.00f,
-        false, false, 0, 0, 0, "TRIAL: CLEAR 4 BIOME MEGAs",
+        false, false, 0, 0, 0, "TRIAL: CLEAR 4 BIOME MEGAS",
         false, 102, BallGimmick::ArchitectStarterPieces
     },
     {
@@ -220,7 +220,7 @@ inline constexpr StarterBallDef kStarterBalls[kStarterBallCount] = {
         false, 104, BallGimmick::PhantomFloorRescue
     },
     {
-        StarterBallId::Voidwalker, "VOIDWALKER", "2X VAULT & PORTAL LOOT",
+        StarterBallId::Voidwalker, "VOIDWALKER", "1 RAMP+DROP PORTAL / 2X",
         3, 0.90f, 0.90f,  0.04f, 0.82f, 1.15f, 1.25f, 1.15f,
         false, false, 0, 0, 0, "TRIAL: 12 SECRET VAULTS",
         false, 105, BallGimmick::VoidwalkerPortalMaster

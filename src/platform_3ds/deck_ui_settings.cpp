@@ -18,7 +18,7 @@ void resetBtn(TouchButton& b) {
 void drawBox(const GfxEngine& gfx, const PixelFont& font, float x, float y, float w, float h,
              const char* lbl, size_t panelIdx, u32 col) {
     drawNineSlice(gfx, panelIdx, x, y, w, h, 6, 0.50f);
-    font.draw(lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, 1, col, TextAlign::Center, 0.85f);
+    drawFittedText(font, lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, w - 8.0f, 1, col, TextAlign::Center, 0.85f);
 }
 
 } // namespace
@@ -106,8 +106,11 @@ void DeckUi::enterScreen(AppScreen next) {
 }
 
 void DeckUi::togglePause(core::GameState& state, core::EventBus& bus) {
-    (void)state;
     if (screen_ == AppScreen::InRun) {
+        if (state.isFloorOverlayActive() || state.isInBonusRoom() || rouletteSpinning_ ||
+            state.phase() == core::RunPhase::RunSummary || state.isFreePlayGameOver()) {
+            return;
+        }
         enterScreen(AppScreen::Pause);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     } else if (screen_ == AppScreen::Pause) {
@@ -257,8 +260,8 @@ void DeckUi::updatePause(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
         return;
     }
-    if (kDown & (KEY_DLEFT | KEY_DRIGHT)) { menuCursor_ ^= 1; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
-    if (kDown & (KEY_DUP | KEY_DDOWN))    { menuCursor_ ^= 2; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+    if (kDown & (KEY_DLEFT | KEY_DRIGHT)) { confirmAbandon_ = false; menuCursor_ ^= 1; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
+    if (kDown & (KEY_DUP | KEY_DDOWN))    { confirmAbandon_ = false; menuCursor_ ^= 2; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0}); }
 
     const bool pressA = (kDown & KEY_A) != 0;
     for (int i = 0; i < 4; ++i) {
@@ -275,6 +278,17 @@ void DeckUi::updatePause(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
             confirmAbandon_ = false;
             settingsReturn_ = AppScreen::Pause;
             enterScreen(AppScreen::Settings);
+        } else if (state.isFreePlay()) {
+            confirmAbandon_ = false;
+            state.exitFreePlay();
+            boss.reset();
+            world.reset();
+            if (i == 2) {
+                freePlayScrollY_ = 0.0f;
+                enterScreen(AppScreen::FreePlay);
+            } else {
+                enterScreen(activeSlotIdx_ >= 0 ? AppScreen::MainHub : AppScreen::Title);
+            }
         } else if (i == 2) {
             confirmAbandon_ = false;
             state.saveLaunchCheckpointToSlot();
@@ -326,9 +340,35 @@ void DeckUi::drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
 void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font,
                              const core::GameState& state) const {
     const auto& r = state.run();
-    const auto syn = state.synergies();
     const auto& bdef = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
 
+    if (state.isFreePlay()) {
+        const auto bid = static_cast<data::BiomeId>(r.currentBiomeId);
+        const int best = state.slot() ? static_cast<int>(state.slot()->freePlayHighScores[r.currentBiomeId]) : 0;
+        font.draw("PAUSED - FREE PLAY", 160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+        drawNineSlice(gfx, sprites_panel_9slice_idx, 12.0f, 24.0f, 296.0f, 114.0f, 6, 0.45f);
+        drawFittedText(font, data::biomeName(bid), 160.0f, 38.0f, 280.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+        char ballBuf[40]{};
+        std::snprintf(ballBuf, sizeof(ballBuf), "BALL: %s   LEFT: %d", bdef.name, static_cast<int>(r.prepBallsLeft));
+        drawFittedText(font, ballBuf, 160.0f, 58.0f, 280.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
+        font.drawf(160.0f, 82.0f, 2, pal::kCyanBright, TextAlign::Center, 0.85f, "%d", static_cast<int>(state.freePlayScore()));
+        char bestBuf[32]{};
+        std::snprintf(bestBuf, sizeof(bestBuf), "BEST SCORE: %d", best);
+        drawFittedText(font, bestBuf, 160.0f, 112.0f, 280.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+
+        const char* labels[4] = { "RESUME", "SETTINGS", "EXIT BOARDS", "MAIN HUB" };
+        const u32 cols[4] = { pal::kGoldHi, pal::kCyanHi, pal::kWhiteHi, pal::kCrimsonHi };
+        for (int i = 0; i < 4; ++i) {
+            const float x = (i % 2 == 0) ? 14.0f : 164.0f;
+            const float y = (i < 2) ? 144.0f : 184.0f;
+            drawBox(gfx, font, x, y, 142.0f, 34.0f, labels[i],
+                    (i == 0) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx, cols[i]);
+            if (menuCursor_ == i) drawFocusOutline(gfx, x, y, 142.0f, 34.0f, 0.80f);
+        }
+        return;
+    }
+
+    const auto syn = state.synergies();
     font.draw("PAUSED - RUN LOADOUT", 160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
     drawNineSlice(gfx, sprites_panel_9slice_idx, 12.0f, 24.0f, 296.0f, 114.0f, 6, 0.45f);
 
@@ -390,12 +430,13 @@ void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font,
     if (rel2[0]) {
         drawFittedText(font, rel2, 20.0f, 102.0f, 280.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
     } else {
-        font.draw("TIP: SURVIVE TIMER FOR +HULL & DMG", 20.0f, 102.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
+        drawFittedText(font, "SURVIVE PREP: +HULL, +15%DMG, +COINS", 20.0f, 102.0f, 280.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
     }
 
-    font.drawf(160.0f, 121.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f,
-               "COINS:%d   XP:%d   BASE DMG:+%d",
-               static_cast<int>(r.coins), static_cast<int>(r.xp), static_cast<int>(r.baseDamageBonus));
+    char statsBuf[64]{};
+    std::snprintf(statsBuf, sizeof(statsBuf), "COINS:%d   XP:%d   BASE DMG:+%d",
+                  static_cast<int>(r.coins), static_cast<int>(r.xp), static_cast<int>(r.baseDamageBonus));
+    drawFittedText(font, statsBuf, 160.0f, 121.0f, 280.0f, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
 
     const char* labels[4] = {
         "RESUME", "SETTINGS", "SAVE & QUIT",

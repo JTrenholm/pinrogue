@@ -235,7 +235,7 @@ void GameState::stepPrepDrones(float dtSec, PinballWorld& world, BossSystem& bos
             } else if (d.kind == 1u) {
                 if (run().handCardCount > 0) cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.20f);
                 addXp(8, world);
-                setStatus("VOLT DRONE! +8XP +PWR");
+                setStatus("VOLT DRONE! +8XP +BOOST");
             } else {
                 addXp(12, world);
                 addCoins(1, world);
@@ -280,7 +280,7 @@ void GameState::enterBonusRoom(PinballWorld& world, EventBus& bus, Rng& rng) {
         bonusTargets_[0] = { true, 119.0f, 132.0f, dirVx, 15.0f, 5, 5 };
         setStatus("BONUS: SHADOW MINI-BOSS!");
     }
-    bus.push({EventType::PortalEntered, kSecretPortalXPx, secretPortalYPx_, 1.35f, 0, 2});
+    bus.push({EventType::PortalEntered, kSecretPortalXPx, secretPortalYPx_, 1.35f, 0, 5});
 }
 
 void GameState::exitBonusRoom(PinballWorld& world, EventBus& bus, bool completedEarly) {
@@ -294,7 +294,7 @@ void GameState::exitBonusRoom(PinballWorld& world, EventBus& bus, bool completed
     world.addBallSaveTime(4.0f);
     setStatus(completedEarly ? "PERFECT! +%dC +%dXP +SHD" : "BONUS END! +%dC +%dXP", coins, xp);
     if (!completedEarly) {
-        bus.push({EventType::PortalEntered, kSecretPortalXPx, secretPortalYPx_, 1.0f, 0, 2});
+        bus.push({EventType::PortalEntered, kSecretPortalXPx, secretPortalYPx_, 1.0f, 0, 5});
     }
 }
 
@@ -467,7 +467,29 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
     }
 
     if (curPlayBalls > 0) {
-        if (starter.holdDrainCoinsPerSec > 0) {
+        const float upfieldY = world.table().funnelTopYPx - 78.0f;
+        bool upfieldActive = false;
+        for (int i = 0; i < world.maxBalls(); ++i) {
+            const BallSnapshot& b = world.ball(i);
+            if (!b.active || !b.inPlayfield) continue;
+            if (b.captured || b.onRail || b.rescuing || b.yPx < upfieldY) {
+                upfieldActive = true;
+                break;
+            }
+        }
+        if (upfieldActive) {
+            prepActivityTimer_ = 4.0f;
+            prepStallWarned_ = false;
+        } else {
+            prepActivityTimer_ = std::max(0.0f, prepActivityTimer_ - dtSec);
+        }
+    } else {
+        prepActivityTimer_ = 4.0f;
+        prepStallWarned_ = false;
+    }
+
+    if (curPlayBalls > 0) {
+        if (starter.holdDrainCoinsPerSec > 0 && prepActivityTimer_ > 0.0f) {
             gildedHoldTimer_ += dtSec;
             if (gildedHoldTimer_ >= 4.0f) { gildedHoldTimer_ -= 4.0f; addCoins(starter.holdDrainCoinsPerSec, world); }
         }
@@ -485,20 +507,24 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 
     const RunComputedStats st = computeStats(world);
     if (phase() == RunPhase::PrepBalls && !isInBonusRoom() && curPlayBalls > 0 && !world.isBallSaveRescuing()) {
-        const int actIdx = std::max<int>(0, (static_cast<int>(r.floorNum) - 1) / 4);
-        const float actMult = (1.0f + 0.10f * static_cast<float>(actIdx)) * (isHardMode() ? 1.25f : 1.0f);
-        const float dreadPerSec = (1.0f / 75.0f) * st.dreadRateMult * actMult;
-        r.dread01 = std::min(1.0f, r.dread01 + dtSec * dreadPerSec);
-        const float secToMax = (dreadPerSec > 0.0001f) ? ((1.0f - r.dread01) / dreadPerSec) : 99.0f;
-        if (!dreadCriticalWarned_ && secToMax <= 5.0f && r.dread01 < 1.0f) {
-            dreadCriticalWarned_ = true;
-            setStatus("DREAD MAX IN 5S! BOSS INCOMING!");
-            bus.push({EventType::NudgeWarn, 119.0f, 160.0f, 1.2f, 0, 11});
-        }
-        if (r.dread01 >= 1.0f) {
-            world.setKickbackArmed(false);
-            enterBossBattle(world, boss, true, bus);
-            return;
+        if (prepActivityTimer_ > 0.0f) {
+            const int actIdx = std::max<int>(0, (static_cast<int>(r.floorNum) - 1) / 4);
+            const float actMult = (1.0f + 0.10f * static_cast<float>(actIdx)) * (isHardMode() ? 1.25f : 1.0f);
+            const float dreadPerSec = (1.0f / 75.0f) * st.dreadRateMult * actMult;
+            r.dread01 = std::min(1.0f, r.dread01 + dtSec * dreadPerSec);
+            const float secToMax = (dreadPerSec > 0.0001f) ? ((1.0f - r.dread01) / dreadPerSec) : 99.0f;
+            if (!dreadCriticalWarned_ && secToMax <= 5.0f && r.dread01 < 1.0f) {
+                dreadCriticalWarned_ = true;
+                setStatus("5S TO BOSS! SURVIVE FOR BONUS!");
+                bus.push({EventType::NudgeWarn, 119.0f, 160.0f, 1.2f, 0, 14});
+            }
+            if (r.dread01 >= 1.0f) {
+                enterBossBattle(world, boss, true, bus);
+                return;
+            }
+        } else if (!prepStallWarned_) {
+            prepStallWarned_ = true;
+            setStatus("STALL! SHOOT UPFIELD");
         }
     }
 
@@ -515,8 +541,13 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
     if (isNonBossEncounterActive()) {
         const auto kind = activeEncounterKind();
         if (kind == data::FloorEncounterKind::SurvivalGauntlet && curPlayBalls > 0) {
-            encTimerSec_ = std::max(0.0f, encTimerSec_ - dtSec);
-            r.dread01 = std::min(0.99f, 1.0f - encTimerSec_ / 45.0f);
+            if (prepActivityTimer_ > 0.0f) {
+                encTimerSec_ = std::max(0.0f, encTimerSec_ - dtSec);
+                r.dread01 = std::min(0.99f, 1.0f - encTimerSec_ / 45.0f);
+            } else if (!prepStallWarned_) {
+                prepStallWarned_ = true;
+                setStatus("STALL! SHOOT UPFIELD");
+            }
             encSpawnTimer_ -= dtSec; encMortarTimer_ -= dtSec;
             if (encSpawnTimer_ <= 0.0f) {
                 encSpawnTimer_ = 6.5f;
@@ -643,6 +674,9 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
 }
 
 } // namespace core
+
+
+
 
 
 

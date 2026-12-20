@@ -152,6 +152,8 @@ void GameState::resetRuntimeCounters() {
     clearPrepDrones();
     clearBonusRoomState();
     arenaBannerTimer_ = 0.0f;
+    prepActivityTimer_ = 4.0f;
+    prepStallWarned_ = false;
     secretPortalUsedFloor_ = false;
     floorPortalRamps_ = 0;
     floorPortalDropBank_ = false;
@@ -312,6 +314,8 @@ void GameState::prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId,
     clearBonusRoomState();
     arenaBannerTimer_ = 0.0f;
     prepSurvivorDmgBonus_ = 0.0f;
+    prepActivityTimer_ = 4.0f;
+    prepStallWarned_ = false;
     secretPortalUsedFloor_ = false;
     floorPortalRamps_ = 0;
     floorPortalDropBank_ = false;
@@ -364,10 +368,11 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
     world.spawnBallInShooter(primaryBallType());
     twinCompanionSpawned_ = false;
     const int savedBalls = enragedBarrier ? std::max<int>(0, static_cast<int>(r.prepBallsLeft)) : 0;
-    const int bonusHearts = std::min(3, savedBalls);
+    const int bonusHearts = (savedBalls >= 2) ? 1 : 0;
+    const int dmgPct = std::min(3, savedBalls) * 8;
     const int xpCashout = (savedBalls > 0) ? std::min(8, static_cast<int>(r.xp) / 40) : 0;
     const int survivorCoins = savedBalls * 5 + xpCashout;
-    prepSurvivorDmgBonus_ = 0.15f * static_cast<float>(bonusHearts);
+    prepSurvivorDmgBonus_ = 0.01f * static_cast<float>(dmgPct);
     if (survivorCoins > 0) r.coins += survivorCoins;
 
     const int kbMax = std::min(3, 1 + shopKickbackLevel() + computeStats(world).bonusKickbackLevels);
@@ -380,7 +385,7 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
         ? data::FloorEncounterKind::FinalBoss
         : ((r.floorNum % 4 == 0) ? data::FloorEncounterKind::MegaBoss : data::FloorEncounterKind::StandardBoss));
     r.prepBallsLeft = 0;
-    r.bossHullHearts = std::min<int32_t>(6, computeStats(world).maxHullHearts + bonusHearts);
+    r.bossHullHearts = std::min<int32_t>(5, computeStats(world).maxHullHearts + bonusHearts);
     r.runBossFlawless = 1;
     bossFightSec_ = 0.0f;
     r.phase = static_cast<uint8_t>(RunPhase::BossBattle);
@@ -393,7 +398,8 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
     arenaBannerTimer_ = 2.8f;
     world.setBossArenaActive(true, &bus);
     if (savedBalls > 0) {
-        setStatus("SURVIVED! +%dHULL +%d%%DMG +%dC", bonusHearts, bonusHearts * 15, survivorCoins);
+        if (bonusHearts > 0) setStatus("SURVIVED! +%dHULL +%d%%DMG +%dC", bonusHearts, dmgPct, survivorCoins);
+        else setStatus("SURVIVED! +%d%%DMG +%dC", dmgPct, survivorCoins);
     } else {
         setStatus("BOSS: %s!", boss.def().name);
     }
@@ -414,7 +420,7 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
     BossDamageModifiers mods{};
     mods.baseBallDamage = 14.0f + static_cast<float>(r.baseDamageBonus) +
                           (slot_ ? static_cast<float>(slot_->metaLevels[3] * 2) : 0.0f);
-    mods.tableMult = 1.0f + 0.05f * static_cast<float>(std::max<int>(0, static_cast<int>(r.floorNum) - 1));
+    mods.tableMult = 1.0f;
     mods.comboMult = 1.0f + 0.14f * static_cast<float>(std::min<int>(10, std::max<int>(0, world.comboCount())));
     mods.starterBallMult = starter.bossDmgMult;
     mods.relicAndSynergyMult = std::min(4.8f, st.bossDmgMult * (1.0f + prepSurvivorDmgBonus_));
@@ -433,6 +439,12 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
 }
 
 } // namespace core
+
+
+
+
+
+
 
 
 

@@ -180,9 +180,15 @@ void PinballWorld::launchBallVelocity(int ballIdx, float vxMps, float vyMps) {
 }
 
 void PinballWorld::fireKickback(BallSlot& bs, EventBus& bus) {
-    bs.body->SetAwake(true); bs.body->SetAngularVelocity(0.0f); bs.body->SetLinearVelocity(b2Vec2(0.9f, -19.5f));
+    const float yPx = std::min(cfg::mToPx(bs.body->GetPosition().y), table_->kickbackCenterPx.y + 8.0f);
+    bs.body->SetTransform(b2Vec2(cfg::pxToM(table_->kickbackCenterPx.x), cfg::pxToM(yPx)), 0.0f);
+    bs.body->SetAwake(true);
+    bs.body->SetAngularVelocity(0.0f);
+    bs.body->SetLinearVelocity(b2Vec2(0.0f, -20.5f));
+    bs.stuckSec = 0.0f;
+    bs.trapSec = 0.0f;
     kickbackCharges_ = std::max(0, kickbackCharges_ - 1);
-    kickbackCooldown_ = 0.50f; kickbackFlashTimer_ = 0.35f;
+    kickbackCooldown_ = 0.35f; kickbackFlashTimer_ = 0.35f;
     lightShow_.triggerFlash(LedColor::Cyan, 0.25f);
     bus.push({EventType::SlingshotHit, table_->kickbackCenterPx.x, table_->kickbackCenterPx.y, 1.2f, kickbackCharges_, 2});
 }
@@ -391,14 +397,17 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
         } else if (hit.kind == HitKind::Kickback) {
             if (tilted_ || kickbackCharges_ <= 0 || kickbackCooldown_ > 0.0f || !bs.inPlayfield) continue;
             const float xPx = cfg::mToPx(bs.body->GetPosition().x);
-            if (xPx <= table_->leftWallXPx || xPx >= 25.0f) continue;
-            if (bs.body->GetLinearVelocity().y <= 0.2f) continue;
+            const float kbRight = table_->kickbackCenterPx.x + table_->kickbackHalfW - 0.5f;
+            if (xPx <= table_->leftWallXPx || xPx >= kbRight) continue;
+            if (bs.body->GetLinearVelocity().y < -1.0f) continue;
             fireKickback(bs, bus);
         }
     }
     pendingHitCount_ = 0;
 }
 } // namespace core
+
+
 
 
 
