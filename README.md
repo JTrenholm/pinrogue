@@ -24,7 +24,7 @@ PINROGUE is a native C++17 roguelite pinball homebrew built with Box2D and Citro
 
 ## Download & Install
 
-Scan either QR code in **FBI** (**Remote Install -> Scan QR Code**), or grab the files directly from [Releases](https://github.com/JTrenholm/pinrogue/releases/latest).
+Scan either QR code in **FBI** or **3dsDL** (**Remote Install -> Scan QR Code**), or grab the files directly from [Releases](https://github.com/JTrenholm/pinrogue/releases/latest).
 
 | HOME Menu (`.cia` - Recommended) | Homebrew Launcher (`.3dsx`) |
 | :---: | :---: |
