@@ -80,6 +80,12 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
             bs.captureTimer -= dtSec;
             if (bs.captureTimer <= 0.0f) {
                 const int holeIdx = bs.capturedHoleIdx;
+                if (holeIdx < 0 || holeIdx >= table_->holeCount) {
+                    bs.captured = false;
+                    bs.capturedHoleIdx = -1;
+                    bs.body->SetEnabled(true);
+                    continue;
+                }
                 const auto& hole = table_->holes[holeIdx];
                 if (hole.kind == data::HoleKind::Multiball && inPlayfieldBallCount() <= 1) {
                     if (lockedBalls_ == 0) {

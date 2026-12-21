@@ -204,7 +204,7 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
     if (nextBtn_.update(touchDown, tx, ty, dtSec)) { page_ = (page_ + 1) % kPageCount; pushUiClick(bus); }
 
     static constexpr const char* kPresetHints[kPresetCount] = {
-        "ARCADE: BALANCED POKEMON PINBALL",
+        "ARCADE: BALANCED PINBALL FEEL",
         "HEAVY: FAST STEEL + SNAPPY FLIPS",
         "FLOATY: SLOWER GRAVITY + LONG SAVE"
     };

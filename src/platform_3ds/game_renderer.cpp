@@ -577,7 +577,8 @@ void drawArenaShiftBanner(const GfxEngine& gfx, const PixelFont& font,
 
 }
 
-void GameRenderer::reset() { cameraY_ = static_cast<float>(cfg::kCameraMaxYPx); animTimeSec_ = 0.0f; mode_ = CameraMode::Follow; }
+void GameRenderer::reset() { cameraY_ = static_cast<float>(cfg::kCameraMaxYPx); animTimeSec_ = 0.0f; cinemaTimer_ = 0.0f; arenaRetract01_ = 0.0f; mode_ = CameraMode::Follow; }
+void GameRenderer::clearTransientState() { cinemaTimer_ = 0.0f; arenaRetract01_ = 0.0f; }
 void GameRenderer::toggleCameraMode() { mode_ = (mode_ == CameraMode::Follow) ? CameraMode::LowerLock : CameraMode::Follow; }
 
 void GameRenderer::triggerCinematicPan(float worldYPx, float durationSec, bool cancelOnLaunch) {

@@ -112,6 +112,17 @@ void DeckUi::enterScreen(AppScreen next) {
         cachedDailyYmd_ = core::currentLocalYmd();
         core::loadDailyRecord(cachedDailyYmd_, cachedDaily_);
     }
+    const bool keepPauseState =
+        (prev == AppScreen::InRun && next == AppScreen::Pause) ||
+        (prev == AppScreen::Pause && (next == AppScreen::InRun || next == AppScreen::Settings)) ||
+        (prev == AppScreen::Settings && (next == AppScreen::Pause || next == AppScreen::Tutorial)) ||
+        (prev == AppScreen::Tutorial && next == AppScreen::Settings);
+    if (!keepPauseState &&
+        (prev == AppScreen::InRun || prev == AppScreen::Pause || prev == AppScreen::TableBuilder ||
+         next == AppScreen::InRun || next == AppScreen::TableBuilder || next == AppScreen::Title)) {
+        clearTransientHud();
+        visualResetPending_ = true;
+    }
     if (prev == AppScreen::QrScanner && next != AppScreen::QrScanner) qrScanner_.shutdown();
     if (next == AppScreen::FreePlay) { refreshCustomTablesList(); builderTestMode_ = false; }
     else if (next != AppScreen::InRun && next != AppScreen::TableBuilder) { builderTestMode_ = false; }
@@ -145,7 +156,10 @@ void DeckUi::fillAttractBanner(char* outBuf, size_t outSize) const {
 void DeckUi::startNewRunFlow(core::GameState& state, core::PinballWorld& world,
                               core::BossSystem& boss, core::Rng& rng) {
     boss.reset();
-    state.beginNewRun(rng, selectedBall_, selectedModeFlags_);
+    clearTransientHud();
+    visualResetPending_ = true;
+    const uint8_t runFlags = selectedModeFlags_ & static_cast<uint8_t>(core::kModeFlagHard | core::kModeFlagInf);
+    state.beginNewRun(rng, selectedBall_, runFlags);
     const auto startBiome = static_cast<data::BiomeId>(state.run().currentBiomeId);
     world.init(data::buildFloorTable(startBiome, 1, 0, nullptr), world.tuning());
     focusedCard_ = lastSnappedCard_ = 0;
@@ -157,6 +171,8 @@ void DeckUi::startNewRunFlow(core::GameState& state, core::PinballWorld& world,
 void DeckUi::startSeededRunFlow(const core::SeedSpec& spec, core::GameState& state,
                                 core::PinballWorld& world, core::BossSystem& boss, core::Rng& rng) {
     boss.reset();
+    clearTransientHud();
+    visualResetPending_ = true;
     const auto ballId = static_cast<data::StarterBallId>(
         std::min<int>(data::kStarterBallCount - 1, static_cast<int>(spec.starterBallId)));
     const uint8_t flags = core::modeFlagsFromSeedBits(spec.modeBits);
@@ -268,9 +284,12 @@ void DeckUi::updateSettings(bool touchDown, int tx, int ty, float dtSec, u32 kDo
             core::deleteSaveSlot(activeSlotIdx_);
             slots_[activeSlotIdx_] = core::defaultSaveSlot();
             activeSlotIdx_ = -1;
+            state.exitFreePlay();
             state.bindSlot(nullptr, 0);
             boss.reset();
             world.reset();
+            clearTransientHud();
+            visualResetPending_ = true;
             bus.push({core::EventType::TiltTriggered, 0.0f, 0.0f, 1.0f, 0, 0});
             enterScreen(AppScreen::Title);
             return;
@@ -391,11 +410,11 @@ void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font,
     const auto& bdef = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
 
     if (state.isFreePlay()) {
-        const auto bid = static_cast<data::BiomeId>(r.currentBiomeId);
-        const int best = state.slot() ? static_cast<int>(state.slot()->freePlayHighScores[r.currentBiomeId]) : 0;
+        const int best = (!state.isCustomFreePlay() && state.slot() && r.currentBiomeId < core::kMaxFreePlayBoards)
+            ? static_cast<int>(state.slot()->freePlayHighScores[r.currentBiomeId]) : 0;
         font.draw("PAUSED - FREE PLAY", 160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
         drawNineSlice(gfx, sprites_panel_9slice_idx, 12.0f, 24.0f, 296.0f, 114.0f, 6, 0.45f);
-        drawFittedText(font, data::biomeName(bid), 160.0f, 38.0f, 280.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+        drawFittedText(font, state.freePlayBoardTitle(), 160.0f, 38.0f, 280.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
         char ballBuf[40]{};
         std::snprintf(ballBuf, sizeof(ballBuf), "BALL: %s   LEFT: %d", bdef.name, static_cast<int>(r.prepBallsLeft));
         drawFittedText(font, ballBuf, 160.0f, 58.0f, 280.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);

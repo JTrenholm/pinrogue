@@ -120,6 +120,7 @@ void DeckUi::drawForgeOverlay(const GfxEngine& gfx, const PixelFont& font,
                               const core::GameState& state) const {
     ForgeEntry entries[28]{};
     const int n = collectForgeEntries(state, entries);
+    if (n <= 0) return;
     const auto& r = state.run();
 
     char hdr[48]{};

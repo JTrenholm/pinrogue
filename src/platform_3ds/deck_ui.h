@@ -60,6 +60,8 @@ public:
     bool castFocusedCard(core::GameState& state, core::PinballWorld& world,
                          core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
     void consumeEvents(const core::EventBus& bus, float dtSec);
+    void clearTransientHud();
+    bool consumeVisualReset() { const bool r = visualResetPending_; visualResetPending_ = false; return r; }
 
     AppScreen screen() const { return screen_; }
     bool isInRun() const { return screen_ == AppScreen::InRun; }
@@ -197,6 +199,7 @@ private:
     bool lastForgeActive_ = false;
     int forgeScroll_ = 0;
     bool lastFreePlayOver_ = false;
+    bool visualResetPending_ = false;
     bool waitTouchRelease_ = false;
     bool confirmAbandon_ = false;
     bool inspectingDeck_ = false;

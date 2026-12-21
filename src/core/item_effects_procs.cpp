@@ -145,7 +145,7 @@ void fireRelicTriggers(data::TriggerKind trig, float srcX, float srcY, ItemActio
                 }
                 break;
             case data::EffectOp::ProcBarrierDamage:
-                if (ctx.isEncounterOrBoss && ctx.boss.isActive()) {
+                if (ctx.isEncounterOrBoss && ctx.boss.hasActiveBossHull()) {
                     ctx.boss.damageAllBarriers(static_cast<int>(d->valueA), ctx.bus, ctx.bossAccum);
                     findCombatTarget(ctx, srcX, srcY, tx, ty);
                     fired = true; fxTag = 1u;

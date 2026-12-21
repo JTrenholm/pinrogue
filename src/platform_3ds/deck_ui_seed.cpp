@@ -30,27 +30,27 @@ void DeckUi::updateSeedMenu(bool touchDown, int tx, int ty, float dtSec, u32 kDo
                             core::GameState& state, core::PinballWorld& world,
                             core::BossSystem& boss, core::EventBus& bus, core::Rng& rng) {
 
-    menuCursor_ = std::max(0, std::min(36, menuCursor_));
+    menuCursor_ = std::max(0, std::min(37, menuCursor_));
     if (kDown & KEY_DLEFT) {
         if (menuCursor_ < 32) menuCursor_ = (menuCursor_ / 8) * 8 + ((menuCursor_ % 8 + 7) % 8);
-        else if (menuCursor_ < 35) menuCursor_ = 32 + ((menuCursor_ - 32 + 2) % 3);
-        else menuCursor_ = (menuCursor_ == 35) ? 36 : 35;
+        else if (menuCursor_ < 36) menuCursor_ = 32 + ((menuCursor_ - 32 + 3) % 4);
+        else menuCursor_ = (menuCursor_ == 36) ? 37 : 36;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.7f, 0, 0});
     } else if (kDown & KEY_DRIGHT) {
         if (menuCursor_ < 32) menuCursor_ = (menuCursor_ / 8) * 8 + ((menuCursor_ % 8 + 1) % 8);
-        else if (menuCursor_ < 35) menuCursor_ = 32 + ((menuCursor_ - 32 + 1) % 3);
-        else menuCursor_ = (menuCursor_ == 35) ? 36 : 35;
+        else if (menuCursor_ < 36) menuCursor_ = 32 + ((menuCursor_ - 32 + 1) % 4);
+        else menuCursor_ = (menuCursor_ == 36) ? 37 : 36;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.7f, 0, 0});
     } else if (kDown & KEY_DUP) {
-        if (menuCursor_ >= 35) menuCursor_ = (menuCursor_ == 35) ? 32 : 34;
-        else if (menuCursor_ >= 32) menuCursor_ = 24 + (menuCursor_ - 32) * 3;
+        if (menuCursor_ >= 36) menuCursor_ = (menuCursor_ == 36) ? 32 : 34;
+        else if (menuCursor_ >= 32) menuCursor_ = 24 + (menuCursor_ - 32) * 2;
         else if (menuCursor_ >= 8) menuCursor_ -= 8;
-        else menuCursor_ = 36;
+        else menuCursor_ = 37;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.7f, 0, 0});
     } else if (kDown & KEY_DDOWN) {
         if (menuCursor_ < 24) menuCursor_ += 8;
-        else if (menuCursor_ < 32) menuCursor_ = (menuCursor_ < 26) ? 32 : ((menuCursor_ < 29) ? 33 : 34);
-        else if (menuCursor_ < 35) menuCursor_ = (menuCursor_ == 32) ? 35 : 36;
+        else if (menuCursor_ < 32) menuCursor_ = 32 + ((menuCursor_ - 24) / 2);
+        else if (menuCursor_ < 36) menuCursor_ = (menuCursor_ == 32) ? 36 : 37;
         else menuCursor_ = 0;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.7f, 0, 0});
     }
@@ -104,8 +104,9 @@ void DeckUi::updateSeedMenu(bool touchDown, int tx, int ty, float dtSec, u32 kDo
         else if (menuCursor_ == 32 && seedLen_ > 0) { seedBuf_[--seedLen_] = '\0'; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 0, 0}); }
         else if (menuCursor_ == 33) { seedLen_ = 0; seedBuf_[0] = '\0'; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 0, 0}); }
         else if (menuCursor_ == 34) rollRandomSeed();
-        else if (menuCursor_ == 35) { enterScreen(AppScreen::MainHub); bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); return; }
-        else if (menuCursor_ == 36 && tryStartSeed()) return;
+        else if (menuCursor_ == 35) { openQrScanner(AppScreen::SeedMenu, false); bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); return; }
+        else if (menuCursor_ == 36) { enterScreen(AppScreen::MainHub); bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); return; }
+        else if (menuCursor_ == 37 && tryStartSeed()) return;
     }
 
     int hitKey = -1;
@@ -202,9 +203,10 @@ void DeckUi::drawSeedMenuScreen(const GfxEngine& gfx, const PixelFont& font) con
 
     if (menuCursor_ == 32) drawFocusOutline(gfx, 14.0f, 158.0f, 70.0f, 26.0f, 0.80f);
     else if (menuCursor_ == 33) drawFocusOutline(gfx, 88.0f, 158.0f, 70.0f, 26.0f, 0.80f);
-    else if (menuCursor_ == 34) drawFocusOutline(gfx, 162.0f, 158.0f, 144.0f, 26.0f, 0.80f);
-    else if (menuCursor_ == 35) drawFocusOutline(gfx, 14.0f, 190.0f, 104.0f, 34.0f, 0.80f);
-    else if (menuCursor_ == 36) drawFocusOutline(gfx, 124.0f, 190.0f, 182.0f, 34.0f, 0.80f);
+    else if (menuCursor_ == 34) drawFocusOutline(gfx, 162.0f, 158.0f, 70.0f, 26.0f, 0.80f);
+    else if (menuCursor_ == 35) drawFocusOutline(gfx, 236.0f, 158.0f, 70.0f, 26.0f, 0.80f);
+    else if (menuCursor_ == 36) drawFocusOutline(gfx, 14.0f, 190.0f, 104.0f, 34.0f, 0.80f);
+    else if (menuCursor_ == 37) drawFocusOutline(gfx, 124.0f, 190.0f, 182.0f, 34.0f, 0.80f);
 }
 
 }

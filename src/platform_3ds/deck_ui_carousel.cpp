@@ -52,6 +52,21 @@ float DeckUi::relicFlash01(uint16_t itemId) const {
     return 0.0f;
 }
 
+void DeckUi::clearTransientHud() {
+    dmdTimer_ = 0.0f;
+    dmdDuration_ = 1.0f;
+    dmdPriority_ = 0;
+    dmdColor_ = pal::kGoldHi;
+    dmdMain_[0] = '\0';
+    dmdSub_[0] = '\0';
+    deckShake_ = 0.0f;
+    castRecoil_ = 0.0f;
+    for (int i = 0; i < kMaxRelicFlashes; ++i) {
+        relicFlashIds_[i] = 0;
+        relicFlashTimers_[i] = 0.0f;
+    }
+}
+
 void DeckUi::consumeEvents(const core::EventBus& bus, float dtSec) {
     if (dmdTimer_ > 0.0f) {
         dmdTimer_ = std::max(0.0f, dmdTimer_ - dtSec);
@@ -63,6 +78,8 @@ void DeckUi::consumeEvents(const core::EventBus& bus, float dtSec) {
             if (relicFlashTimers_[i] <= 0.0f) relicFlashIds_[i] = 0;
         }
     }
+
+    if (screen_ != AppScreen::InRun) return;
 
     auto setDmd = [&](int prio, float dur, u32 col, const char* mainTxt, const char* subTxt) {
         if (dmdTimer_ > 0.0f && prio < dmdPriority_) return;
@@ -100,7 +117,8 @@ void DeckUi::consumeEvents(const core::EventBus& bus, float dtSec) {
                 }
                 break;
             case core::EventType::BarrierShattered:
-                setDmd(4, 1.4f, pal::kVioletHi, "SHIELD BREAK!", "BOSS EXPOSED!");
+                if (e.tag == 10u) setDmd(4, 1.4f, pal::kVioletHi, "SHIELD BREAK!", "BOSS EXPOSED!");
+                else if (e.tag == 12u) setDmd(4, 1.4f, pal::kGoldHi, "PHASE SHIFT!", "BOSS OVERDRIVE!");
                 break;
             case core::EventType::PortalEntered:
                 if (e.tag == 4u) setDmd(4, 1.8f, pal::kGoldHi, "SECRET PORTAL!", "SHOOT CENTER!");
@@ -108,6 +126,7 @@ void DeckUi::consumeEvents(const core::EventBus& bus, float dtSec) {
                 break;
             case core::EventType::BallDrained:
                 if (e.tag == 1u) setDmd(4, 1.5f, pal::kCrimsonHi, "HULL BREACHED!", "STAY SHARP!");
+                else if (e.tag == 2u) setDmd(4, 1.4f, pal::kCrimsonHi, "BALL LOST!", "STAY SHARP!");
                 break;
             case core::EventType::SlingshotHit:
                 if (e.tag == 2u) setDmd(3, 1.1f, pal::kCyanHi, "KICKBACK!", "OUTLANE SAVED!");
@@ -381,10 +400,11 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
             drawFittedText(font, dmdMain_, 160.0f, 52.0f, 260.0f, 2, mainCol, TextAlign::Center, 0.62f);
             drawFittedText(font, dmdSub_, 160.0f, 78.0f, 260.0f, 1, pal::kCyanHi, TextAlign::Center, 0.62f);
         } else {
-            const bool isBoss = (state.phase() == core::RunPhase::BossBattle);
-            drawFittedText(font, isBoss ? "BOSS ARENA LIVE" : "PINBALL COCKPIT",
-                           160.0f, 52.0f, 260.0f, 1, isBoss ? pal::kCrimsonHi : pal::kGoldHi, TextAlign::Center, 0.60f);
-            drawFittedText(font, isBoss ? "SMASH BARRIERS & CORE!" : "FOLLOW BLINKING GOLD ARROWS",
+            const bool isEnc = state.isNonBossEncounterActive();
+            const bool isBoss = (state.phase() == core::RunPhase::BossBattle) && !isEnc;
+            drawFittedText(font, isBoss ? "BOSS ARENA LIVE" : (isEnc ? "ENCOUNTER LIVE" : "PINBALL COCKPIT"),
+                           160.0f, 52.0f, 260.0f, 1, isBoss ? pal::kCrimsonHi : (isEnc ? pal::kAmber : pal::kGoldHi), TextAlign::Center, 0.60f);
+            drawFittedText(font, isBoss ? "SMASH BARRIERS & CORE!" : (isEnc ? "COMPLETE OBJECTIVE ABOVE!" : "FOLLOW BLINKING GOLD ARROWS"),
                            160.0f, 70.0f, 260.0f, 1, pal::kCyanHi, TextAlign::Center, 0.60f);
             drawFittedText(font, "BUY 1-USE CARDS IN DRAFT / SHOP",
                            160.0f, 84.0f, 260.0f, 1, pal::kSteelLight, TextAlign::Center, 0.60f);

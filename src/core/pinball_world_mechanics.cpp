@@ -243,7 +243,7 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             lightShow_.triggerFlash(b.isAmber ? LedColor::Amber : LedColor::Cyan, 0.14f);
             const uint8_t tag = b.isAmber ? 1 : 0;
             bus.push({EventType::BumperHit, b.posPx.x, b.posPx.y, 1.0f, comboCount_, tag});
-            bus.push({EventType::ComboStep, b.posPx.x, b.posPx.y, 1.0f, comboCount_, tag});
+            bus.push({EventType::ComboStep, b.posPx.x, b.posPx.y, 1.0f, comboCount_, 0});
             if (comboCount_ >= 5 && inPlayfieldBallCount() <= 1) unlockAlcove(1, bus);
         } else if (hit.kind == HitKind::Slingshot && hit.targetIndex >= 0 && hit.targetIndex < table_->slingshotCount) {
             if (tilted_ || slingCooldowns_[hit.targetIndex] > 0.0f) continue;

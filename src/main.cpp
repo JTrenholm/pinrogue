@@ -214,6 +214,10 @@ int main() {
         }
         prevCpadMag = cpadMag;
 
+        const bool hadLiveBoss = deckUi->isInRun() && bossSystem.hasActiveBossHull() && !bossSystem.isPortalOpen();
+        const float prevBossX = bossSystem.xPx();
+        const float prevBossY = bossSystem.yPx();
+
         if (activePlay) {
             input.plungerHeld = ((kHeld & KEY_A) != 0) ||
                                 (world->hasBallInShooter() && ((kHeld & KEY_DDOWN) != 0));
@@ -245,15 +249,27 @@ int main() {
                     bossSystem.reset();
                     world->init(data::getTableForBiome(nextBiome), effectiveBase);
                 }
+                vfx.reset();
+                renderer.clearTransientState();
+                diveHold01 = 0.0f;
+                xpCounter.setImmediate(gameState.run().xp);
             }
             if (devMenu.consumeJumpBoss() && deckUi->isInRun()) {
                 gameState.debugJumpToBoss(*world, bossSystem, bus);
                 deckUi->notifyPhaseChanged();
+                vfx.reset();
+                renderer.clearTransientState();
+                diveHold01 = 0.0f;
+                xpCounter.setImmediate(gameState.run().xp);
             } else {
                 bool hardF20 = false;
                 if (devMenu.consumeJumpF20(hardF20) && deckUi->isInRun()) {
                     gameState.debugJumpToFinalBoss(hardF20, *world, bossSystem, effectiveBase, bus);
                     deckUi->notifyPhaseChanged();
+                    vfx.reset();
+                    renderer.clearTransientState();
+                    diveHold01 = 0.0f;
+                    xpCounter.setImmediate(gameState.run().xp);
                 } else if (!devMenu.isOpen()) {
                     deckUi->notifyPhaseChanged();
                 }
@@ -285,6 +301,13 @@ int main() {
             }
         }
 
+        if (deckUi->consumeVisualReset()) {
+            vfx.reset();
+            renderer.clearTransientState();
+            diveHold01 = 0.0f;
+            xpCounter.setImmediate(gameState.run().xp);
+        }
+
         const bool canDive = activePlay && !gameState.isFreePlay() &&
                              gameState.phase() == core::RunPhase::PrepBalls &&
                              !gameState.isInBonusRoom() &&
@@ -304,17 +327,14 @@ int main() {
         }
 
         if (activePlay && !vfx.isHitStopped()) {
-            const bool hadBossHull = bossSystem.hasActiveBossHull();
-            const float prevBossX = bossSystem.xPx();
-            const float prevBossY = bossSystem.yPx();
             const float physDt = dt * gameState.physicsTimeScale();
             world->step(physDt, input, bus, rng);
             gameState.stepPlay(dt, *world, bossSystem, effectiveBase, bus, rng);
-            if (hadBossHull && !bossSystem.hasActiveBossHull() && bossSystem.isPortalOpen()) {
-                const uint8_t megaTag = ((gameState.run().floorNum % 4) == 0) ? 1u : 0u;
-                bus.push({core::EventType::BossDefeated, prevBossX, prevBossY, 1.4f,
-                          gameState.run().floorNum, megaTag, prevBossX, prevBossY});
-            }
+        }
+        if (hadLiveBoss && deckUi->isInRun() && bossSystem.isActive() && bossSystem.isPortalOpen()) {
+            const uint8_t megaTag = ((gameState.run().floorNum % 4) == 0) ? 1u : 0u;
+            bus.push({core::EventType::BossDefeated, prevBossX, prevBossY, 1.4f,
+                      gameState.run().floorNum, megaTag, prevBossX, prevBossY});
         }
         gameState.updateToasts(dt);
 
@@ -323,7 +343,9 @@ int main() {
         syncLightShowFromBus(bus, lightShow);
         lightShow.update(dt, world->comboCount());
         plat::setVfxFeedbackContext(gameState.isFreePlay(), gameState.lastBumperXp(), gameState.lastFreePlayBumperPts());
-        vfx.consumeEvents(bus, rng, settings.hitStopFlash ? tuning.hitStopFrames : 0, tuning.shakeScale);
+        if (deckUi->isInRun()) {
+            vfx.consumeEvents(bus, rng, settings.hitStopFlash ? tuning.hitStopFrames : 0, tuning.shakeScale);
+        }
         renderer.consumeEvents(bus);
         deckUi->consumeEvents(bus, dt);
         sfx.consumeEvents(bus, tuning.sfxEnabled);

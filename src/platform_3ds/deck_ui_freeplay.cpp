@@ -38,6 +38,8 @@ void DeckUi::startFreePlayFlow(data::BiomeId biome, core::GameState& state, core
                                core::BossSystem& boss, core::Rng& rng) {
     if (activeSlotIdx_ >= 0) state.bindSlot(&slots_[activeSlotIdx_], activeSlotIdx_);
     builderTestMode_ = false;
+    clearTransientHud();
+    visualResetPending_ = true;
     state.beginFreePlay(rng, biome, selectedBall_, world, boss);
     inspectingDeck_ = false;
     enterScreen(AppScreen::InRun);
@@ -49,6 +51,8 @@ void DeckUi::startCustomFreePlayFlow(const data::CustomTableSpec& spec, bool fro
     if (activeSlotIdx_ >= 0) state.bindSlot(&slots_[activeSlotIdx_], activeSlotIdx_);
     builderSpec_ = spec;
     builderTestMode_ = fromBuilder;
+    clearTransientHud();
+    visualResetPending_ = true;
     state.beginCustomFreePlay(rng, spec, selectedBall_, world, boss);
     inspectingDeck_ = false;
     enterScreen(AppScreen::InRun);

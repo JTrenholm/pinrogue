@@ -128,6 +128,8 @@ void GameState::exitFreePlay() {
     freePlayGameOver_ = false;
     freePlayNewRecord_ = false;
     freePlayScore_ = 0;
+    freePlayRun_ = {};
+    resetRuntimeCounters();
 }
 
 void GameState::stepFreePlay(PinballWorld& world, EventBus& bus, Rng& rng) {
@@ -187,7 +189,7 @@ void GameState::enterFloorEncounter(PinballWorld& world, BossSystem& boss, Event
         boss.spawnEncounterMinion(172.0f, 150.0f, -48.0f, 22.0f);
         setStatus("SIEGE: KILL %d MINIONS!", encMinionsGoal_);
     }
-    bus.push({EventType::CardCast, 119.0f, 140.0f, 1.15f, 0, 2});
+    bus.push({EventType::CardCast, 119.0f, 140.0f, 1.15f, 0, 11});
     snapshotLaunchCheckpoint();
 }
 

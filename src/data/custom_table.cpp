@@ -489,43 +489,46 @@ bool decodeCustomTableBinary(const uint8_t* data, size_t len, CustomTableSpec& o
     const size_t bodyEnd = len - 2;
     size_t pos = 22;
     auto need = [&](size_t bytes) -> bool { return pos + bytes <= bodyEnd; };
+    const uint8_t maxYHalf = static_cast<uint8_t>((customBoardHeightPx(tmp.heightMode) - 122) / 2);
+    auto clampX = [](uint8_t x) -> uint8_t { return std::max<uint8_t>(24u, std::min<uint8_t>(214u, x)); };
+    auto clampYHalf = [maxYHalf](uint8_t yHalf) -> uint8_t { return std::max<uint8_t>(32u, std::min<uint8_t>(maxYHalf, yHalf)); };
 
     for (uint8_t i = 0; i < tmp.bumperCount; ++i) {
         if (!need(3)) return false;
-        tmp.bumpers[i] = { data[pos], data[pos + 1], static_cast<uint8_t>(data[pos + 2] ? 1u : 0u) };
+        tmp.bumpers[i] = { clampX(data[pos]), clampYHalf(data[pos + 1]), static_cast<uint8_t>(data[pos + 2] ? 1u : 0u) };
         pos += 3;
     }
     for (uint8_t i = 0; i < tmp.gearCount; ++i) {
         if (!need(3)) return false;
-        tmp.gears[i] = { data[pos], data[pos + 1], static_cast<uint8_t>(data[pos + 2] ? 1u : 0u) };
+        tmp.gears[i] = { clampX(data[pos]), clampYHalf(data[pos + 1]), static_cast<uint8_t>(data[pos + 2] ? 1u : 0u) };
         pos += 3;
     }
     for (uint8_t i = 0; i < tmp.moverCount; ++i) {
         if (!need(4)) return false;
-        tmp.movers[i] = { data[pos], data[pos + 1], data[pos + 2], data[pos + 3] };
+        tmp.movers[i] = { clampX(data[pos]), clampYHalf(data[pos + 1]), clampX(data[pos + 2]), clampYHalf(data[pos + 3]) };
         pos += 4;
     }
     for (uint8_t i = 0; i < tmp.dropCount; ++i) {
         if (!need(3)) return false;
-        tmp.drops[i] = { data[pos], data[pos + 1], static_cast<uint8_t>(data[pos + 2] % 3u) };
+        tmp.drops[i] = { clampX(data[pos]), clampYHalf(data[pos + 1]), static_cast<uint8_t>(data[pos + 2] % 3u) };
         pos += 3;
     }
     for (uint8_t i = 0; i < tmp.wallCount; ++i) {
         if (!need(4)) return false;
-        tmp.walls[i] = { data[pos], data[pos + 1], data[pos + 2], data[pos + 3] };
+        tmp.walls[i] = { clampX(data[pos]), clampYHalf(data[pos + 1]), clampX(data[pos + 2]), clampYHalf(data[pos + 3]) };
         pos += 4;
     }
     for (uint8_t i = 0; i < tmp.socketCount; ++i) {
         if (!need(2)) return false;
-        tmp.sockets[i] = { data[pos], data[pos + 1] };
+        tmp.sockets[i] = { clampX(data[pos]), clampYHalf(data[pos + 1]) };
         pos += 2;
     }
     if ((tmp.flags & kCustomFlagWarpPair) != 0u) {
         if (!need(4)) return false;
-        tmp.warpAX = data[pos];
-        tmp.warpAYHalf = data[pos + 1];
-        tmp.warpBX = data[pos + 2];
-        tmp.warpBYHalf = data[pos + 3];
+        tmp.warpAX = clampX(data[pos]);
+        tmp.warpAYHalf = clampYHalf(data[pos + 1]);
+        tmp.warpBX = clampX(data[pos + 2]);
+        tmp.warpBYHalf = clampYHalf(data[pos + 3]);
         pos += 4;
     }
     if (pos != bodyEnd) return false;

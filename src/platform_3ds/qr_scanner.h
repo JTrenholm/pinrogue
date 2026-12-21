@@ -26,6 +26,7 @@ public:
     QrScanner& operator=(const QrScanner&) = delete;
 
     bool start();
+    bool resumeCapture();
     void shutdown();
     bool isActive() const { return active_; }
     const char* statusText() const { return status_; }

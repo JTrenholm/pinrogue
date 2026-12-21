@@ -68,7 +68,7 @@ void PinballWorld::buildTableGeometry() {
     pushPx(t.shooterLaneMaxXPx, t.shooterFloorYPx);
     pushPx(t.shooterLaneMaxXPx, t.wallShoulderYPx);
 
-    const int segs = t.dome.segments;
+    const int segs = std::max(1, t.dome.segments);
     for (int i = segs - 1; i >= 0; --i) {
         const float u = static_cast<float>(i) / static_cast<float>(segs);
         outerPts.push_back(toMeters(data::evalCubicBezier(t.dome, u)));

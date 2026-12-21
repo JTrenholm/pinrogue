@@ -35,11 +35,11 @@ void DeckUi::updateQrScanner(bool touchDown, int tx, int ty, float dtSec, u32 kD
     data::CustomTableSpec imported{};
     if (data::decodeCustomTableBinary(res.payload, static_cast<size_t>(res.payloadLen), imported)) {
         char savedPath[96]{};
-        data::saveCustomTableFile(imported, savedPath, sizeof(savedPath));
+        const bool saved = data::saveCustomTableFile(imported, savedPath, sizeof(savedPath));
         refreshCustomTablesList();
         qrScanner_.shutdown();
         openTableBuilder(imported, savedPath, 0, world);
-        std::snprintf(builderMsg_, sizeof(builderMsg_), "IMPORTED VIA QR!");
+        std::snprintf(builderMsg_, sizeof(builderMsg_), saved ? "IMPORTED & SAVED!" : "IMPORTED (SD SAVE ERR)");
         bus.push({core::EventType::CardCast, 119.0f, 150.0f, 1.2f, 0, 5});
         return;
     }
@@ -61,6 +61,7 @@ void DeckUi::updateQrScanner(bool touchDown, int tx, int ty, float dtSec, u32 kD
 
     std::snprintf(qrResultMsg_, sizeof(qrResultMsg_), "NOT A PINROGUE QR (%dB)", res.payloadLen);
     bus.push({core::EventType::NudgeWarn, 0.0f, 0.0f, 0.8f, 0, 0});
+    qrScanner_.resumeCapture();
 }
 
 void DeckUi::drawQrScannerTop(const GfxEngine& gfx, const PixelFont& font) const {

@@ -95,6 +95,8 @@ void DeckUi::openTableBuilder(const data::CustomTableSpec& spec, const char* fil
     std::snprintf(builderFilePath_, sizeof(builderFilePath_), "%s", filePath ? filePath : "");
     builderMode_ = std::max(0, std::min(2, initialMode));
     builderTool_ = 0; builderHasAnchor_ = false; builderTestMode_ = false; builderMsg_[0] = '\0';
+    clearTransientHud();
+    visualResetPending_ = true;
     syncBuilderWorld(world);
     enterScreen(AppScreen::TableBuilder);
 }
@@ -102,6 +104,8 @@ void DeckUi::openTableBuilder(const data::CustomTableSpec& spec, const char* fil
 void DeckUi::returnToBuilderFromTest(core::GameState& state, core::PinballWorld& world,
                                      core::BossSystem& boss, core::EventBus& bus) {
     builderTestMode_ = false; state.exitFreePlay(); boss.reset(); builderMode_ = 0;
+    clearTransientHud();
+    visualResetPending_ = true;
     syncBuilderWorld(world);
     std::snprintf(builderMsg_, sizeof(builderMsg_), "BACK IN BUILDER");
     enterScreen(AppScreen::TableBuilder);

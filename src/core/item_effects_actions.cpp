@@ -130,7 +130,7 @@ void execCardBody(int handIdx, const data::ItemDef& def, float mk2, bool allowMi
         case data::EffectOp::CardBribeBreak:
             if (def.valueA > 0.0f) {
                 const int cost = static_cast<int>(def.valueA);
-                if (!ctx.boss.isActive()) {
+                if (!ctx.boss.hasActiveBossHull()) {
                     ctx.setStatusFmt("NO BOSS ACTIVE");
                 } else if (ctx.run.coins >= cost) {
                     ctx.run.coins -= cost;

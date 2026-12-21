@@ -107,6 +107,10 @@ bool QrScanner::armCapture() {
     return true;
 }
 
+bool QrScanner::resumeCapture() {
+    return (active_ && !receiving_) ? armCapture() : active_;
+}
+
 void QrScanner::shutdown() {
     if (recvEvent_) {
         svcCloseHandle(recvEvent_);

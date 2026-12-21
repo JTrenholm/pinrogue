@@ -109,7 +109,7 @@ public:
     bool isSpawning() const { return spawnGraceTimer_ > 0.0f || waveTransitionTimer_ > 0.0f; }
     float spawnGraceTimer() const { return spawnGraceTimer_; }
 
-    const data::BossDef& def() const { return *def_; }
+    const data::BossDef& def() const { return def_ ? *def_ : data::kBossCatalog[0]; }
     int hp() const { return hp_; }
     int maxHp() const { return maxHp_; }
     int stage() const { return bossStage_; }

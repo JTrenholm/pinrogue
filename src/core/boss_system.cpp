@@ -208,6 +208,8 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
         return out;
     }
 
+    if (!def_) def_ = &data::kBossCatalog[0];
+
     if (portalOpen_) {
         portalAnimRad_ += dtSec * 3.8f;
         portalAutoTimer_ += dtSec;

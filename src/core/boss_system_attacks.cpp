@@ -14,7 +14,7 @@ void BossSystem::spawnHazardOrb(float xPx, float yPx, float vxPx, float vyPx) {
 }
 
 int BossSystem::damageAllBarriers(int dmg, EventBus& bus, BossStepResult& out) {
-    if (!active_ || defeated_ || dmg <= 0) return 0;
+    if (!active_ || encounterOnly_ || defeated_ || dmg <= 0) return 0;
     int broken = 0;
     for (int i = 0; i < cfg::kMaxBarriers; ++i) {
         BossBarrier& b = barriers_[i];
@@ -87,7 +87,7 @@ void BossSystem::resolveShieldPlates(float dtSec, PinballWorld& world, EventBus&
                 shieldCritWindowTimer_ = 4.0f;
                 stunTimer_ = std::max(stunTimer_, 1.5f);
                 telegraphTimer_ = 0.0f;
-                bus.push({EventType::CardCast, xPx_, yPx_, 1.25f, 0, 2});
+                bus.push({EventType::CardCast, xPx_, yPx_, 1.25f, 0, 10});
             }
             break;
         }

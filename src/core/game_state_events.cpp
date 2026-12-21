@@ -306,14 +306,15 @@ bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss,
     if (!def) return false;
 
     const bool bossLive = (phase() == RunPhase::BossBattle && boss.isActive());
+    const bool hasBossHull = (phase() == RunPhase::BossBattle && boss.hasActiveBossHull());
     if (def->op == data::EffectOp::CardBribeBreak) {
-        if (!bossLive) { setStatus("USE %s IN BOSS FIGHT!", def->cardTag); return false; }
+        if (!hasBossHull) { setStatus("USE %s IN BOSS FIGHT!", def->cardTag); return false; }
         if (def->valueA > 0.0f && r.coins < static_cast<int>(def->valueA)) {
             setStatus("NEED %dC FOR %s!", static_cast<int>(def->valueA), def->cardTag);
             return false;
         }
     } else if (def->op == data::EffectOp::CardDreadNuke) {
-        if (!bossLive) { setStatus("USE %s IN BOSS FIGHT!", def->cardTag); return false; }
+        if (!hasBossHull) { setStatus("USE %s IN BOSS FIGHT!", def->cardTag); return false; }
     } else if (def->op == data::EffectOp::CardExecuteMinions) {
         int liveMinions = 0;
         if (bossLive) {

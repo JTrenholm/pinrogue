@@ -33,6 +33,28 @@ int GameState::miniActFloorInAct(int floorNum, bool isInfinite) {
 }
 
 void GameState::bindSlot(SaveSlot* slot, int slotIndex) {
+    if (slot != slot_ || slotIndex != slotIndex_) {
+        exitFreePlay();
+        summaryCache_ = {};
+        launchCheckpoint_ = {};
+        hasLaunchCheckpoint_ = false;
+        pendingSocket_ = {};
+        saveDirty_ = false;
+        toasts_.clear();
+        fallbackRun_ = {};
+        fallbackSocketUpMask_ = 0u;
+        fallbackRelicUpMask_ = 0u;
+        for (int i = 0; i < kMaxOfferSlots; ++i) offers_[i] = {};
+        cardShards_ = voltHitCounter_ = voltCoreHitCounter_ = goldMintCounter_ = hiveQueenCounter_ = 0;
+        runBossKillsForVampire_ = 0;
+        runHardBossWith3Curses_ = 0;
+        freeShopPickAvailable_ = false;
+        encTimerSec_ = encSpawnTimer_ = encMortarTimer_ = 0.0f;
+        encRampsDone_ = encRampsGoal_ = encDropsDone_ = encDropsGoal_ = 0;
+        encBumpersDone_ = encBumpersGoal_ = encMinionsDone_ = encMinionsGoal_ = 0;
+        resetRuntimeCounters();
+        setStatus("");
+    }
     slot_ = slot;
     slotIndex_ = slotIndex;
 }
@@ -195,9 +217,19 @@ bool GameState::saveLaunchCheckpointToSlot() {
 }
 
 void GameState::abandonRun() {
-    freePlayActive_ = false;
+    exitFreePlay();
     pendingSocket_ = {}; hasLaunchCheckpoint_ = false; launchCheckpoint_ = {}; summaryCache_ = {};
     fallbackSocketUpMask_ = 0u; fallbackRelicUpMask_ = 0u;
+    toasts_.clear();
+    for (int i = 0; i < kMaxOfferSlots; ++i) offers_[i] = {};
+    cardShards_ = voltHitCounter_ = voltCoreHitCounter_ = goldMintCounter_ = hiveQueenCounter_ = 0;
+    runBossKillsForVampire_ = 0;
+    runHardBossWith3Curses_ = 0;
+    freeShopPickAvailable_ = false;
+    encTimerSec_ = encSpawnTimer_ = encMortarTimer_ = 0.0f;
+    encRampsDone_ = encRampsGoal_ = encDropsDone_ = encDropsGoal_ = 0;
+    encBumpersDone_ = encBumpersGoal_ = encMinionsDone_ = encMinionsGoal_ = 0;
+    resetRuntimeCounters();
     if (slot_) { clearActiveRun(*slot_); clearRunUpgradeMasks(*slot_); saveSaveSlot(slotIndex_, *slot_); }
     else fallbackRun_ = {};
 }
@@ -274,7 +306,9 @@ void GameState::beginNewRun(Rng& rng, data::StarterBallId ballId, uint8_t modeFl
 }
 
 void GameState::resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng) {
+    boss.reset();
     freePlayActive_ = false;
+    summaryCache_ = {};
     if (!slot_ || !slot_->run.active) { beginNewRun(rng); return; }
     launchCheckpoint_ = slot_->run;
     hasLaunchCheckpoint_ = (slot_->run.active != 0);
@@ -283,7 +317,13 @@ void GameState::resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng) 
         rng.seed(slot_->run.runSeed ^ (static_cast<uint32_t>(slot_->run.floorNum) * 2654435761u));
     }
     pendingSocket_ = {};
-    cardShards_ = 0;
+    cardShards_ = voltHitCounter_ = voltCoreHitCounter_ = goldMintCounter_ = hiveQueenCounter_ = 0;
+    runBossKillsForVampire_ = 0;
+    runHardBossWith3Curses_ = 0;
+    freeShopPickAvailable_ = false;
+    encTimerSec_ = encSpawnTimer_ = encMortarTimer_ = 0.0f;
+    encRampsDone_ = encRampsGoal_ = encDropsDone_ = encDropsGoal_ = 0;
+    encBumpersDone_ = encBumpersGoal_ = encMinionsDone_ = encMinionsGoal_ = 0;
     resetRuntimeCounters();
 
     if (p == RunPhase::StarterPick) { rollOffers(false, true, rng); setStatus("PICK A STARTER ITEM"); }
@@ -441,7 +481,7 @@ void GameState::enterBossBattle(PinballWorld& world, BossSystem& boss, bool enra
     } else {
         setStatus("BOSS: %s!", boss.def().name);
     }
-    bus.push({EventType::CardCast, 119.0f, 130.0f, 1.3f, 0, 2});
+    bus.push({EventType::CardCast, 119.0f, 130.0f, 1.3f, 0, 11});
     snapshotLaunchCheckpoint();
 }
 

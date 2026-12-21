@@ -307,7 +307,7 @@ void GameState::exitBonusRoom(PinballWorld& world, EventBus& bus, bool completed
     world.addBallSaveTime(4.0f);
     setStatus(completedEarly ? "PERFECT! +%dC +%dXP +SHD" : "BONUS END! +%dC +%dXP", coins, xp);
     if (!completedEarly) {
-        bus.push({EventType::PortalEntered, kSecretPortalXPx, secretPortalYPx_, 1.0f, 0, 5});
+        bus.push({EventType::PortalEntered, kSecretPortalXPx, secretPortalYPx_, 1.0f, 0, 6});
     }
 }
 
@@ -422,7 +422,7 @@ void GameState::stepSecretPortalAndBonusRoom(float dtSec, PinballWorld& world, E
                     cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.25f);
                     cardShards_ += 1;
                     if (cardShards_ >= 3) grantCardShardReward(bus, rng);
-                    bus.push({EventType::BarrierShattered, tgt.xPx, tgt.yPx, 1.3f, 0, 0});
+                    bus.push({EventType::BarrierShattered, tgt.xPx, tgt.yPx, 1.3f, 0, 13});
                     exitBonusRoom(world, bus, true);
                     return;
                 }
@@ -691,7 +691,7 @@ void GameState::stepPlay(float dtSec, PinballWorld& world, BossSystem& boss,
             const bool isNonBossEnc = isNonBossEncounterActive();
             if (isNonBossEnc) r.prepBallsLeft = r.bossHullHearts;
             r.runBossFlawless = 0;
-            bus.push({EventType::BallDrained, 119.0f, 300.0f, 1.4f, static_cast<int>(r.bossHullHearts), 1});
+            bus.push({EventType::BallDrained, 119.0f, 300.0f, 1.4f, static_cast<int>(r.bossHullHearts), static_cast<uint8_t>(isNonBossEnc ? 2u : 1u)});
             if (r.bossHullHearts > 0) {
                 world.spawnBallInShooter(primaryBallType());
                 setStatus(isNonBossEnc ? "BALL LOST! %d LEFT" : "HULL BREACHED! %d LEFT",

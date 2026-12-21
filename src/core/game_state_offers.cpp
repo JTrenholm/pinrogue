@@ -598,7 +598,9 @@ bool GameState::selectRelocateSocket(int socketIdx, PinballWorld& world, EventBu
         else fallbackSocketUpMask_ &= static_cast<uint8_t>(~(1u << socketIdx));
     }
     socketFlash_[socketIdx] = 0.50f;
-    const auto& sock = world.table().sockets[std::min(socketIdx, world.table().socketCount - 1)];
+    const int safeIdx = (world.table().socketCount > 0)
+        ? std::max(0, std::min(socketIdx, world.table().socketCount - 1)) : 0;
+    const auto& sock = world.table().sockets[safeIdx];
     bus.push({EventType::CardCast, sock.x, sock.y, 1.0f, socketIdx, 3});
     relocateFromSocket_ = -1;
     setStatus("MOVED TO S%d! B: LAUNCH", socketIdx + 1);

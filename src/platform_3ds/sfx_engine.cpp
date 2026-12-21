@@ -830,7 +830,7 @@ void SfxEngine::consumeEvents(const core::EventBus& bus, bool sfxEnabled) {
                 play(SfxId::BumperHit, 1.35f, 0.62f * intensity, pan);
                 break;
             case core::EventType::PortalEntered:
-                play(SfxId::PortalWarp, (e.tag == 2u || e.tag == 5u) ? 1.24f : 0.86f, 0.90f, pan);
+                play(SfxId::PortalWarp, (e.tag == 2u || e.tag == 5u || e.tag == 6u) ? 1.24f : 0.86f, 0.90f, pan);
                 break;
             case core::EventType::BarrierShattered:
                 play(SfxId::BarrierShattered, 1.0f, 0.88f * intensity, pan);
@@ -838,7 +838,7 @@ void SfxEngine::consumeEvents(const core::EventBus& bus, bool sfxEnabled) {
             case core::EventType::CardCast:
                 if (e.tag == 0u)      play(SfxId::CardVolt,    1.0f, 0.84f * intensity, pan);
                 else if (e.tag == 1u) play(SfxId::CardSwarm,   1.0f, 0.82f * intensity, pan);
-                else if (e.tag == 2u) play(SfxId::CardKinetic, 1.0f, 0.86f * intensity, pan);
+                else if (e.tag == 2u || e.tag == 10u || e.tag == 11u) play(SfxId::CardKinetic, 1.0f, 0.86f * intensity, pan);
                 else if (e.tag == 5u) play(SfxId::CardGreed,   1.0f, 0.82f * intensity, pan);
                 else if (e.tag == 8u) play(SfxId::CardCursed,  1.0f, 0.86f * intensity, pan);
                 else                  play(SfxId::CardCast, (e.tag == 3u) ? 1.22f : 1.0f, 0.80f * intensity, pan);
@@ -853,7 +853,7 @@ void SfxEngine::consumeEvents(const core::EventBus& bus, bool sfxEnabled) {
                 else play(SfxId::NudgeWarn, 1.0f, 0.78f * intensity, pan);
                 break;
             case core::EventType::BallDrained:
-                if (e.tag == 1u) play(SfxId::TiltTriggered, 0.85f, 0.85f, 0.0f);
+                if (e.tag == 1u || e.tag == 2u) play(SfxId::TiltTriggered, 0.85f, 0.85f, 0.0f);
                 break;
             case core::EventType::TiltTriggered:
                 play(SfxId::TiltTriggered, 1.0f, 0.88f * intensity, 0.0f);

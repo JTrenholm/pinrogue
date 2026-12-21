@@ -205,23 +205,23 @@ int countTotalBallMarks(const SaveSlot& slot);
 int countSetBits32(uint32_t mask);
 int countSetBits64(uint64_t mask);
 
-inline uint8_t getSocketUpgradedMask(const SaveSlot& slot) { return slot.reservedFuture[0]; }
-inline void setSocketUpgradedMask(SaveSlot& slot, uint8_t mask) { slot.reservedFuture[0] = mask; }
+inline uint8_t getSocketUpgradedMask(const SaveSlot& slot) { return slot.reservedFuture[33]; }
+inline void setSocketUpgradedMask(SaveSlot& slot, uint8_t mask) { slot.reservedFuture[33] = mask; }
 inline bool isSocketUpgraded(const SaveSlot& slot, int socketIdx) {
-    return (socketIdx >= 0 && socketIdx < cfg::kMaxSockets) && ((slot.reservedFuture[0] & (1u << socketIdx)) != 0u);
+    return (socketIdx >= 0 && socketIdx < cfg::kMaxSockets) && ((slot.reservedFuture[33] & (1u << socketIdx)) != 0u);
 }
 inline void setSocketUpgraded(SaveSlot& slot, int socketIdx, bool mk2) {
     if (socketIdx < 0 || socketIdx >= cfg::kMaxSockets) return;
-    if (mk2) slot.reservedFuture[0] |= static_cast<uint8_t>(1u << socketIdx);
-    else slot.reservedFuture[0] &= static_cast<uint8_t>(~(1u << socketIdx));
+    if (mk2) slot.reservedFuture[33] |= static_cast<uint8_t>(1u << socketIdx);
+    else slot.reservedFuture[33] &= static_cast<uint8_t>(~(1u << socketIdx));
 }
 inline uint16_t getRelicUpgradedMask(const SaveSlot& slot) {
-    return static_cast<uint16_t>(slot.reservedFuture[1]) |
-           (static_cast<uint16_t>(slot.reservedFuture[2]) << 8);
+    return static_cast<uint16_t>(slot.reservedFuture[34]) |
+           (static_cast<uint16_t>(slot.reservedFuture[35]) << 8);
 }
 inline void setRelicUpgradedMask(SaveSlot& slot, uint16_t mask) {
-    slot.reservedFuture[1] = static_cast<uint8_t>(mask & 0xFFu);
-    slot.reservedFuture[2] = static_cast<uint8_t>((mask >> 8) & 0xFFu);
+    slot.reservedFuture[34] = static_cast<uint8_t>(mask & 0xFFu);
+    slot.reservedFuture[35] = static_cast<uint8_t>((mask >> 8) & 0xFFu);
 }
 inline bool isRelicUpgraded(const SaveSlot& slot, int relicIdx) {
     return (relicIdx >= 0 && relicIdx < 16) && ((getRelicUpgradedMask(slot) & (1u << relicIdx)) != 0u);
@@ -234,25 +234,25 @@ inline void setRelicUpgraded(SaveSlot& slot, int relicIdx, bool mk2) {
     setRelicUpgradedMask(slot, m);
 }
 inline void clearRunUpgradeMasks(SaveSlot& slot) {
-    slot.reservedFuture[0] = 0u;
-    slot.reservedFuture[1] = 0u;
-    slot.reservedFuture[2] = 0u;
+    slot.reservedFuture[33] = 0u;
+    slot.reservedFuture[34] = 0u;
+    slot.reservedFuture[35] = 0u;
 }
 inline bool isPortalDiscovered(const SaveSlot& slot, data::BiomeId biome) {
     const int b = static_cast<int>(biome);
     if (b < 0 || b >= 16) return false;
-    const uint16_t m = static_cast<uint16_t>(slot.reservedFuture[4]) |
-                       (static_cast<uint16_t>(slot.reservedFuture[5]) << 8);
+    const uint16_t m = static_cast<uint16_t>(slot.reservedFuture[36]) |
+                       (static_cast<uint16_t>(slot.reservedFuture[37]) << 8);
     return (m & (1u << b)) != 0u;
 }
 inline void markPortalDiscovered(SaveSlot& slot, data::BiomeId biome) {
     const int b = static_cast<int>(biome);
     if (b < 0 || b >= 16) return;
-    uint16_t m = static_cast<uint16_t>(slot.reservedFuture[4]) |
-                 (static_cast<uint16_t>(slot.reservedFuture[5]) << 8);
+    uint16_t m = static_cast<uint16_t>(slot.reservedFuture[36]) |
+                 (static_cast<uint16_t>(slot.reservedFuture[37]) << 8);
     m |= static_cast<uint16_t>(1u << b);
-    slot.reservedFuture[4] = static_cast<uint8_t>(m & 0xFFu);
-    slot.reservedFuture[5] = static_cast<uint8_t>((m >> 8) & 0xFFu);
+    slot.reservedFuture[36] = static_cast<uint8_t>(m & 0xFFu);
+    slot.reservedFuture[37] = static_cast<uint8_t>((m >> 8) & 0xFFu);
 }
 
 int freePlayBoardCost(data::BiomeId biome);

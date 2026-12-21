@@ -281,11 +281,36 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 spawnShockwave(e.xPx, e.yPx, 0.40f, 2.10f, 0.24f, pal::kWhiteHi);
                 spawnShockwave(e.xPx, e.yPx, 0.55f, 2.90f, 0.36f, pal::kVioletBright);
                 addTrauma(0.68f * intensity);
-                if (hitStopFrames > 0) hitStopFrames_ = std::max(hitStopFrames_, std::min(4, hitStopFrames + 1));
-                spawnText(e.xPx, e.yPx - 12.0f, -44.0f, 0.85f, 1, pal::kVioletHi, "BREAK!");
+                if (hitStopFrames > 0 && e.tag >= 10u) hitStopFrames_ = std::max(hitStopFrames_, std::min(4, hitStopFrames + 1));
+                const char* brkTxt = (e.tag == 10u) ? "BREAK!"
+                                   : ((e.tag == 11u) ? "DEFLECT!"
+                                   : ((e.tag == 12u) ? "PHASE!"
+                                   : ((e.tag == 13u) ? "CLEAR!" : "OPEN!")));
+                spawnText(e.xPx, e.yPx - 12.0f, -44.0f, 0.85f, 1, pal::kVioletHi, "%s", brkTxt);
                 break;
             }
             case core::EventType::CardCast: {
+                if (e.tag == 10u) {
+                    spawnShockwave(e.xPx, e.yPx, 0.40f, 3.00f, 0.38f, pal::kGoldHi);
+                    for (int k = 0; k < 16; ++k) {
+                        float ang = (kTwoPi / 16.0f) * static_cast<float>(k);
+                        spawnParticle(e.xPx, e.yPx, std::cos(ang) * 155.0f, std::sin(ang) * 155.0f,
+                                      0.38f, 1.15f, 0.1f, 8.0f, 3.5f, 0.0f, (k & 1) ? pal::kGoldHi : pal::kAmber);
+                    }
+                    addTrauma(0.35f * intensity);
+                    spawnText(e.xPx, e.yPx - 16.0f, -40.0f, 0.78f, 2, pal::kGoldHi, "EXPOSED!");
+                    break;
+                }
+                if (e.tag == 11u) {
+                    spawnShockwave(e.xPx, e.yPx, 0.40f, 3.00f, 0.38f, pal::kGoldHi);
+                    for (int k = 0; k < 16; ++k) {
+                        float ang = (kTwoPi / 16.0f) * static_cast<float>(k);
+                        spawnParticle(e.xPx, e.yPx, std::cos(ang) * 155.0f, std::sin(ang) * 155.0f,
+                                      0.38f, 1.15f, 0.1f, 8.0f, 3.5f, 0.0f, (k & 1) ? pal::kGoldHi : pal::kAmber);
+                    }
+                    addTrauma(0.35f * intensity);
+                    break;
+                }
                 struct CastFx { u32 c0; u32 c1; const char* lbl; };
                 static constexpr CastFx kFx[9] = {
                     { pal::kCyanBright,   pal::kCyanHi,   "VOLT!" },
@@ -371,10 +396,11 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 const char* txt = (e.tag == 3u) ? "WARP!"
                                 : ((e.tag == 2u) ? "CLEAR!"
                                 : ((e.tag == 4u) ? "SECRET PORTAL!"
-                                : ((e.tag == 5u) ? "BONUS!" : "DIVE!")));
-                const int sc = (e.tag == 3u || e.tag == 4u) ? 1 : 2;
+                                : ((e.tag == 5u) ? "BONUS!"
+                                : ((e.tag == 6u) ? "BONUS END!" : "DIVE!"))));
+                const int sc = (e.tag == 3u || e.tag == 4u || e.tag == 6u) ? 1 : 2;
                 spawnText(e.xPx, e.yPx - 14.0f, -44.0f, 0.82f, sc,
-                          (e.tag == 3u) ? pal::kCyanBright : ((e.tag == 4u || e.tag == 5u) ? pal::kGoldHi : pal::kVioletHi),
+                          (e.tag == 3u) ? pal::kCyanBright : ((e.tag == 4u || e.tag == 5u || e.tag == 6u) ? pal::kGoldHi : pal::kVioletHi),
                           "%s", txt);
                 break;
             }
@@ -422,14 +448,16 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 break;
             }
             case core::EventType::BallDrained: {
-                if (e.tag == 1) {
+                if (e.tag == 1 || e.tag == 2) {
                     spawnBurst(rng, e.xPx, e.yPx, 20, 90.0f, 220.0f, 0.0f, kTwoPi,
                                0.26f, 0.56f, 1.3f, pal::kCrimsonHi, pal::kWhiteHi, 90.0f);
                     spawnShockwave(e.xPx, e.yPx, 0.40f, 2.20f, 0.25f, pal::kWhiteHi);
                     spawnShockwave(e.xPx, e.yPx, 0.55f, 3.00f, 0.38f, pal::kCrimson);
                     addTrauma(0.75f * intensity);
-                    spawnText(e.xPx, e.yPx - 24.0f, -40.0f, 0.95f, 2, pal::kCrimsonHi,
-                              (e.valueInt > 0) ? "HULL BREACHED!" : "RUN OVER!");
+                    const char* drainTxt = (e.valueInt > 0)
+                        ? ((e.tag == 2) ? "BALL LOST!" : "HULL BREACHED!")
+                        : "RUN OVER!";
+                    spawnText(e.xPx, e.yPx - 24.0f, -40.0f, 0.95f, 2, pal::kCrimsonHi, "%s", drainTxt);
                 } else {
                     spawnBurst(rng, e.xPx, e.yPx, 8, 50.0f, 120.0f, 0.0f, kTwoPi,
                                0.18f, 0.36f, 0.90f, pal::kCrimson, pal::kAmber, 80.0f);

@@ -121,7 +121,7 @@ void DeckUi::drawFreePlayDeck(const GfxEngine& gfx, const PixelFont& font,
                               const core::GameState& state) const {
     const auto& r = state.run();
     const auto& bdef = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
-    const int best = (!state.isCustomFreePlay() && state.slot())
+    const int best = (!state.isCustomFreePlay() && state.slot() && r.currentBiomeId < core::kMaxFreePlayBoards)
         ? static_cast<int>(state.slot()->freePlayHighScores[r.currentBiomeId]) : 0;
 
     drawFittedText(font, state.freePlayBoardTitle(), 160.0f, 12.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.65f);

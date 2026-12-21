@@ -270,7 +270,7 @@ void GameState::completeEncounterVictory(PinballWorld& world, BossSystem& boss, 
     rollShopMerchant(rng);
     rollOffers(true, false, rng);
     setStatus(tokens > 0 ? "CLEARED! +%dC +%dL" : "CLEARED! +%dC!", encCoins, tokens);
-    bus.push({EventType::CardCast, 119.0f, 140.0f, 1.3f, tokens, 2});
+    bus.push({EventType::CardCast, 119.0f, 140.0f, 1.3f, tokens, 11});
     snapshotLaunchCheckpoint();
 }
 
@@ -346,8 +346,9 @@ void GameState::completeBossVictory(PinballWorld& world, BossSystem& boss, Event
             summaryCache_ = r; summaryCache_.phase = static_cast<uint8_t>(RunPhase::RunSummary);
             clearActiveRun(*slot_); persistCheckpoint();
         } else { fallbackRun_.phase = static_cast<uint8_t>(RunPhase::RunSummary); summaryCache_ = fallbackRun_; }
+        boss.reset();
         setStatus(unlockedModes ? "VICTORY! HARD+INF!" : "CAMPAIGN VICTORY! +%dL", tokens);
-        bus.push({EventType::CardCast, 119.0f, 130.0f, 1.5f, tokens, 2});
+        bus.push({EventType::CardCast, 119.0f, 130.0f, 1.5f, tokens, 11});
         return;
     }
 
@@ -371,6 +372,7 @@ void GameState::completeBossVictory(PinballWorld& world, BossSystem& boss, Event
 
 void GameState::handleRunDefeat() {
     pendingSocket_ = {}; hasLaunchCheckpoint_ = false; launchCheckpoint_ = {};
+    resetRuntimeCounters();
     if (slot_) {
         ActiveRunSave& r = slot_->run;
         recordDailyOutcome(r, false);

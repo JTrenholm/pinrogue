@@ -67,6 +67,8 @@ void PinballWorld::shutdown() {
     for (int i = 0; i < data::kMaxHoles; ++i) alcoveGateFixtures_[i] = nullptr;
     centerPostFixture_ = nullptr;
     kickbackFixture_ = nullptr;
+    maxKickbackCharges_ = 1;
+    kickbackCharges_ = 1;
     groundBody_ = nullptr;
     world_.reset();
     table_ = nullptr;

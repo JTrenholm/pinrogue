@@ -74,6 +74,7 @@ inline u32 cbColor(u32 baseCol, core::ColorblindMode mode) {
 class GameRenderer {
 public:
     void reset();
+    void clearTransientState();
 
     void setCameraMode(CameraMode mode) { mode_ = mode; }
     void toggleCameraMode();

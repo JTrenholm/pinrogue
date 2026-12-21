@@ -347,6 +347,11 @@ bool loadSaveSlot(int slotIndex, SaveSlot& out) {
     loaded.freePlayBoardsMask |= 0x1u;
     loaded.unlockedItemsExt[0] |= static_cast<uint64_t>(loaded.unlockedItemsMask);
     loaded.playerName[kPlayerNameMax - 1] = '\0';
+    loaded.run.handCardCount = clampi(loaded.run.handCardCount, 0, data::kMaxHandCards);
+    loaded.run.relicCount = clampi(loaded.run.relicCount, 0, data::kMaxRunRelics);
+    if (loaded.run.currentBiomeId >= static_cast<uint8_t>(data::kBiomeCount)) loaded.run.currentBiomeId = 0u;
+    if (loaded.run.starterBallId >= static_cast<uint8_t>(data::kStarterBallCount)) loaded.run.starterBallId = 0u;
+    loaded.run.floorNum = std::max<int32_t>(1, loaded.run.floorNum);
     out = loaded;
     return true;
 }
