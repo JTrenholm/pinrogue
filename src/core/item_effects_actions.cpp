@@ -130,11 +130,13 @@ void execCardBody(int handIdx, const data::ItemDef& def, float mk2, bool allowMi
         case data::EffectOp::CardBribeBreak:
             if (def.valueA > 0.0f) {
                 const int cost = static_cast<int>(def.valueA);
-                if (ctx.run.coins >= cost) {
+                if (!ctx.boss.isActive()) {
+                    ctx.setStatusFmt("NO BOSS ACTIVE");
+                } else if (ctx.run.coins >= cost) {
                     ctx.run.coins -= cost;
-                    ctx.boss.damageAllBarriers(static_cast<int>(def.valueB) + 2, ctx.bus, ctx.bossAccum);
+                    const int broken = ctx.boss.damageAllBarriers(static_cast<int>(def.valueB) + 2, ctx.bus, ctx.bossAccum);
                     ctx.boss.stunBoss(2.5f);
-                    ctx.setStatusFmt("BRIBE! SHIELDS BROKEN");
+                    ctx.setStatusFmt(broken > 0 ? "BRIBE! SHIELDS BROKEN" : "BRIBE! BOSS STUNNED");
                 } else ctx.setStatusFmt("NEED %dC FOR BRIBE", cost);
             } else {
                 const int dmg = std::max(15, static_cast<int>(std::lround(static_cast<float>(ctx.run.coins) * def.valueB * mk2)));
@@ -252,3 +254,4 @@ void executeActiveCard(int handIdx, const data::ItemDef& def, bool isMk2, ItemAc
 }
 
 }
+

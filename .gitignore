@@ -19,3 +19,5 @@ AGENTS.md
 STATUS.md
 
 assets/lint_tables.png
+release_push.ps1
+release_push.bat
