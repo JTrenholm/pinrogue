@@ -1,66 +1,212 @@
 BasicInfo:
-  Title                   : "PINROGUE"
-  ProductCode             : "CTR-H-PNRG"
-  Logo                    : Homebrew
+  Title: "PINROGUE"
+  CompanyCode: "00"
+  ProductCode: "CTR-H-PNRG"
+  ContentType: Application
+  Logo: Homebrew
+
+RomFs:
+  RootPath: romfs
 
 TitleInfo:
-  UniqueId                : 0x0F910
-  Category                : Application
+  UniqueId: 0x0F910
+  Category: Application
 
 Option:
-  UseOnSD                 : true
-  FreeProductType         : true
-  MediaFootprint          : false
-  EnableCrypt             : false
-  EnableCompress          : true
+  UseOnSD: true
+  FreeProductCode: true
+  MediaFootPadding: false
+  EnableCrypt: false
+  EnableCompress: true
 
 AccessControlInfo:
-  CoreVersion                   : 2
-  DescVersion                   : 0
-  ReleaseKernelVersion          : "2.46-0"
-  HandleShareableResources      : true
-  ExtSaveDataAccessControl      : false
-  UseExtSaveDataAccessControl   : false
-  AccessibleSaveDataIds         : 0x0000000000000000
-  SystemSaveDataId1             : 0x00000000
-  SystemSaveDataId2             : 0x00000000
-  OtherUserSaveDataId1          : 0x00000000
-  OtherUserSaveDataId2          : 0x00000000
-  OtherUserSaveDataId3          : 0x00000000
-  UseOtherVariationSaveData     : false
-  MaxCpu                        : 0x00
-  MemoryType                    : Application
-  SystemMode                    : 64MB
-  SystemModeExt                 : Legacy
-  IdealProcessor                : 0
-  AffinityMask                  : 1
-  Priority                      : 16
-  FsAccessInfo:
-    - Target: FsbAccess
-    - Target: FileSystemAccess
-    - Target: SaveDataAccess
-    - Target: RomFsAccess
-    - Target: SdmcAccess
+  CoreVersion: 2
+  DescVersion: 2
+  ReleaseKernelMajor: "02"
+  ReleaseKernelMinor: "33"
+  UseExtSaveData: false
+  FileSystemAccess:
+    - DirectSdmc
+    - DirectSdmcWrite
+  MemoryType: Application
+  SystemMode: 64MB
+  SystemModeExt: Legacy
+  IdealProcessor: 0
+  AffinityMask: 1
+  Priority: 16
+  MaxCpu: 0x9E
+  HandleTableSize: 0x200
+  ResourceLimitCategory: Application
+  DisableDebug: false
+  EnableForceDebug: false
+  CanWriteSharedPage: true
+  CanUsePrivilegedPriority: false
+  CanUseNonAlphabetAndNumber: true
+  PermitMainFunctionArgument: true
+  CanShareDeviceMemory: true
+  RunnableOnSleep: false
+  SpecialMemoryArrange: false
+  IORegisterMapping:
+    - 1ff50000-1ff57fff
+    - 1ff70000-1ff77fff
+  MemoryMapping:
+    - 1f000000-1f5fffff:r
+  SystemCallAccess:
+    Svc001: 1
+    Svc002: 2
+    Svc003: 3
+    Svc004: 4
+    Svc005: 5
+    Svc006: 6
+    Svc007: 7
+    Svc008: 8
+    Svc009: 9
+    Svc010: 10
+    Svc011: 11
+    Svc012: 12
+    Svc013: 13
+    Svc014: 14
+    Svc015: 15
+    Svc016: 16
+    Svc017: 17
+    Svc018: 18
+    Svc019: 19
+    Svc020: 20
+    Svc021: 21
+    Svc022: 22
+    Svc023: 23
+    Svc024: 24
+    Svc025: 25
+    Svc026: 26
+    Svc027: 27
+    Svc028: 28
+    Svc029: 29
+    Svc030: 30
+    Svc031: 31
+    Svc032: 32
+    Svc033: 33
+    Svc034: 34
+    Svc035: 35
+    Svc036: 36
+    Svc037: 37
+    Svc038: 38
+    Svc039: 39
+    Svc040: 40
+    Svc041: 41
+    Svc042: 42
+    Svc043: 43
+    Svc044: 44
+    Svc045: 45
+    Svc046: 46
+    Svc047: 47
+    Svc048: 48
+    Svc049: 49
+    Svc050: 50
+    Svc051: 51
+    Svc052: 52
+    Svc053: 53
+    Svc054: 54
+    Svc055: 55
+    Svc056: 56
+    Svc057: 57
+    Svc058: 58
+    Svc059: 59
+    Svc060: 60
+    Svc061: 61
+    Svc062: 62
+    Svc063: 63
+    Svc064: 64
+    Svc065: 65
+    Svc066: 66
+    Svc067: 67
+    Svc068: 68
+    Svc069: 69
+    Svc070: 70
+    Svc071: 71
+    Svc072: 72
+    Svc073: 73
+    Svc074: 74
+    Svc075: 75
+    Svc076: 76
+    Svc077: 77
+    Svc078: 78
+    Svc079: 79
+    Svc080: 80
+    Svc081: 81
+    Svc082: 82
+    Svc083: 83
+    Svc084: 84
+    Svc085: 85
+    Svc086: 86
+    Svc087: 87
+    Svc088: 88
+    Svc089: 89
+    Svc090: 90
+    Svc091: 91
+    Svc092: 92
+    Svc093: 93
+    Svc094: 94
+    Svc095: 95
+    Svc096: 96
+    Svc097: 97
+    Svc098: 98
+    Svc099: 99
+    Svc100: 100
+    Svc101: 101
+    Svc102: 102
+    Svc103: 103
+    Svc104: 104
+    Svc105: 105
+    Svc106: 106
+    Svc107: 107
+    Svc108: 108
+    Svc109: 109
+    Svc110: 110
+    Svc111: 111
+    Svc112: 112
+    Svc113: 113
+    Svc114: 114
+    Svc115: 115
+    Svc116: 116
+    Svc117: 117
+    Svc118: 118
+    Svc119: 119
+    Svc120: 120
+    Svc121: 121
+    Svc122: 122
+    Svc123: 123
+    Svc124: 124
+    Svc125: 125
   ServiceAccessControl:
     - APT:U
     - ac:u
     - am:net
+    - cam:u
     - cfg:u
-    - csnd:SND
     - dsp::DSP
+    - fs:USER
     - gsp::Gpu
     - hid:USER
     - ir:rst
     - ndm:u
-    - nwm:UDS
     - ptm:u
     - ptm:sysm
-    - qtm:u
-    - ssl:c
 
 SystemControlInfo:
-  SaveDataSize                  : 0KB
-  RemasterVersion               : 0
-  StackSize                     : 0x00004000
-  Dependencies:
-    gsp: 0x00000008
+  SaveDataSize: 0KB
+  RemasterVersion: 0
+  StackSize: 0x00040000
+  Dependency:
+    ac: 0x0004013000002402
+    am: 0x0004013000001502
+    camera: 0x0004013000001602
+    cfg: 0x0004013000001702
+    dsp: 0x0004013000001a02
+    gsp: 0x0004013000001c02
+    hid: 0x0004013000001d02
+    ir: 0x0004013000003302
+    ndm: 0x0004013000002b02
+    ptm: 0x0004013000002202
+
+
+
