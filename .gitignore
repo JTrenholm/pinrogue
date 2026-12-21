@@ -17,3 +17,5 @@ __pycache__/
 AGENTS.md
 .antigravityignore
 STATUS.md
+
+assets/lint_tables.png

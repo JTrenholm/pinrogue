@@ -3,72 +3,75 @@
 </p>
 
 <p align="center">
-  <strong>A native C++17 roguelite pinball game for the Nintendo 3DS family</strong><br/>
-  Old 3DS &bull; New 3DS &bull; 2DS &bull; New 2DS XL
+  <strong>Roguelite pinball for the Nintendo 3DS family</strong><br/>
+  Works on Old 3DS, New 3DS, 2DS, and New 2DS XL
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Nintendo%203DS%20%2F%202DS-00c2ff?style=flat-square" alt="Platform" />
-  <img src="https://img.shields.io/badge/Release-v2.0-f0b429?style=flat-square" alt="Release v2.0" />
-  <img src="https://img.shields.io/badge/Engine-C%2B%2B17%20%2B%20Box2D%20%2B%20Citro2D-1f2937?style=flat-square" alt="Engine" />
+  <img src="https://img.shields.io/badge/Version-2.0-f0b429?style=flat-square" alt="Version 2.0" />
+  <img src="https://img.shields.io/badge/Written%20in-C%2B%2B17%20%2B%20Box2D-1f2937?style=flat-square" alt="Written in C++17 and Box2D" />
   <img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-b91c1c?style=flat-square" alt="License" />
 </p>
 
 <p align="center">
-  <img src="docs/showcase_strip.png" alt="PINROGUE Sprites - Starter Balls, Cards, Table Pieces, and Bosses" />
+  <img src="docs/showcase_strip.png" alt="PINROGUE Sprites" />
 </p>
+
+PINROGUE is a native C++17 roguelite pinball homebrew built with Box2D and Citro2D. Pick a starter ball, survive through 10 different tables, draft cards, relics, and socketable board pieces as you go, upgrade gear at the Board Forge, and fight floor bosses once Dread hits 100%.
 
 ---
 
 ## Download & Install
 
-Scan with **FBI** (**Remote Install -> Scan QR Code**) on your 3DS / 2DS, or grab the files directly from the [Releases](https://github.com/JTrenholm/pinrogue/releases/latest) page.
+Scan either QR code in **FBI** (**Remote Install -> Scan QR Code**), or grab the files directly from [Releases](https://github.com/JTrenholm/pinrogue/releases/latest).
 
-| HOME Menu App (`.cia` - Recommended) | Homebrew Launcher (`.3dsx`) |
+| HOME Menu (`.cia` - Recommended) | Homebrew Launcher (`.3dsx`) |
 | :---: | :---: |
 | <img src="docs/qr_cia.png" width="180" alt="FBI QR Code for pinrogue.cia" /> | <img src="docs/qr_3dsx.png" width="180" alt="FBI QR Code for pinrogue.3dsx" /> |
 | **[Download `pinrogue.cia`](https://github.com/JTrenholm/pinrogue/releases/latest/download/pinrogue.cia)** | **[Download `pinrogue.3dsx`](https://github.com/JTrenholm/pinrogue/releases/latest/download/pinrogue.3dsx)** |
 
-### Option 1: HOME Menu App (`.cia`)
-1. Open **FBI** on your 3DS / 2DS, select **Remote Install -> Scan QR Code**, and scan the `.cia` QR code above (or copy `pinrogue.cia` to your SD card and install it with FBI).
-2. Unwrap the gift on your **HOME Menu** and launch PINROGUE directly.
-3. Supports outer-camera QR scanning out of the box without needing a Homebrew Launcher donor title.
+### HOME Menu App (`.cia`)
+1. Open **FBI**, pick **Remote Install -> Scan QR Code**, and scan the `.cia` QR code above (or copy `pinrogue.cia` to your SD card and install it manually).
+2. Unwrap it on your HOME Menu and launch. Outer-camera QR scanning works right out of the box.
 
-### Option 2: Homebrew Launcher (`.3dsx`)
+### Homebrew Launcher (`.3dsx`)
 1. Copy `pinrogue.3dsx` to `sdmc:/3ds/pinrogue/pinrogue.3dsx` (or scan the `.3dsx` QR code in FBI).
-2. Launch via the **Homebrew Launcher**.
-   - *Note for QR scanning:* Launch through the standalone Homebrew Launcher `.cia` (or a camera-enabled donor title) so the system grants `cam:u` outer-camera access.
+2. Launch from the Homebrew Launcher.
+   - If you want to scan custom table or seed QR codes from the `.3dsx` build, launch through the standalone Homebrew Launcher `.cia` (or a camera-enabled donor app) so the system allows `cam:u` access.
 
-Save files, custom `.pntbl` tables, and exported `.bmp` QR cards are created automatically under `sdmc:/3ds/pinrogue/`.
+Saves, custom `.pntbl` boards, and exported `.bmp` QR cards are saved under `sdmc:/3ds/pinrogue/`.
 
 ---
 
-## Features
+## What's Inside
 
-- **Roguelite Pinball Loop:** Play across 10 biomes, draft from 185 cards, relics, and socketable table pieces, upgrade gear to MK II in the Board Forge, and battle floor bosses when Dread hits 100%.
-- **Dual-Screen Arcade Cabinet:** Top screen runs the 60 FPS Box2D playfield, DMD cockpit, and dynamic camera; bottom screen drives the touch Command Deck, drafting, and loadout menus.
-- **Stylus Table Builder & QR Sharing:** Design custom 380px, 412px, or 444px boards with live ball-clearance pinch warnings, test-play instantly with `START`, export compact `.pntbl` / `.bmp` QR codes, and scan boards or run seeds with the outer 3DS camera.
-- **Offline Replayability:** Built-in Free Play tables, Daily runs, deterministic `PNRG-XXXX-XXXX` seed runs, and 3 save slots.
+- 10 biomes with distinct layouts, hazards, and floor bosses
+- 185 cards, relics, and socketable table pieces, plus MK II upgrades in the Board Forge
+- 60 FPS Box2D physics on the top screen with a touch Command Deck on the bottom screen
+- Stylus Table Builder in Free Play (380px, 412px, and 444px boards) with live ball-clearance checks and instant `START` test play
+- QR code export and outer-camera QR scanning for sharing custom tables and `PNRG-XXXX-XXXX` run seeds
+- Free Play, Daily runs, seeded runs, and 3 save slots (all offline)
 
 ---
 
 ## Controls
 
-| Input | Action |
+| Button | Action |
 | :--- | :--- |
 | `L` / `R` *(or `D-Pad Left` / `A` alt map)* | Left / Right Flippers |
-| Hold `A` or `D-Pad Down` | Pull and Release Plunger |
-| `D-Pad` *(or `Circle Pad` alt map)* | Nudge Table |
+| Hold `A` or `D-Pad Down` | Plunger |
+| `D-Pad` *(or `Circle Pad` alt map)* | Nudge |
 | `Circle Pad` / Touch | Scroll Command Deck |
-| `X` / `Y` or Touch | Cast Focused Card |
-| `SELECT` | Toggle Camera Mode (Follow / Full) |
-| `START` | Pause / Toggle Builder Test Play |
+| `X` / `Y` or Touch | Cast Card |
+| `SELECT` | Toggle Camera (Follow / Full) |
+| `START` | Pause / Test Play in Builder |
 
 ---
 
 ## Building from Source
 
-Requires [devkitPro](https://devkitpro.org/) (`devkitARM`, `libctru`, `citro2d`, `citro3d`, `tex3ds`) and Python 3 with Pillow for atlas generation.
+Requires [devkitPro](https://devkitpro.org/) (`devkitARM`, `libctru`, `citro2d`, `citro3d`, `tex3ds`) and Python 3 with Pillow. Packaging a `.cia` also uses `makerom` and `bannertool`.
 
 ~~~powershell
 .\build.ps1
