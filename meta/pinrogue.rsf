@@ -1,0 +1,66 @@
+BasicInfo:
+  Title                   : "PINROGUE"
+  ProductCode             : "CTR-H-PNRG"
+  Logo                    : Homebrew
+
+TitleInfo:
+  UniqueId                : 0x0F910
+  Category                : Application
+
+Option:
+  UseOnSD                 : true
+  FreeProductType         : true
+  MediaFootprint          : false
+  EnableCrypt             : false
+  EnableCompress          : true
+
+AccessControlInfo:
+  CoreVersion                   : 2
+  DescVersion                   : 0
+  ReleaseKernelVersion          : "2.46-0"
+  HandleShareableResources      : true
+  ExtSaveDataAccessControl      : false
+  UseExtSaveDataAccessControl   : false
+  AccessibleSaveDataIds         : 0x0000000000000000
+  SystemSaveDataId1             : 0x00000000
+  SystemSaveDataId2             : 0x00000000
+  OtherUserSaveDataId1          : 0x00000000
+  OtherUserSaveDataId2          : 0x00000000
+  OtherUserSaveDataId3          : 0x00000000
+  UseOtherVariationSaveData     : false
+  MaxCpu                        : 0x00
+  MemoryType                    : Application
+  SystemMode                    : 64MB
+  SystemModeExt                 : Legacy
+  IdealProcessor                : 0
+  AffinityMask                  : 1
+  Priority                      : 16
+  FsAccessInfo:
+    - Target: FsbAccess
+    - Target: FileSystemAccess
+    - Target: SaveDataAccess
+    - Target: RomFsAccess
+    - Target: SdmcAccess
+  ServiceAccessControl:
+    - APT:U
+    - ac:u
+    - am:net
+    - cfg:u
+    - csnd:SND
+    - dsp::DSP
+    - gsp::Gpu
+    - hid:USER
+    - ir:rst
+    - ndm:u
+    - nwm:UDS
+    - ptm:u
+    - ptm:sysm
+    - qtm:u
+    - ssl:c
+
+SystemControlInfo:
+  SaveDataSize                  : 0KB
+  RemasterVersion               : 0
+  StackSize                     : 0x00004000
+  Dependencies:
+    gsp: 0x00000008

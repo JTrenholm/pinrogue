@@ -1,0 +1,24 @@
+PINROGUE - All Rights Reserved
+
+Copyright (c) 2026 Jaimason C. Trenholm (JTrenholm)
+
+All rights reserved.
+
+This repository is shared for viewing and reference only. You may
+download and run official compiled releases for personal, non-commercial
+play on Nintendo 3DS / 2DS hardware or compatible emulators.
+
+Without prior written permission from the copyright holder, you may NOT:
+  - Copy, mirror, or redistribute the source code, artwork, audio, or binaries
+  - Modify, adapt, or create derivative works from this codebase or its assets
+  - Reuse any part of this project in commercial or non-commercial projects
+
+------------------------------------------------------------------------
+Third-Party Libraries
+
+The third_party/ directory contains third-party libraries governed by
+their own open-source licenses:
+
+  - Box2D (third_party/box2d) - MIT License, Copyright (c) Erin Catto
+  - QR Code generator (third_party/qrcodegen) - MIT License, Project Nayuki
+  - quirc (third_party/quirc) - ISC License, Copyright (c) Daniel Beer
