@@ -63,7 +63,7 @@ int BossSystem::executeAllMinions(int dmgPerMinion, EventBus& bus, BossStepResul
 
 void BossSystem::resolveShieldPlates(float dtSec, PinballWorld& world, EventBus& bus, BossStepResult& out) {
     shieldCritWindowTimer_ = std::max(0.0f, shieldCritWindowTimer_ - dtSec);
-    if (shieldPlatesMask_ == 0 || defeated_ || encounterOnly_) return;
+    if (!active_ || shieldPlatesMask_ == 0 || defeated_ || encounterOnly_) return;
     shieldPlateAngle_ += dtSec * 1.8f;
     const float orbitR = radiusPx() + 13.0f;
 

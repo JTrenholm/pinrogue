@@ -21,7 +21,10 @@ static_assert(std::is_trivially_copyable<SaveSlot>::value, "SaveSlot must stay t
 namespace {
 
 constexpr uint32_t kSaveMagic = 0x50525356u;
-constexpr uint16_t kSaveVersion = 4;
+constexpr uint16_t kSaveVersionV4 = 4;
+constexpr uint16_t kSaveVersion = 5;
+constexpr size_t kSaveV4PayloadBytes = offsetof(SaveSlot, v3);
+static_assert(kSaveV4PayloadBytes < sizeof(SaveSlot), "V3Ext must append after V4 layout");
 
 struct SaveFileHeader {
     uint32_t magic = kSaveMagic;
@@ -105,6 +108,8 @@ bool loadSettings(const char* path, UserSettings& out) {
             out.flipperMap = static_cast<FlipperMap>(clampi(std::atoi(val), 0, 1));
         } else if (std::strcmp(key, "nudgeSens") == 0) {
             out.nudgeSens = static_cast<NudgeSens>(clampi(std::atoi(val), 0, 2));
+        } else if (std::strcmp(key, "stereo3dEnabled") == 0) {
+            out.stereo3dEnabled = (std::atoi(val) != 0);
         }
     }
     std::fclose(f);
@@ -127,6 +132,7 @@ bool saveSettings(const char* path, const UserSettings& in) {
     std::fprintf(f, "defaultCameraMode=%d\n", static_cast<int>(in.defaultCameraMode));
     std::fprintf(f, "flipperMap=%d\n", static_cast<int>(in.flipperMap));
     std::fprintf(f, "nudgeSens=%d\n", static_cast<int>(in.nudgeSens));
+    std::fprintf(f, "stereo3dEnabled=%d\n", in.stereo3dEnabled ? 1 : 0);
     std::fclose(f);
     return true;
 }
@@ -330,18 +336,32 @@ bool loadSaveSlot(int slotIndex, SaveSlot& out) {
     if (!f) return false;
 
     SaveFileHeader hdr{};
-    SaveSlot loaded{};
-    const bool okRead = (std::fread(&hdr, sizeof(hdr), 1, f) == 1) &&
-                        (std::fread(&loaded, sizeof(loaded), 1, f) == 1);
+    if (std::fread(&hdr, sizeof(hdr), 1, f) != 1 || hdr.magic != kSaveMagic) {
+        std::fclose(f);
+        return false;
+    }
+    SaveSlot loaded = defaultSaveSlot();
+    size_t readLen = 0;
+    if (hdr.version == kSaveVersion && hdr.payloadBytes == sizeof(SaveSlot)) {
+        readLen = sizeof(SaveSlot);
+    } else if (hdr.version == kSaveVersionV4 && hdr.payloadBytes == kSaveV4PayloadBytes) {
+        readLen = kSaveV4PayloadBytes;
+    } else {
+        std::fclose(f);
+        return false;
+    }
+    const bool okBody = (std::fread(&loaded, 1, readLen, f) == readLen);
     std::fclose(f);
-
-    if (!okRead || hdr.magic != kSaveMagic || hdr.version != kSaveVersion ||
-        hdr.payloadBytes != sizeof(SaveSlot)) {
+    if (!okBody || fnv1a32(&loaded, readLen) != hdr.checksum) {
         return false;
     }
-    if (fnv1a32(&loaded, sizeof(loaded)) != hdr.checksum) {
-        return false;
+    if (hdr.version == kSaveVersionV4) {
+        loaded.v3 = SaveSlot::V3Ext{};
     }
+    loaded.v3.unlockedPalettesMask |= 0x1u;
+    loaded.v3.unlockedFlippersMask |= 0x1u;
+    loaded.v3.unlockedBumpersMask |= 0x1u;
+    loaded.v3.unlockedTrailsMask |= 0x1u;
     loaded.unlockedBallsMask |= 0x1u;
     loaded.unlockedCosmeticsMask |= 0x1u;
     loaded.freePlayBoardsMask |= 0x1u;

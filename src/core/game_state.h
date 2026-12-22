@@ -10,6 +10,7 @@
 #include "core/pinball_world.h"
 #include "core/rng.h"
 #include "core/save_system.h"
+#include "core/seed_codec.h"
 #include "data/balls_data.h"
 #include "data/boss_data.h"
 #include "data/constants.h"
@@ -54,7 +55,8 @@ struct PrepLootDrone {
 enum class BonusRoomKind : uint8_t {
     None = 0,
     CoinRush,
-    ShadowMiniBoss
+    ShadowMiniBoss,
+    VaultLock
 };
 
 struct BonusTarget {
@@ -77,12 +79,19 @@ public:
     static constexpr float kSecretPortalRadiusPx = 15.0f;
     static constexpr float kSecretPortalDurationSec = 18.0f;
     static constexpr float kBonusRoomDurationSec = 15.0f;
+    static constexpr float kVaultBonusDurationSec = 30.0f;
+    static constexpr float kVaultPinRadiusPx = 14.5f;
+    static constexpr data::Vec2 kVaultPinPos[3] = {
+        {64.0f, 104.0f}, {119.0f, 86.0f}, {174.0f, 104.0f}
+    };
     static int miniActFloorInAct(int floorNum, bool isInfinite);
     static const char* bossArenaStyleLabel(data::BossArenaStyle style);
 
     void bindSlot(SaveSlot* slot, int slotIndex);
     void beginNewRun(Rng& rng, data::StarterBallId ballId = data::StarterBallId::Steel,
                      uint8_t modeFlags = 0, uint32_t fixedSeed = 0u);
+    void beginDailyRun(uint32_t ymd, PinballWorld& world, BossSystem& boss,
+                       EventBus& bus, Rng& rng);
     void formatActiveSeedCode(char outBuf[16]) const;
     void resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng);
     bool saveLaunchCheckpointToSlot();
@@ -179,6 +188,8 @@ public:
     float dread01() const { return run().dread01; }
     bool isDreadWarning() const { return phase() == RunPhase::PrepBalls && run().dread01 >= 0.50f; }
     bool isMagnetActive() const { return magnetTimer_ > 0.0f; }
+    bool isIgnitionActive() const { return ignitionTimer_ > 0.0f; }
+    bool isOverdriveBoardActive() const { return overdriveBoardTimer_ > 0.0f; }
     float physicsTimeScale() const { return (bulletTimeTimer_ > 0.0f) ? 0.55f : 1.0f; }
     int cardShards() const { return cardShards_; }
     float cardCastCooldown() const { return cardCastCooldown_; }
@@ -194,6 +205,20 @@ public:
     BonusRoomKind bonusRoomKind() const { return bonusRoomKind_; }
     float bonusRoomTimer() const { return bonusRoomTimer_; }
     const BonusTarget& bonusTarget(int i) const;
+    bool isVaultLockActive() const { return vaultRoomActive_; }
+    int vaultPinStep() const { return vaultPinStep_; }
+    float vaultPinFlash(int i) const { return (i >= 0 && i < 3) ? vaultPinFlash_[i] : 0.0f; }
+    float vaultPinWrongTimer(int i) const { return (i >= 0 && i < 3) ? vaultPinWrongTimer_[i] : 0.0f; }
+    bool isDailyObjectiveActive() const { return dailyObjectiveActive_; }
+    const DailyChallengeSpec& dailySpec() const { return dailySpec_; }
+    int dailyGoalProgress() const { return dailyGoalProgress_; }
+    int dailyGoalTarget() const { return dailyGoalTarget_; }
+    float dailyTimerSec() const { return dailyTimerSec_; }
+    bool dailyGoalWon() const { return dailyGoalWon_; }
+    int dailyStreakSnap() const { return dailyStreakSnap_; }
+    bool dailyRewardJustEarned() const { return dailyRewardJustEarned_; }
+    float dailyProgress01() const;
+    void formatDailyHud(char* line1, size_t n1, char* line2, size_t n2) const;
     float arenaBannerTimer() const { return arenaBannerTimer_; }
     const char* statusLine() const { return statusLine_; }
 
@@ -245,6 +270,8 @@ private:
     void clearBonusRoomState();
     void enterBonusRoom(PinballWorld& world, EventBus& bus, Rng& rng);
     void exitBonusRoom(PinballWorld& world, EventBus& bus, bool completedEarly);
+    void stepVaultLock(float dtSec, PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng);
+    void finishDailyObjective(bool won, PinballWorld& world, BossSystem& boss, EventBus& bus);
     void stepSecretPortalAndBonusRoom(float dtSec, PinballWorld& world, EventBus& bus, Rng& rng);
     void stepFreePlay(PinballWorld& world, EventBus& bus, Rng& rng);
     void processFreePlayEvents(PinballWorld& world, EventBus& bus);
@@ -300,6 +327,12 @@ private:
     float magnetTimer_ = 0.0f;
     float bulletTimeTimer_ = 0.0f;
     float floatTimer_ = 0.0f;
+    float ignitionTimer_ = 0.0f;
+    float ignitionBonusPct_ = 0.0f;
+    float gravityRailsCd_ = 0.0f;
+    float overdriveBoardTimer_ = 0.0f;
+    int vampireFlipperHits_ = 0;
+    bool vampireHealUsedFloor_ = false;
     float cardCastCooldown_ = 0.0f;
     float cardPowerBonus01_ = 0.0f;
     bool boardIntroActive_ = false;
@@ -331,6 +364,7 @@ private:
     float gamblerGravMult_ = 1.0f;
     float gamblerDmgMult_ = 1.0f;
     float gamblerCoinMult_ = 1.0f;
+    float rainbowRestDelta_ = 0.0f;
     float debtTaxTimer_ = 0.0f;
     float gildedHoldTimer_ = 0.0f;
     int skillChainStage_ = 0;
@@ -365,10 +399,26 @@ private:
     int bonusCoinsEarned_ = 0;
     int bonusXpEarned_ = 0;
     float bonusHitCd_[cfg::kMaxBalls]{};
+    bool vaultRoomActive_ = false;
+    bool vaultRoomIsEncounter_ = false;
+    int vaultPinStep_ = 0;
+    float vaultPinFlash_[3]{};
+    float vaultPinWrongTimer_[3]{};
+    bool dailyObjectiveActive_ = false;
+    DailyChallengeSpec dailySpec_{};
+    int dailyGoalProgress_ = 0;
+    int dailyGoalTarget_ = 0;
+    float dailyTimerSec_ = 0.0f;
+    float dailySpawnTimer_ = 0.0f;
+    float dailyMortarTimer_ = 0.0f;
+    bool dailyGoalWon_ = false;
+    int dailyStreakSnap_ = 0;
+    bool dailyRewardJustEarned_ = false;
 
     float encTimerSec_ = 0.0f;
     float encSpawnTimer_ = 0.0f;
     float encMortarTimer_ = 0.0f;
+    float encTargetTimer_ = 0.0f;
     int encRampsDone_ = 0, encRampsGoal_ = 0;
     int encDropsDone_ = 0, encDropsGoal_ = 0;
     int encBumpersDone_ = 0, encBumpersGoal_ = 0;

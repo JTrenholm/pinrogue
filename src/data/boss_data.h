@@ -234,6 +234,35 @@ inline const BossDef& getBossDef(BossId id) {
     return (idx >= 0 && idx < kBossCatalogCount) ? kBossCatalog[idx] : kBossCatalog[0];
 }
 
+inline uint8_t bossDeathProfile(BossId id) {
+    switch (id) {
+        case BossId::AstralWeaverMega:
+        case BossId::CosmicCoreFinal:
+        case BossId::PhantomWeaver:
+        case BossId::MirrorTwins:
+        case BossId::CroupierMega:
+            return 1u;
+        case BossId::HiveMatriarch:
+        case BossId::PlagueBroodMega:
+        case BossId::SiphonLeech:
+            return 2u;
+        case BossId::GlacierColossusMega:
+        case BossId::ReactorKrakenMega:
+            return 3u;
+        case BossId::FurnaceTitanMega:
+            return 4u;
+        case BossId::ClockworkMechBeast:
+        case BossId::VoltSentinel:
+        case BossId::TinWardenMega:
+        case BossId::BrassLeviathanMega:
+        case BossId::IronBastion:
+        case BossId::MortarRig:
+        case BossId::VaultGolemMega:
+        default:
+            return 0u;
+    }
+}
+
 inline BossId megaBossForBiome(BiomeId biome) {
     switch (biome) {
         case BiomeId::ArcadeCrypt:      return BossId::TinWardenMega;
@@ -291,9 +320,9 @@ inline const char* encounterKindName(FloorEncounterKind k) {
         case FloorEncounterKind::StandardBoss:     return "FLOOR BOSS";
         case FloorEncounterKind::MegaBoss:         return "MEGA BOSS";
         case FloorEncounterKind::FinalBoss:        return "FINAL BOSS";
-        case FloorEncounterKind::SurvivalGauntlet: return "SURVIVAL 45S";
-        case FloorEncounterKind::VaultHeist:       return "VAULT HEIST";
-        case FloorEncounterKind::MinionSiege:      return "MINION SIEGE";
+        case FloorEncounterKind::SurvivalGauntlet: return "DREAD GAUNTLET";
+        case FloorEncounterKind::VaultHeist:       return "CRACK THE LOCK";
+        case FloorEncounterKind::MinionSiege:      return "SWARM GALLERY";
     }
     return "FLOOR BOSS";
 }

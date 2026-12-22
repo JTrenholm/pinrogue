@@ -9,7 +9,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Nintendo%203DS%20%2F%202DS-00c2ff?style=flat-square" alt="Platform" />
-  <img src="https://img.shields.io/badge/Version-2.0-f0b429?style=flat-square" alt="Version 2.0" />
+  <img src="https://img.shields.io/badge/Version-3.0-f0b429?style=flat-square" alt="Version 3.0" />
   <img src="https://img.shields.io/badge/Written%20in-C%2B%2B17%20%2B%20Box2D-1f2937?style=flat-square" alt="Written in C++17 and Box2D" />
   <img src="https://img.shields.io/badge/License-All%20Rights%20Reserved-b91c1c?style=flat-square" alt="License" />
 </p>
@@ -44,14 +44,24 @@ Saves, custom `.pntbl` boards, and exported `.bmp` QR cards are saved under `sdm
 
 ---
 
+## What's New in v3.0
+
+- **Sprite & UI Overhaul:** Full word-wrapped Draft & Shop cards with zero truncation, plain-English HUD labels, and refreshed pixel-art icons
+- **193 Items & 26 Starter Balls:** Includes new v3.0 board-altering items (`OVERDRIVE BOARD`, `PLASMA KICKBACK`, `VOLT BUMPERS`, `MIDAS BUMPERS`, `VAMPIRE FLIPPERS`, `IGNITION FLIPPERS`, `RICOCHET RAILS`, `GRAVITY RAILS`) plus **Rainbow** and **Cluster** starter balls
+- **Crack the Lock & Dedicated Minigame Boards:** Secret Portals always open **CRACK THE LOCK** (`1 -> 2 -> 3` vault pins); non-boss floor encounters now run on dedicated arenas (**CRACK THE LOCK**, **SWARM GALLERY**, and **DREAD GAUNTLET**)
+- **Daily Objectives & Saved QR Gallery:** Daily goal tracking with streak rewards, plus one-tap **SAVED QR** access from the Main Hub and Free Play with labeled QR `.bmp` exports under `sdmc:/3ds/pinrogue/exports/`
+- **Item About Pages & Cosmetic Shop:** Press `Y` in the Codex or Meta Shop for lore, exact effects, and synergy hints; unlock and equip themes, flippers, bumpers, and ball trails
+- **Hard Mode Variations & Archetype Death VFX:** Escalated Hard Mode boss patterns, multi-stage archetype death bursts, **Beta Stereoscopic 3D Depth** toggle (default `OFF`), and automatic `v2.0 -> v3.0` save migration
+
 ## What's Inside
 
 - 10 biomes with distinct layouts, hazards, and floor bosses
-- 185 cards, relics, and socketable table pieces, plus MK II upgrades in the Board Forge
+- 193 cards, relics, and socketable table pieces, plus MK II upgrades in the Board Forge
+- 26 unlockable starter balls including **Rainbow** and **Cluster**
 - 60 FPS Box2D physics on the top screen with a touch Command Deck on the bottom screen
 - Stylus Table Builder in Free Play (380px, 412px, and 444px boards) with live ball-clearance checks and instant `START` test play
 - QR code export and outer-camera QR scanning for sharing custom tables and `PNRG-XXXX-XXXX` run seeds
-- Free Play, Daily runs, seeded runs, and 3 save slots (all offline)
+- Free Play, Daily Objectives, seeded runs, and 3 save slots (all offline, automatic v2.0->v3.0 save migration)
 
 ---
 

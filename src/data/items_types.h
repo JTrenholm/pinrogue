@@ -158,7 +158,15 @@ enum class EffectOp : uint8_t {
     ScaleDmgPerSacrifice,
     ScaleDmgPerCombo,
     ScaleDmgPerSocket,
-    CurseTradeoff
+    CurseTradeoff,
+    VoltBumpers,
+    MidasBumpers,
+    VampireFlippers,
+    IgnitionFlippers,
+    RicochetRails,
+    GravityRails,
+    PlasmaKickback,
+    CardOverdriveBoard
 };
 
 enum class TablePieceKind : uint8_t {

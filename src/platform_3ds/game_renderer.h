@@ -28,6 +28,8 @@ struct TopHudInfo {
     int displayedXp = 0;
     bool sfxReady = false;
     bool magnetActive = false;
+    bool ignitionActive = false;
+    bool overdriveBoardActive = false;
     bool buildPhaseActive = false;
     bool wantPortalRamp = false;
     bool wantPortalDrop = false;
@@ -43,6 +45,10 @@ struct TopHudInfo {
     float encounterProg01 = 0.0f;
     char encounterLine1[36]{};
     char encounterLine2[36]{};
+    bool inDailyObj = false;
+    float dailyProg01 = 0.0f;
+    char dailyLine1[36]{};
+    char dailyLine2[36]{};
     int bossHullHearts = 3;
     int prepBallsLeft = 3;
     bool attractMode = false;
@@ -52,6 +58,10 @@ struct TopHudInfo {
     float toastTimer = 0.0f;
     char toastTitle[28]{};
     char toastDetail[48]{};
+    uint8_t equippedPaletteId = 0;
+    uint8_t equippedFlipperId = 0;
+    uint8_t equippedBumperId = 0;
+    uint8_t equippedTrailId = 0;
 };
 
 inline u32 cbColor(u32 baseCol, core::ColorblindMode mode) {
@@ -91,23 +101,28 @@ public:
                    const core::PinballWorld& world, const core::LightShow& lightShow,
                    const cfg::TuningConfig& tuning, const TopHudInfo& hud, float fadeAlpha,
                    const core::BossSystem* boss = nullptr,
-                   const core::GameState* state = nullptr) const;
+                   const core::GameState* state = nullptr,
+                   float stereoBase = 0.0f) const;
 
 private:
-    void drawBiomeFloor(const GfxEngine& gfx, data::BiomeId b, float boardX, float boardY, float scale) const;
+    void drawBiomeFloor(const GfxEngine& gfx, data::BiomeId b, int boardH, float boardX, float boardY, float scale) const;
     void drawTableHardware(const GfxEngine& gfx, const core::PinballWorld& world,
-                           core::ColorblindMode cb, float boardX, float boardY, float scale) const;
+                           core::ColorblindMode cb, float boardX, float boardY, float scale,
+                           bool overdriveBoardActive = false, uint8_t equippedBumperId = 0) const;
     void drawOverheadWireformAndBalls(const GfxEngine& gfx, const core::PinballWorld& world,
                                       float boardX, float boardY, float scale,
-                                      int16_t primaryBallContentIdx, bool isGildedBall) const;
+                                      int16_t primaryBallContentIdx, bool isGildedBall,
+                                      float stereoBase = 0.0f) const;
     void drawTrailsAndWireframes(const GfxEngine& gfx, const core::PinballWorld& world,
                                  bool showWireframes, core::ColorblindMode cb,
-                                 float boardX, float boardY, float scale) const;
+                                 float boardX, float boardY, float scale,
+                                 bool ignitionActive = false, uint8_t equippedTrailId = 0,
+                                 float stereoBase = 0.0f) const;
     void drawMountedPieces(const GfxEngine& gfx, const core::PinballWorld& world,
                            const core::GameState* state, float boardX, float boardY, float scale) const;
     void drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
                        const core::BossSystem* boss, const TopHudInfo& hud,
-                       float boardX, float boardY, float scale) const;
+                       float boardX, float boardY, float scale, float stereoBase = 0.0f) const;
     void drawEncounterOverlay(const GfxEngine& gfx, const PixelFont& font, const TopHudInfo& hud) const;
     void drawBezelsAndHud(const GfxEngine& gfx, const PixelFont& font,
                           const core::PinballWorld& world, const cfg::TuningConfig& tuning,

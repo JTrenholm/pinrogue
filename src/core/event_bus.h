@@ -7,7 +7,7 @@ namespace core {
         FlipperUp, FlipperDown, BumperHit, SlingshotHit, SpinnerTick, RampCleared,
         HoleCaptured, HoleEjected, BossDamaged, BarrierHit, BarrierShattered,
         MinionKilled, CardCast, BallSaved, BallDrained, NudgeWarn, TiltTriggered,
-        PortalEntered, UiClick, ComboStep, SocketProc, RelicProc, BossDefeated
+        PortalEntered, UiClick, ComboStep, SocketProc, RelicProc, BossDefeated, FlipperHit
     };
 
     struct GameEvent {

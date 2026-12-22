@@ -44,7 +44,7 @@ void BossSystem::spawnBarrier(float xPx, float yPx, int hp) {
 void BossSystem::spawnMinion(float xPx, float yPx, float vxPx, float vyPx) {
     int count = 0;
     for (int i = 0; i < cfg::kMaxMinions; ++i) if (minions_[i].active) ++count;
-    if (count >= 4) return;
+    if (count >= (hardMode_ ? 5 : 4)) return;
     for (int i = 0; i < cfg::kMaxMinions; ++i) {
         if (minions_[i].active) continue;
         minions_[i] = {true, xPx, yPx, vxPx, vyPx, 9.0f, 0.0f, 0.0f};
@@ -54,7 +54,7 @@ void BossSystem::spawnMinion(float xPx, float yPx, float vxPx, float vyPx) {
 
 void BossSystem::executeAttack(data::BossAttackKind kind, const BossDamageModifiers& mods, EventBus& bus, Rng& rng) {
     const int barrierHp = (isMultiWave() && bossWave_ == 1) ? (mods.oneHitBarriers ? 2 : 3)
-                                                            : (mods.oneHitBarriers ? 1 : 2);
+                                                            : (mods.oneHitBarriers ? 1 : (hardMode_ ? 3 : 2));
     switch (kind) {
         case data::BossAttackKind::ChargedBarrier: {
             int activeCount = 0;
@@ -65,39 +65,59 @@ void BossSystem::executeAttack(data::BossAttackKind kind, const BossDamageModifi
             } else if (activeCount < cfg::kMaxBarriers) {
                 spawnBarrier(119.0f, 194.0f, barrierHp);
             }
+            if (hardMode_) {
+                spawnHazardOrb(xPx_ - 20.0f, yPx_ + 18.0f, -18.0f, 50.0f);
+                spawnHazardOrb(xPx_ + 20.0f, yPx_ + 18.0f,  18.0f, 50.0f);
+            }
             bus.push({EventType::BarrierHit, xPx_, yPx_, 0.9f, activeCount, 10});
             break;
         }
         case data::BossAttackKind::MinionWave: {
             const float dir = rng.chance(0.5f) ? 1.0f : -1.0f;
-            spawnMinion(72.0f, 180.0f, 44.0f * dir, 24.0f);
-            spawnMinion(166.0f, 180.0f, -44.0f * dir, -24.0f);
-            bus.push({EventType::UiClick, xPx_, yPx_, 0.9f, 2, 10});
+            const float spd = hardMode_ ? 54.0f : 44.0f;
+            spawnMinion(72.0f, 180.0f, spd * dir, 24.0f);
+            spawnMinion(166.0f, 180.0f, -spd * dir, -24.0f);
+            if (hardMode_) spawnMinion(119.0f, 168.0f, 28.0f * dir, 36.0f);
+            bus.push({EventType::UiClick, xPx_, yPx_, 0.9f, hardMode_ ? 3 : 2, 10});
             break;
         }
         case data::BossAttackKind::FlipperJamPulse:
-            flipperJamTimer_ = 2.0f;
+            flipperJamTimer_ = hardMode_ ? 2.25f : 2.0f;
+            if (hardMode_) {
+                spawnHazardOrb(xPx_ - 14.0f, yPx_ + 20.0f, -16.0f, 56.0f);
+                spawnHazardOrb(xPx_ + 14.0f, yPx_ + 20.0f,  16.0f, 56.0f);
+            }
             bus.push({EventType::NudgeWarn, xPx_, yPx_, 0.9f, 0, 10});
             break;
         case data::BossAttackKind::IronGateSweep:
-            ironGateTimer_ = 3.2f;
+            ironGateTimer_ = hardMode_ ? 3.8f : 3.2f;
             ironGatePhase_ = 0.0f;
             ironGateXPx_ = 119.0f;
+            if (hardMode_) spawnMinion(119.0f, 172.0f, rng.chance(0.5f) ? 50.0f : -50.0f, 20.0f);
             bus.push({EventType::BarrierHit, 119.0f, kIronGateYPx, 1.0f, 0, 10});
             break;
         case data::BossAttackKind::SiphonDrain:
-            siphonTimer_ = 3.6f;
+            siphonTimer_ = hardMode_ ? 4.2f : 3.6f;
             siphonTickAccum_ = 0.0f;
+            if (hardMode_) {
+                spawnHazardOrb(xPx_ - 22.0f, yPx_ + 18.0f, -24.0f, 44.0f);
+                spawnHazardOrb(xPx_ + 22.0f, yPx_ + 18.0f,  24.0f, 44.0f);
+            }
             bus.push({EventType::NudgeWarn, xPx_, yPx_, 1.0f, 0, 12});
             break;
         case data::BossAttackKind::MortarBarrage:
             spawnHazardOrb(xPx_ - 16.0f, yPx_ + 18.0f, -22.0f, 52.0f);
             spawnHazardOrb(xPx_,         yPx_ + 22.0f,   0.0f, 56.0f);
             spawnHazardOrb(xPx_ + 16.0f, yPx_ + 18.0f,  22.0f, 52.0f);
-            bus.push({EventType::BarrierHit, xPx_, yPx_ + 18.0f, 1.0f, 3, 11});
+            if (hardMode_) {
+                spawnHazardOrb(xPx_ - 28.0f, yPx_ + 14.0f, -36.0f, 48.0f);
+                spawnHazardOrb(xPx_ + 28.0f, yPx_ + 14.0f,  36.0f, 48.0f);
+            }
+            bus.push({EventType::BarrierHit, xPx_, yPx_ + 18.0f, 1.0f, hardMode_ ? 5 : 3, 11});
             break;
         case data::BossAttackKind::ShieldPlates:
             shieldPlatesMask_ = 0x7u;
+            if (hardMode_) spawnMinion(xPx_, yPx_ + 26.0f, rng.chance(0.5f) ? 48.0f : -48.0f, 24.0f);
             bus.push({EventType::BarrierHit, xPx_, yPx_, 1.0f, 3, 10});
             break;
     }
@@ -105,7 +125,8 @@ void BossSystem::executeAttack(data::BossAttackKind kind, const BossDamageModifi
 
 void BossSystem::updateMovement(float dtSec, EventBus& bus) {
     if (stunTimer_ > 0.0f || !def_) return;
-    const float spdMult = isMultiWave() ? ((bossWave_ == 1) ? 1.15f : ((bossWave_ == 3) ? 1.45f : 1.10f)) : 1.0f;
+    const float baseMult = isMultiWave() ? ((bossWave_ == 1) ? 1.15f : ((bossWave_ == 3) ? 1.45f : 1.10f)) : 1.0f;
+    const float spdMult = baseMult * (hardMode_ ? 1.22f : 1.0f);
     moveTime_ += dtSec * def_->moveSpeed * spdMult;
     float tx = def_->homeXPx;
     float ty = def_->homeYPx;
@@ -128,7 +149,8 @@ void BossSystem::updateMovement(float dtSec, EventBus& bus) {
             break;
         case data::BossMovePattern::WarpBlink: {
             warpBlinkTimer_ += dtSec;
-            if (warpBlinkTimer_ >= (isMultiWave() ? 2.6f : 3.4f)) {
+            const float blinkPeriod = hardMode_ ? (isMultiWave() ? 2.1f : 2.7f) : (isMultiWave() ? 2.6f : 3.4f);
+            if (warpBlinkTimer_ >= blinkPeriod) {
                 warpBlinkTimer_ = 0.0f;
                 bus.push({EventType::PortalEntered, xPx_, yPx_, 0.9f, 0, 3});
                 warpOnRight_ = !warpOnRight_;
@@ -176,12 +198,15 @@ bool BossSystem::handleHpDepleted(EventBus& bus) {
         bus.push({EventType::BarrierShattered, xPx_, yPx_, 1.6f, bossWave_, 12});
         return false;
     }
+    bus.push({EventType::BossDefeated, xPx_, yPx_, 1.5f, maxHp_,
+              static_cast<uint8_t>(def_ ? data::bossDeathProfile(def_->id) : 0u)});
     openVictoryPortal();
     return true;
 }
 
 void BossSystem::resolveBarriers(PinballWorld& world, const BossDamageModifiers& mods,
                                  EventBus& bus, BossStepResult& out) {
+    if (!active_ || encounterOnly_ || defeated_) return;
     for (int b = 0; b < cfg::kMaxBarriers; ++b) {
         BossBarrier& bar = barriers_[b];
         if (!bar.active) continue;

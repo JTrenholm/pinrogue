@@ -1,117 +1,261 @@
-import math
-import os
+﻿import os
+import sys
 from PIL import Image, ImageDraw
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
+
+from palette import PAL, new_canvas, draw_outline, draw_sphere
+
+ROOT = os.path.dirname(TOOLS_DIR)
 RAW_DIR = os.path.join(ROOT, "assets", "raw")
 T3S_PATH = os.path.join(ROOT, "gfx", "content.t3s")
 PREVIEW_PATH = os.path.join(ROOT, "assets", "preview_new_balls.png")
 
-# (filename, base_rgb, hi_rgb, dark_rgb, rim_rgb, accent_kind)
-NEW_BALLS = [
-    ("ball_ricochet.png",   (45, 225, 195), (195, 255, 245), (16, 86, 82),   (15, 36, 40),  "ring"),
-    ("ball_merchant.png",   (235, 185, 45), (255, 246, 170), (122, 74, 16),  (48, 28, 8),   "gem"),
-    ("ball_alchemist.png",  (155, 72, 235), (235, 195, 255), (62, 22, 108),  (28, 10, 48),  "swirl"),
-    ("ball_architect.png",  (78, 165, 235), (210, 242, 255), (28, 66, 118),  (14, 28, 52),  "grid"),
-    ("ball_juggernaut.png", (195, 58, 48),  (255, 175, 120), (88, 20, 18),   (36, 10, 10),  "band"),
-    ("ball_phantom.png",    (165, 210, 240),(245, 252, 255), (62, 92, 125),  (26, 40, 62),  "wisp"),
-    ("ball_voidwalker.png", (98, 42, 180),  (125, 235, 255), (26, 12, 58),   (12, 6, 28),   "eye"),
-    ("ball_overdrive.png",  (255, 115, 28), (255, 245, 145), (140, 32, 14),  (50, 12, 8),   "bolt"),
-]
+
+def _px(img, x, y, col):
+    if 0 <= x < img.width and 0 <= y < img.height:
+        img.putpixel((x, y), col)
 
 
-def lerp(a, b, t):
-    return int(max(0, min(255, round(a + (b - a) * t))))
+def _base_ball(ramp, glint=None):
+    img = new_canvas(14, 14)
+    draw_sphere(img, 6.5, 6.5, 5.4, ramp)
+    if glint is not None:
+        _px(img, 4, 4, glint)
+        _px(img, 5, 4, glint)
+        _px(img, 4, 5, glint)
+    return img
 
 
-def lerp_rgb(c1, c2, t):
-    return (lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t))
+def gen_ball_ricochet():
+    ramp = (
+        (14, 68, 66, 255),
+        (24, 134, 122, 255),
+        (46, 206, 182, 255),
+        (158, 248, 232, 255),
+        PAL["WHITE_HI"],
+    )
+    img = _base_ball(ramp, PAL["WHITE_HI"])
+    d = ImageDraw.Draw(img)
+    d.line([(3, 9), (6, 6), (8, 8), (10, 4)], fill=PAL["WHITE_HI"], width=1)
+    _px(img, 9, 4, PAL["GOLD_HI"])
+    _px(img, 10, 5, PAL["GOLD_HI"])
+    draw_outline(img)
+    return img
 
 
-def make_ball(base, hi, dark, rim, accent):
-    img = Image.new("RGBA", (14, 14), (0, 0, 0, 0))
-    px = img.load()
-    cx, cy, r = 6.5, 6.5, 6.4
-    lx, ly = 4.4, 4.2
+def gen_ball_merchant():
+    ramp = (PAL["BRASS_DARK"], PAL["BRASS_MID"], PAL["AMBER"], PAL["GOLD_HI"], PAL["WHITE_HI"])
+    img = _base_ball(ramp, PAL["WHITE_HI"])
+    for dx, dy in ((0, -2), (-1, -1), (0, -1), (1, -1), (-2, 0), (-1, 0), (1, 0), (2, 0), (-1, 1), (0, 1), (1, 1), (0, 2)):
+        _px(img, 7 + dx, 7 + dy, PAL["CYAN_MID"] if (dx + dy) > 0 else PAL["CYAN_BRIGHT"])
+    _px(img, 7, 7, PAL["WHITE_HI"])
+    _px(img, 6, 6, PAL["CYAN_HI"])
+    draw_outline(img)
+    return img
+
+
+def gen_ball_alchemist():
+    ramp = (PAL["VIOLET_DARK"], PAL["VIOLET_MID"], PAL["VIOLET_BRIGHT"], PAL["VIOLET_HI"], PAL["WHITE_HI"])
+    img = _base_ball(ramp, PAL["WHITE_HI"])
+    for x, y, c in (
+        (4, 9, PAL["CYAN_MID"]), (5, 8, PAL["CYAN_BRIGHT"]), (6, 7, PAL["CYAN_HI"]),
+        (7, 7, PAL["CYAN_BRIGHT"]), (8, 6, PAL["CYAN_HI"]), (9, 5, PAL["WHITE_HI"]),
+        (6, 10, PAL["GOLD_HI"]), (9, 9, PAL["CYAN_BRIGHT"]),
+    ):
+        _px(img, x, y, c)
+    draw_outline(img)
+    return img
+
+
+def gen_ball_architect():
+    ramp = (
+        (18, 44, 86, 255),
+        (34, 86, 152, 255),
+        (68, 146, 218, 255),
+        (164, 218, 255, 255),
+        PAL["WHITE_HI"],
+    )
+    img = _base_ball(ramp, PAL["WHITE_HI"])
+    for x in (4, 5, 6, 7, 8, 9):
+        _px(img, x, 7, PAL["GOLD_HI"] if x in (5, 8) else PAL["AMBER"])
+    for y in (4, 5, 6, 8, 9):
+        _px(img, 7, y, PAL["GOLD_HI"] if y in (5, 8) else PAL["AMBER"])
+    _px(img, 7, 7, PAL["WHITE_HI"])
+    _px(img, 5, 5, PAL["CYAN_HI"])
+    draw_outline(img)
+    return img
+
+
+def gen_ball_juggernaut():
+    ramp = (PAL["CRIMSON_DARK"], PAL["CRIMSON"], PAL["CRIMSON_HI"], PAL["AMBER"], PAL["WHITE_HI"])
+    img = _base_ball(ramp, PAL["GOLD_HI"])
+    for x in range(2, 12):
+        _px(img, x, 6, PAL["STEEL_LIGHT"])
+        _px(img, x, 7, PAL["STEEL_DARK"])
+    for rx in (4, 7, 10):
+        _px(img, rx, 6, PAL["WHITE_HI"])
+        _px(img, rx, 7, PAL["GOLD_HI"])
+    draw_outline(img)
+    return img
+
+
+def gen_ball_phantom():
+    ramp = (PAL["BG_SLATE"], PAL["STEEL_MID"], PAL["CYAN_MID"], PAL["CYAN_HI"], PAL["WHITE_HI"])
+    img = _base_ball(ramp, PAL["WHITE_HI"])
+    for x, y in ((5, 6), (8, 6)):
+        _px(img, x, y, PAL["BG_DEEP"])
+        _px(img, x, y + 1, PAL["CYAN_BRIGHT"])
+    for x in (4, 6, 8, 10):
+        _px(img, x, 10, PAL["VIOLET_HI"])
+    for x in (5, 7, 9):
+        _px(img, x, 9, PAL["CYAN_HI"])
+    draw_outline(img)
+    return img
+
+
+def gen_ball_voidwalker():
+    ramp = (PAL["BG_DEEP"], PAL["VIOLET_DARK"], PAL["VIOLET_MID"], PAL["VIOLET_BRIGHT"], PAL["VIOLET_HI"])
+    img = _base_ball(ramp, PAL["VIOLET_HI"])
+    for x in range(4, 10):
+        _px(img, x, 6, PAL["CYAN_MID"])
+        _px(img, x, 7, PAL["CYAN_BRIGHT"])
+    for x in (5, 6, 7, 8):
+        _px(img, x, 6, PAL["CYAN_HI"])
+    _px(img, 6, 6, PAL["WHITE_HI"])
+    _px(img, 7, 6, PAL["WHITE_HI"])
+    _px(img, 6, 7, PAL["BG_DEEP"])
+    _px(img, 7, 7, PAL["BG_DEEP"])
+    draw_outline(img)
+    return img
+
+
+def gen_ball_overdrive():
+    ramp = (
+        (110, 24, 14, 255),
+        (196, 56, 22, 255),
+        (246, 126, 32, 255),
+        PAL["GOLD_HI"],
+        PAL["WHITE_HI"],
+    )
+    img = _base_ball(ramp, PAL["WHITE_HI"])
+    for x, y in ((7, 3), (6, 4), (5, 5), (6, 6), (7, 6), (8, 6), (7, 7), (6, 8), (5, 9), (6, 10)):
+        _px(img, x, y, PAL["GOLD_HI"])
+    for x, y in ((7, 4), (6, 5), (7, 6), (6, 7), (6, 9)):
+        _px(img, x, y, PAL["WHITE_HI"])
+    draw_outline(img)
+    return img
+
+
+def gen_ball_rainbow():
+    bayer2 = ((0, 2), (3, 1))
+    bands = [
+        PAL["CRIMSON_HI"],
+        PAL["AMBER"],
+        PAL["GOLD_HI"],
+        PAL["CYAN_BRIGHT"],
+        PAL["VIOLET_BRIGHT"],
+    ]
+    dark_bands = [
+        PAL["CRIMSON_DARK"],
+        PAL["BRASS_DARK"],
+        PAL["BRASS_MID"],
+        PAL["CYAN_MID"],
+        PAL["VIOLET_DARK"],
+    ]
+    img = new_canvas(14, 14)
+    cx, cy, r = 6.5, 6.5, 5.4
     for y in range(14):
         for x in range(14):
-            d = math.hypot(x - cx, y - cy)
-            if d > r:
-                continue
-            if d > r - 1.15:
-                px[x, y] = (*rim, 255)
-                continue
-            # Spherical shading toward upper-left specular
-            ld = math.hypot(x - lx, y - ly) / 9.2
-            if ld < 0.28:
-                col = lerp_rgb(hi, base, ld / 0.28)
-            else:
-                col = lerp_rgb(base, dark, min(1.0, (ld - 0.28) / 0.72))
-
-            # Distinct pixel signature per ball
-            if accent == "ring" and 2.2 <= d <= 3.4:
-                col = lerp_rgb(col, hi, 0.55)
-            elif accent == "gem" and abs(x - 7) + abs(y - 7) <= 2:
-                col = (55, 235, 145) if (x == 7 and y == 7) else (255, 245, 180)
-            elif accent == "swirl" and ((x + y) % 3 == 0) and d < 4.5:
-                col = (75, 245, 210)
-            elif accent == "grid" and (x in (5, 8) or y in (5, 8)) and d < 4.6:
-                col = (245, 200, 75)
-            elif accent == "band" and abs(y - 6.5) <= 1.2 and d < 5.2:
-                col = (220, 225, 235) if x in (4, 9) else (75, 80, 92)
-            elif accent == "wisp" and d < 4.2 and (y >= 7) and ((x + y) % 2 == 0):
-                col = lerp_rgb(col, (220, 248, 255), 0.50)
-            elif accent == "eye":
-                if abs(x - 6.5) <= 2.2 and abs(y - 6.5) <= 1.2:
-                    col = (95, 245, 255) if abs(x - 6.5) > 0.8 else (255, 255, 255)
-            elif accent == "bolt" and ((x == 7 and y in (3, 4, 5)) or (x == 6 and y in (6, 7, 8)) or (x == 7 and y in (9, 10))):
-                col = (255, 252, 180)
-
-            alpha = 215 if (accent == "wisp" and d > 4.6) else 255
-            px[x, y] = (*col, alpha)
-
-    # Crisp 2px specular glint
-    px[4, 4] = (255, 255, 255, 255)
-    px[5, 4] = (*lerp_rgb(hi, (255, 255, 255), 0.6), 255)
+            dx, dy = x - cx, y - cy
+            d2 = dx * dx + dy * dy
+            if d2 <= r * r:
+                t = (x + y - 2.0) / 11.0
+                idx_f = t * len(bands)
+                bi = int(idx_f) % len(bands)
+                frac = idx_f - int(idx_f)
+                thresh = (bayer2[y & 1][x & 1] + 0.5) / 4.0
+                if frac > 0.72 and thresh < 0.75:
+                    bi = (bi + 1) % len(bands)
+                shade = (dx + dy) / (2.0 * r)
+                if shade > 0.42 and (shade > 0.62 or thresh > 0.45):
+                    col = dark_bands[bi]
+                else:
+                    col = bands[bi]
+                _px(img, x, y, col)
+    _px(img, 4, 4, PAL["WHITE_HI"])
+    _px(img, 5, 4, PAL["WHITE_HI"])
+    _px(img, 4, 5, PAL["WHITE_HI"])
+    _px(img, 9, 9, PAL["BG_DEEP"])
+    draw_outline(img)
     return img
+
+
+def gen_ball_cluster():
+    ramp = (
+        PAL["BG_DEEP"],
+        PAL["STEEL_DARK"],
+        PAL["VIOLET_DARK"],
+        PAL["VIOLET_MID"],
+        PAL["STEEL_LIGHT"],
+    )
+    img = _base_ball(ramp, PAL["WHITE_HI"])
+    pips = [
+        (7, 3, PAL["GOLD_HI"], PAL["WHITE_HI"]),
+        (10, 6, PAL["CYAN_BRIGHT"], PAL["CYAN_HI"]),
+        (9, 10, PAL["GOLD_HI"], PAL["AMBER"]),
+        (4, 10, PAL["CYAN_BRIGHT"], PAL["CYAN_HI"]),
+        (3, 6, PAL["VIOLET_HI"], PAL["WHITE_HI"]),
+    ]
+    for px, py, outer, inner in pips:
+        _px(img, px, py, inner)
+        if px + 1 < 12 and py < 12:
+            _px(img, px + 1, py, outer)
+    _px(img, 6, 6, PAL["CYAN_HI"])
+    _px(img, 7, 6, PAL["WHITE_HI"])
+    _px(img, 6, 7, PAL["VIOLET_BRIGHT"])
+    _px(img, 7, 7, PAL["CYAN_BRIGHT"])
+    draw_outline(img)
+    return img
+
+
+NEW_BALLS = [
+    ("ball_ricochet.png",   gen_ball_ricochet),
+    ("ball_merchant.png",   gen_ball_merchant),
+    ("ball_alchemist.png",  gen_ball_alchemist),
+    ("ball_architect.png",  gen_ball_architect),
+    ("ball_juggernaut.png", gen_ball_juggernaut),
+    ("ball_phantom.png",    gen_ball_phantom),
+    ("ball_voidwalker.png", gen_ball_voidwalker),
+    ("ball_overdrive.png",  gen_ball_overdrive),
+    ("ball_rainbow.png",    gen_ball_rainbow),
+    ("ball_cluster.png",    gen_ball_cluster),
+]
 
 
 def main():
     os.makedirs(RAW_DIR, exist_ok=True)
     imgs = []
-    for fname, base, hi, dark, rim, accent in NEW_BALLS:
-        im = make_ball(base, hi, dark, rim, accent)
+    for fname, fn in NEW_BALLS:
+        im = fn()
         im.save(os.path.join(RAW_DIR, fname))
         imgs.append((fname.replace("ball_", "").replace(".png", "").upper(), im))
 
-    # Append cleanly to gfx/content.t3s without shifting indices 0..98
     lines = [l.rstrip("\r\n") for l in open(T3S_PATH, "r", encoding="ascii").readlines() if l.strip()]
     existing = set(lines[1:])
     added = 0
-    for fname, *_ in NEW_BALLS:
+    for fname, _ in NEW_BALLS:
         rel = f"../assets/raw/{fname}"
         if rel not in existing:
             lines.append(rel)
             added += 1
-    with open(T3S_PATH, "w", encoding="ascii", newline="\n") as f:
-        f.write("\n".join(lines) + "\n")
+    if added > 0:
+        with open(T3S_PATH, "w", encoding="ascii", newline="\n") as f:
+            f.write("\n".join(lines) + "\n")
 
-    print(f"Generated {len(NEW_BALLS)} ball PNGs; appended {added} entries to gfx/content.t3s.")
-    entries = lines[1:]
-    for fname, *_ in NEW_BALLS:
-        rel = f"../assets/raw/{fname}"
-        print(f"  index {entries.index(rel):3d} -> {rel}")
-
-    # 4x preview strip
-    cell_w, cell_h = 84, 84
-    sheet = Image.new("RGBA", (cell_w * len(imgs), cell_h), (14, 18, 28, 255))
-    draw = ImageDraw.Draw(sheet)
-    for i, (label, im) in enumerate(imgs):
-        big = im.resize((56, 56), Image.NEAREST)
-        sheet.alpha_composite(big, (i * cell_w + 14, 6))
-        draw.text((i * cell_w + 8, 66), label[:10], fill=(220, 240, 255, 255))
-    sheet.save(PREVIEW_PATH)
-    print(f"Saved preview strip: {PREVIEW_PATH}")
+    print(f"Generated {len(NEW_BALLS)} upgraded V3 ball PNGs (added {added} to content.t3s).")
 
 
 if __name__ == "__main__":

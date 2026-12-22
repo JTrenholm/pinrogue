@@ -33,6 +33,7 @@ public:
     void setOpen(bool open);
     bool isOpen() const { return open_; }
     void toggle() { setOpen(!open_); }
+    bool stereoTestOverride() const { return stereoTestOverride_; }
     void setCurrentBiome(data::BiomeId b);
     bool consumeJumpBoss();
     bool consumeJumpBiome(data::BiomeId& outBiome);
@@ -52,6 +53,7 @@ private:
 
     bool open_ = false;
     bool waitTouchRelease_ = false;
+    bool stereoTestOverride_ = false;
     bool jumpBossRequested_ = false;
     bool jumpBiomeRequested_ = false;
     bool jumpF20Requested_ = false;
@@ -75,6 +77,7 @@ private:
     TouchButton wireBtn_{};
     TouchButton godBtn_{};
     TouchButton sfxBtn_{};
+    TouchButton stereoBtn_{};
     TouchButton biomeBtn_{};
     TouchButton bossBtn_{};
     TouchButton f20Btn_{};

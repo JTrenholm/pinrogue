@@ -240,6 +240,13 @@ void execCardBody(int handIdx, const data::ItemDef& def, float mk2, bool allowMi
             ctx.floatTimer = std::max(ctx.floatTimer, def.valueA * mk2);
             ctx.setStatusFmt("LOW-G FLOAT!");
             break;
+        case data::EffectOp::CardOverdriveBoard: {
+            const float dur = def.valueA * mk2;
+            ctx.overdriveBoardTimer = std::max(ctx.overdriveBoardTimer, dur);
+            ctx.world.setKickbackArmed(true);
+            ctx.setStatusFmt("OVERDRIVE BOARD! %.0FS", dur);
+            break;
+        }
         default: break;
     }
 }

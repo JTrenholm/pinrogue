@@ -1,12 +1,45 @@
 import math
 import os
+import sys
 import wave
 import struct
 from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from palette import PAL
+
 RAW_DIR = os.path.join(ROOT, "assets", "raw")
 META_DIR = os.path.join(ROOT, "meta")
+
+PIXEL_FONT_3X5 = {
+    "V": ("#.#", "#.#", "#.#", "#.#", ".#."),
+    "3": ("###", "..#", "###", "..#", "###"),
+    ".": ("...", "...", "...", "...", ".#."),
+    "0": ("###", "#.#", "#.#", "#.#", "###"),
+}
+
+
+def stamp_badge(img, text, bx, by, scale=2):
+    tw = len(text) * 4 * scale - scale
+    th = 5 * scale
+    pad_x, pad_y = 4, 3
+    d = ImageDraw.Draw(img)
+    d.rectangle((bx - pad_x, by - pad_y, bx + tw + pad_x - 1, by + th + pad_y - 1),
+                fill=PAL["BG_DEEP"], outline=PAL["BRASS_MID"], width=1)
+    d.line((bx - pad_x + 1, by - pad_y + 1, bx + tw + pad_x - 2, by - pad_y + 1), fill=PAL["GOLD_HI"])
+    cx = bx
+    for ch in text:
+        rows = PIXEL_FONT_3X5.get(ch)
+        if rows:
+            for ry, row in enumerate(rows):
+                for rx, px_ch in enumerate(row):
+                    if px_ch == "#":
+                        x0 = cx + rx * scale
+                        y0 = by + ry * scale
+                        d.rectangle((x0 + 1, y0 + 1, x0 + scale, y0 + scale), fill=PAL["OUTLINE"])
+                        d.rectangle((x0, y0, x0 + scale - 1, y0 + scale - 1), fill=PAL["GOLD_HI"])
+        cx += 4 * scale
 
 
 def build_icon():
@@ -53,9 +86,11 @@ def build_banner():
             nw = max(1, int(logo.width * scale))
             nh = max(1, int(logo.height * scale))
             resized = logo.resize((nw, nh), Image.Resampling.NEAREST)
-            img.alpha_composite(resized, ((w - nw) // 2, (h - nh) // 2))
+            img.alpha_composite(resized, ((w - nw) // 2, (h - nh) // 2 - 4))
     else:
         d.text((w // 2 - 36, h // 2 - 8), "PINROGUE", fill=(255, 220, 90, 255))
+
+    stamp_badge(img, "V3.0", w - 42, h - 22, scale=2)
 
     out_path = os.path.join(META_DIR, "banner.png")
     img.save(out_path)

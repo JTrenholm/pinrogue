@@ -55,6 +55,18 @@ void pushWarn(TableValidationResult& res, Vec2 pt, const char* msg) {
     }
 }
 
+HoleKind sanitizeCustomHoleKind(uint8_t raw, HoleKind fallback) {
+    switch (static_cast<HoleKind>(raw)) {
+        case HoleKind::Shop:       return HoleKind::Shop;
+        case HoleKind::Multiball:  return HoleKind::Multiball;
+        case HoleKind::Secret:     return HoleKind::Secret;
+        case HoleKind::Overcharge: return HoleKind::Overcharge;
+        case HoleKind::Bounty:     return HoleKind::Bounty;
+        case HoleKind::Warp:       return HoleKind::Warp;
+        default:                   return fallback;
+    }
+}
+
 void makeSafeSlug(const char* name, char outSlug[16]) {
     int n = 0;
     if (name) {
@@ -133,10 +145,10 @@ TableDef buildCustomTableDef(const CustomTableSpec& spec) {
     t.bossArenaStyle = BossArenaStyle::CleanOpen;
 
     if ((spec.flags & kCustomFlagLeftPkt) != 0u) {
-        detail::addTopLeftPocket(t, HoleKind::Shop, true);
+        detail::addTopLeftPocket(t, sanitizeCustomHoleKind(spec.leftPocketKind, HoleKind::Shop), true);
     }
     if ((spec.flags & kCustomFlagRightPkt) != 0u) {
-        detail::addTopRightPocket(t, HoleKind::Multiball, true);
+        detail::addTopRightPocket(t, sanitizeCustomHoleKind(spec.rightPocketKind, HoleKind::Multiball), true);
     }
 
     t.rampCount = 0;
@@ -446,6 +458,11 @@ size_t encodeCustomTableBinary(const CustomTableSpec& spec, uint8_t* outBuf, siz
         if (!pushU8(spec.warpAX) || !pushU8(spec.warpAYHalf) ||
             !pushU8(spec.warpBX) || !pushU8(spec.warpBYHalf)) return 0;
     }
+    const uint8_t lk = static_cast<uint8_t>(sanitizeCustomHoleKind(spec.leftPocketKind, HoleKind::Shop));
+    const uint8_t rk = static_cast<uint8_t>(sanitizeCustomHoleKind(spec.rightPocketKind, HoleKind::Multiball));
+    if (lk != static_cast<uint8_t>(HoleKind::Shop) || rk != static_cast<uint8_t>(HoleKind::Multiball)) {
+        if (!pushU8(static_cast<uint8_t>((lk & 0x0Fu) | ((rk & 0x0Fu) << 4)))) return 0;
+    }
 
     const uint16_t crc = core::crc16Pnrg(outBuf, pos);
     if (!pushU8(static_cast<uint8_t>((crc >> 8) & 0xFFu)) || !pushU8(static_cast<uint8_t>(crc & 0xFFu))) return 0;
@@ -530,6 +547,13 @@ bool decodeCustomTableBinary(const uint8_t* data, size_t len, CustomTableSpec& o
         tmp.warpBX = clampX(data[pos + 2]);
         tmp.warpBYHalf = clampYHalf(data[pos + 3]);
         pos += 4;
+    }
+    tmp.leftPocketKind = static_cast<uint8_t>(HoleKind::Shop);
+    tmp.rightPocketKind = static_cast<uint8_t>(HoleKind::Multiball);
+    if (pos + 1 == bodyEnd) {
+        const uint8_t pktByte = data[pos++];
+        tmp.leftPocketKind = static_cast<uint8_t>(sanitizeCustomHoleKind(pktByte & 0x0Fu, HoleKind::Shop));
+        tmp.rightPocketKind = static_cast<uint8_t>(sanitizeCustomHoleKind((pktByte >> 4) & 0x0Fu, HoleKind::Multiball));
     }
     if (pos != bodyEnd) return false;
 

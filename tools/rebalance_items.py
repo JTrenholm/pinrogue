@@ -9,25 +9,22 @@ INC_FILES = [
     os.path.join(ROOT, "src", "data", "items_relics_2.inc"),
 ]
 
-# 36 learnable core items available from Run 1 (10 Cards, 6 Pieces, 20 Relics across all 4 archetypes)
 STARTER_IDS = {
-    # 10 Core Cards
     1, 2, 3, 4, 5, 8, 9, 56, 63, 64,
-    # 6 Core Table Pieces
     10, 11, 12, 13, 14, 15,
-    # 20 Core Relics (Volt / Swarm / Kinetic / Greed / Defense)
     20, 30, 31, 32, 33,
     107, 108, 111, 119,
     122, 123, 127,
     136, 138, 146,
     150, 152, 157,
     180, 181,
+    202, 204, 206,
 }
 
 ID_RE = re.compile(r"detail::mk(Card|Piece|Item)\(\s*(\d+)\s*,")
 RARITY_RE = re.compile(r"ItemRarity::(\w+)")
-GATE_TAIL_RE = re.compile(
-    r"(\s*,\s*)(\d+)(\s*,\s*[^,]+,\s*-?\d+\s*,\s*)UnlockGate::(StarterPool|MetaShop)\b"
+COSTS_RE = re.compile(
+    r"(,\s*)(\d+)(\s*,\s*)(\d+)(\s*,\s*)(\d+)(\s*,\s*(?:TablePieceKind::\w+|\d+)\s*,\s*-?\d+\s*,\s*UnlockGate::)(\w+)"
 )
 
 
@@ -44,7 +41,29 @@ def token_cost_for(kind, rarity):
         return 5
     if rarity == "Cursed":
         return 6
-    return 9  # Epic
+    return 9
+
+
+def base_costs_for(kind, rarity, is_hard):
+    if kind == "Piece":
+        if is_hard:
+            return (170, 125)
+        if rarity == "Common":
+            return (110, 75)
+        if rarity == "Rare":
+            return (130, 90)
+        if rarity == "Cursed":
+            return (125, 60)
+        return (150, 110)
+    if is_hard:
+        return (160, 70) if rarity == "Cursed" else (165, 120)
+    if rarity == "Common":
+        return (90, 45)
+    if rarity == "Rare":
+        return (120, 65)
+    if rarity == "Cursed":
+        return (115, 50)
+    return (150, 100)
 
 
 def main():
@@ -65,35 +84,37 @@ def main():
             m_rar = RARITY_RE.search(line)
             rarity = m_rar.group(1) if m_rar else "Rare"
 
-            m_gate = GATE_TAIL_RE.search(line)
-            if not m_gate:
-                counts["Other"] += 1
-                out_lines.append(line)
-                continue
+            m_c = COSTS_RE.search(line)
+            assert m_c, f"Failed to parse costs in {path}: {line}"
+            p1, _, p2, _, p3, tok_s, mid, gate = m_c.groups()
+            is_hard = (gate == "HardOnly")
+            xp_c, coin_c = base_costs_for(kind, rarity, is_hard)
 
-            if item_id in STARTER_IDS:
-                new_gate = "StarterPool"
-                new_cost = 0
-                counts["StarterPool"] += 1
+            if gate in ("StarterPool", "MetaShop"):
+                if item_id in STARTER_IDS:
+                    new_gate = "StarterPool"
+                    new_tok = 0
+                    counts["StarterPool"] += 1
+                else:
+                    new_gate = "MetaShop"
+                    new_tok = token_cost_for(kind, rarity)
+                    counts["MetaShop"] += 1
             else:
-                new_gate = "MetaShop"
-                new_cost = token_cost_for(kind, rarity)
-                counts["MetaShop"] += 1
+                new_gate = gate
+                new_tok = int(tok_s)
+                counts["Other"] += 1
 
-            prefix, _, middle, _ = m_gate.groups()
-            replacement = f"{prefix}{new_cost:2d}{middle}UnlockGate::{new_gate}"
-            line = GATE_TAIL_RE.sub(lambda _: replacement, line, count=1)
+            repl = f"{p1}{xp_c:3d}{p2}{coin_c:3d}{p3}{new_tok:2d}{mid}{new_gate}"
+            line = COSTS_RE.sub(lambda _: repl, line, count=1)
             out_lines.append(line)
 
         with open(path, "w", encoding="ascii", newline="\n") as f:
             f.write("\n".join(out_lines))
 
-    assert total_items == 185, f"Expected 185 items, saw {total_items}"
+    assert total_items == 193, f"Expected 193 items, saw {total_items}"
     print(
-        f"Rebalanced {total_items} items -> "
-        f"StarterPool={counts['StarterPool']}, "
-        f"MetaShop={counts['MetaShop']}, "
-        f"Trial/Mega/Mark/Hard={counts['Other']}"
+        f"Rebalanced & standardized prices for {total_items} items -> "
+        f"StarterPool={counts['StarterPool']}, MetaShop={counts['MetaShop']}, Other={counts['Other']}"
     )
 
 

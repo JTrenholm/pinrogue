@@ -60,6 +60,13 @@ struct ItemActionContext {
     bool& warpAnchorUsedFloor;
     int& goldMintCounter;
     int& hiveQueenCounter;
+    float& ignitionTimer;
+    float& ignitionBonusPct;
+    float& gravityRailsCd;
+    float& overdriveBoardTimer;
+    int& vampireFlipperHits;
+    bool& vampireHealUsedFloor;
+    bool fromBallFlipperHit = false;
     int swarmCount = 0;
     int voltCount = 0;
     bool isEncounterOrBoss = false;
@@ -86,6 +93,7 @@ RunComputedStats computeRunStats(const ActiveRunSave& run, const SaveSlot* slot,
                                  float gamblerDmgMult, float gamblerCoinMult);
 
 void fireRelicTriggers(data::TriggerKind trig, float srcX, float srcY, ItemActionContext& ctx);
+void fireKickbackRelics(float srcX, float srcY, ItemActionContext& ctx);
 void applyBallGimmickStep(float dtSec, ItemActionContext& ctx);
 void executeActiveCard(int handIdx, const data::ItemDef& def, bool isMk2, ItemActionContext& ctx);
 void triggerSocketPiece(int socketIdx, data::TablePieceKind pk, int ballIdx,

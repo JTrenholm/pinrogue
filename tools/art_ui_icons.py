@@ -115,14 +115,14 @@ def gen_plunger():
 def gen_hole_multiball():
     img = new_canvas(22, 22)
     draw = ImageDraw.Draw(img)
-    draw.ellipse((1, 1, 20, 20), fill=PAL["VIOLET_DARK"])
-    draw.ellipse((2, 2, 19, 19), fill=PAL["VIOLET_BRIGHT"])
-    draw.ellipse((4, 4, 17, 17), fill=PAL["BG_DEEP"])
-    draw.ellipse((6, 6, 15, 15), fill=PAL["OUTLINE"])
-    # Three mini glowing orbs inside lock hole
-    for ox, oy in ((10, 6), (7, 12), (13, 12)):
-        draw.ellipse((ox - 1, oy - 1, ox + 1, oy + 1), fill=PAL["VIOLET_HI"])
-        draw.point((ox, oy), fill=PAL["WHITE_HI"])
+    draw.ellipse((1, 1, 20, 20), fill=PAL["STEEL_DARK"])
+    draw.arc((1, 1, 20, 20), 195, 345, fill=PAL["STEEL_LIGHT"], width=1)
+    draw.ellipse((2, 2, 19, 19), fill=PAL["VIOLET_DARK"])
+    draw.arc((2, 2, 19, 19), 185, 355, fill=PAL["VIOLET_BRIGHT"], width=2)
+    draw.ellipse((4, 4, 17, 17), fill=PAL["BG_DEEP"], outline=PAL["OUTLINE"])
+    draw.ellipse((5, 6, 16, 17), fill=PAL["OUTLINE"])
+    for ox, oy in ((10.5, 7.5), (7.5, 12.5), (13.5, 12.5)):
+        draw_sphere(img, ox, oy, 2.0, (PAL["VIOLET_MID"], PAL["VIOLET_BRIGHT"], PAL["VIOLET_HI"], PAL["WHITE_HI"]))
     draw_outline(img)
     return img
 
@@ -130,12 +130,86 @@ def gen_hole_multiball():
 def gen_hole_secret():
     img = new_canvas(22, 22)
     draw = ImageDraw.Draw(img)
-    draw.rectangle((2, 2, 19, 19), fill=PAL["BRASS_DARK"], outline=PAL["GOLD_HI"])
-    draw.rectangle((4, 4, 17, 17), fill=PAL["BG_DEEP"])
-    # Glowing arcane keyhole/diamond rune
+    draw.polygon([(4, 1), (17, 1), (20, 4), (20, 17), (17, 20), (4, 20), (1, 17), (1, 4)], fill=PAL["BRASS_MID"], outline=PAL["BRASS_DARK"])
+    draw.line((4, 2, 17, 2), fill=PAL["GOLD_HI"])
+    draw.rectangle((4, 4, 17, 17), fill=PAL["BG_DEEP"], outline=PAL["OUTLINE"])
+    draw.rectangle((5, 6, 16, 16), fill=PAL["OUTLINE"])
     draw.ellipse((8, 6, 13, 11), fill=PAL["VIOLET_BRIGHT"])
-    draw.polygon([(10, 10), (13, 16), (8, 16)], fill=PAL["VIOLET_HI"])
+    draw.polygon([(10, 10), (13, 15), (8, 15)], fill=PAL["VIOLET_MID"])
+    draw.line((10, 8, 10, 14), fill=PAL["VIOLET_HI"])
     draw.point((10, 8), fill=PAL["WHITE_HI"])
+    for rx, ry in ((3, 3), (18, 3), (3, 18), (18, 18)):
+        draw.point((rx, ry), fill=PAL["GOLD_HI"])
+    draw_outline(img)
+    return img
+
+
+def gen_hole_overcharge():
+    img = new_canvas(22, 22)
+    draw = ImageDraw.Draw(img)
+    draw.ellipse((1, 1, 20, 20), fill=PAL["STEEL_DARK"])
+    draw.arc((1, 1, 20, 20), 195, 345, fill=PAL["STEEL_LIGHT"], width=1)
+    draw.ellipse((2, 2, 19, 19), fill=PAL["CYAN_DARK"])
+    draw.arc((2, 2, 19, 19), 185, 355, fill=PAL["CYAN_BRIGHT"], width=2)
+    draw.ellipse((4, 4, 17, 17), fill=PAL["BG_DEEP"], outline=PAL["OUTLINE"])
+    draw.ellipse((5, 6, 16, 17), fill=PAL["OUTLINE"])
+    draw.arc((5, 5, 16, 16), 20, 160, fill=PAL["CYAN_DARK"], width=1)
+    draw.polygon([(12, 5), (7, 11), (10, 11), (9, 16), (14, 10), (11, 10)], fill=PAL["AMBER"])
+    draw.line([(11, 6), (8, 11), (11, 11), (10, 15)], fill=PAL["GOLD_HI"], width=1)
+    draw.point((10, 8), fill=PAL["WHITE_HI"])
+    draw.point((11, 10), fill=PAL["WHITE_HI"])
+    draw.point((6, 9), fill=PAL["CYAN_HI"])
+    draw.point((15, 12), fill=PAL["CYAN_HI"])
+    draw_outline(img)
+    return img
+
+
+def gen_hole_bounty():
+    img = new_canvas(22, 22)
+    draw = ImageDraw.Draw(img)
+    draw.ellipse((1, 1, 20, 20), fill=PAL["STEEL_DARK"])
+    draw.arc((1, 1, 20, 20), 195, 345, fill=PAL["STEEL_LIGHT"], width=1)
+    draw.ellipse((2, 2, 19, 19), fill=PAL["CRIMSON_DARK"])
+    draw.arc((2, 2, 19, 19), 185, 355, fill=PAL["AMBER"], width=2)
+    draw.ellipse((4, 4, 17, 17), fill=PAL["BG_DEEP"], outline=PAL["OUTLINE"])
+    draw.ellipse((5, 6, 16, 17), fill=PAL["OUTLINE"])
+    draw.arc((5, 5, 16, 16), 20, 160, fill=PAL["CRIMSON_DARK"], width=1)
+    draw.ellipse((7, 7, 14, 14), fill=PAL["BRASS_MID"], outline=PAL["AMBER"])
+    draw.ellipse((8, 8, 13, 13), fill=PAL["AMBER"])
+    draw.line((10, 9, 10, 12), fill=PAL["GOLD_HI"], width=2)
+    draw.line((10, 4, 11, 7), fill=PAL["CRIMSON_HI"], width=1)
+    draw.line((10, 14, 11, 17), fill=PAL["CRIMSON_HI"], width=1)
+    draw.line((4, 10, 7, 10), fill=PAL["CRIMSON_HI"], width=1)
+    draw.line((14, 10, 17, 10), fill=PAL["CRIMSON_HI"], width=1)
+    draw.point((9, 9), fill=PAL["WHITE_HI"])
+    draw_outline(img)
+    return img
+
+
+def gen_hole_warp():
+    img = new_canvas(22, 22)
+    draw = ImageDraw.Draw(img)
+    draw.ellipse((1, 1, 20, 20), fill=PAL["STEEL_DARK"])
+    draw.arc((1, 1, 20, 20), 195, 345, fill=PAL["STEEL_LIGHT"], width=1)
+    draw.ellipse((2, 2, 19, 19), fill=PAL["VIOLET_DARK"])
+    draw.arc((2, 2, 19, 19), 185, 355, fill=PAL["CYAN_BRIGHT"], width=2)
+    draw.ellipse((4, 4, 17, 17), fill=PAL["BG_DEEP"], outline=PAL["OUTLINE"])
+    px = img.load()
+    cx, cy = 10.5, 10.5
+    for y in range(5, 17):
+        for x in range(5, 17):
+            dx, dy = x - cx, y - cy
+            d = math.hypot(dx, dy)
+            if d > 5.8:
+                continue
+            ang = math.atan2(dy, dx)
+            swirl = math.sin(ang * 2.0 + d * 1.15)
+            if d < 1.5:
+                px[x, y] = PAL["WHITE_HI"]
+            elif d < 3.0:
+                px[x, y] = PAL["CYAN_HI"] if swirl > 0.0 else PAL["VIOLET_HI"]
+            else:
+                px[x, y] = PAL["CYAN_BRIGHT"] if swirl > 0.25 else (PAL["VIOLET_BRIGHT"] if swirl > -0.35 else PAL["VIOLET_DARK"])
     draw_outline(img)
     return img
 
@@ -164,7 +238,11 @@ def gen_ramp_arrow():
 
 def gen_hazard_orb():
     img = new_canvas(12, 12)
-    draw_sphere(img, 5.5, 5.5, 4.5, (PAL["CRIMSON_DARK"], PAL["CRIMSON"], PAL["CRIMSON_HI"], PAL["WHITE_HI"]))
+    draw = ImageDraw.Draw(img)
+    for px, py in ((5, 1), (6, 1), (5, 10), (6, 10), (1, 5), (1, 6), (10, 5), (10, 6)):
+        draw.point((px, py), fill=PAL["CRIMSON"])
+    draw_sphere(img, 5.5, 5.5, 4.2, (PAL["CRIMSON_DARK"], PAL["CRIMSON"], PAL["AMBER"], PAL["GOLD_HI"], PAL["WHITE_HI"]))
+    draw.point((4, 4), fill=PAL["WHITE_HI"])
     draw_outline(img)
     return img
 
@@ -172,12 +250,15 @@ def gen_hazard_orb():
 def gen_helper_turret():
     img = new_canvas(20, 20)
     draw = ImageDraw.Draw(img)
-    draw.ellipse((3, 5, 16, 18), fill=PAL["STEEL_DARK"])
-    draw.ellipse((4, 6, 15, 17), fill=PAL["STEEL_MID"])
-    draw.rectangle((8, 1, 11, 9), fill=PAL["BRASS_MID"])
-    draw.line((9, 1, 9, 8), fill=PAL["GOLD_HI"])
-    draw.ellipse((7, 9, 12, 14), fill=PAL["CYAN_BRIGHT"])
-    draw.point((9, 11), fill=PAL["WHITE_HI"])
+    draw.ellipse((2, 4, 17, 18), fill=PAL["STEEL_DARK"], outline=PAL["STEEL_MID"])
+    draw.arc((2, 4, 17, 18), 195, 345, fill=PAL["STEEL_LIGHT"], width=1)
+    draw.ellipse((4, 6, 15, 16), fill=PAL["STEEL_MID"], outline=PAL["BG_DEEP"])
+    draw.rectangle((8, 1, 11, 8), fill=PAL["BRASS_MID"], outline=PAL["BRASS_DARK"])
+    draw.line((9, 1, 9, 7), fill=PAL["GOLD_HI"])
+    draw.line((8, 1, 11, 1), fill=PAL["WHITE_HI"])
+    draw_sphere(img, 9.5, 11.0, 3.2, (PAL["CYAN_DARK"], PAL["CYAN_MID"], PAL["CYAN_BRIGHT"], PAL["CYAN_HI"], PAL["WHITE_HI"]))
+    for rx, ry in ((4, 10), (15, 10), (6, 15), (13, 15)):
+        draw.point((rx, ry), fill=PAL["GOLD_HI"])
     draw_outline(img)
     return img
 
@@ -403,15 +484,8 @@ def generate(manifest):
     _save(manifest, "icon_save",        gen_icon_save())
     _save(manifest, "icon_settings",    gen_icon_settings())
     _save(manifest, "roulette_pointer", gen_roulette_pointer())
+    _save(manifest, "hole_overcharge",  gen_hole_overcharge())
+    _save(manifest, "hole_bounty",      gen_hole_bounty())
+    _save(manifest, "hole_warp",        gen_hole_warp())
 
-    for b in ("volt", "swarm", "kinetic", "greed", "cursed"):
-        _save(manifest, f"badge_{b}", gen_badge(b))
-
-    items = [
-        ("lead_core", True), ("glass_flipper", True), ("debt_ledger", True),
-        ("phoenix_core", False), ("capacitor", False), ("overclock", False),
-        ("magnet_coil", False), ("coin_mint", False), ("twin_prism", False),
-        ("heavy_spring", False), ("shield_cell", False), ("lucky_chip", False),
-    ]
-    for name, is_cursed in items:
-        _save(manifest, f"item_{name}", gen_item_icon(name, is_cursed))
+    pass

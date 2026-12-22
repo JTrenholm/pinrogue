@@ -39,11 +39,15 @@ void syncLightShowFromBus(const core::EventBus& bus, core::LightShow& lightShow)
                 lightShow.triggerFlash((e.tag == 2) ? core::LedColor::Cyan : core::LedColor::Amber,
                                        (e.tag == 2) ? 0.20f : 0.12f);
                 break;
-            case core::EventType::HoleCaptured:
-                lightShow.triggerFlash(
-                    (e.tag == static_cast<uint8_t>(data::HoleKind::Shop)) ? core::LedColor::Amber
-                                                                          : core::LedColor::Violet, 0.30f);
+            case core::EventType::HoleCaptured: {
+                const auto hk = static_cast<data::HoleKind>(e.tag);
+                const core::LedColor lc = (hk == data::HoleKind::Overcharge || hk == data::HoleKind::Warp)
+                    ? core::LedColor::Cyan
+                    : ((hk == data::HoleKind::Shop || hk == data::HoleKind::Bounty)
+                       ? core::LedColor::Amber : core::LedColor::Violet);
+                lightShow.triggerFlash(lc, 0.30f);
                 break;
+            }
             case core::EventType::CardCast:
                 lightShow.triggerFlash((e.tag == 0 || e.tag == 3 || e.tag == 4) ? core::LedColor::Cyan
                     : ((e.tag == 1) ? core::LedColor::Violet : core::LedColor::Amber), 0.22f);
@@ -214,18 +218,28 @@ int main() {
         }
         prevCpadMag = cpadMag;
 
-        const bool hadLiveBoss = deckUi->isInRun() && bossSystem.hasActiveBossHull() && !bossSystem.isPortalOpen();
-        const float prevBossX = bossSystem.xPx();
-        const float prevBossY = bossSystem.yPx();
-
-        if (activePlay) {
-            input.plungerHeld = ((kHeld & KEY_A) != 0) ||
-                                (world->hasBallInShooter() && ((kHeld & KEY_DDOWN) != 0));
-            if (!gameState.isFreePlay() && !gameState.isInBonusRoom() && !world->hasBallInShooter() &&
+        static bool waitPlungerRelease = true;
+        static bool prevActivePlay = false;
+        static bool prevShooterBall = false;
+        const bool curShooterBall = world->hasBallInShooter();
+        const bool rawPlungerKey = ((kHeld & KEY_A) != 0) || (curShooterBall && ((kHeld & KEY_DDOWN) != 0));
+        if (!activePlay) {
+            waitPlungerRelease = true;
+        } else {
+            if ((!prevActivePlay || (!prevShooterBall && curShooterBall)) && rawPlungerKey) {
+                waitPlungerRelease = true;
+            }
+            if (waitPlungerRelease && !rawPlungerKey) {
+                waitPlungerRelease = false;
+            }
+            input.plungerHeld = !waitPlungerRelease && rawPlungerKey;
+            if (!gameState.isFreePlay() && !gameState.isInBonusRoom() && !curShooterBall &&
                 (kDown & (KEY_X | KEY_Y))) {
                 deckUi->castFocusedCard(gameState, *world, bossSystem, bus, rng);
             }
         }
+        prevActivePlay = activePlay;
+        prevShooterBall = curShooterBall;
 
         cfg::TuningConfig effectiveBase = tuning;
         effectiveBase.nudgeImpulseNs = tuning.nudgeImpulseNs * nudgeScaleFor(settings.nudgeSens);
@@ -309,6 +323,7 @@ int main() {
         }
 
         const bool canDive = activePlay && !gameState.isFreePlay() &&
+                             !gameState.isDailyObjectiveActive() &&
                              gameState.phase() == core::RunPhase::PrepBalls &&
                              !gameState.isInBonusRoom() &&
                              world->inPlayfieldBallCount() > 0 &&
@@ -331,11 +346,6 @@ int main() {
             world->step(physDt, input, bus, rng);
             gameState.stepPlay(dt, *world, bossSystem, effectiveBase, bus, rng);
         }
-        if (hadLiveBoss && deckUi->isInRun() && bossSystem.isActive() && bossSystem.isPortalOpen()) {
-            const uint8_t megaTag = ((gameState.run().floorNum % 4) == 0) ? 1u : 0u;
-            bus.push({core::EventType::BossDefeated, prevBossX, prevBossY, 1.4f,
-                      gameState.run().floorNum, megaTag, prevBossX, prevBossY});
-        }
         gameState.updateToasts(dt);
 
         const bool attract = deckUi->isAttractMode();
@@ -355,8 +365,7 @@ int main() {
             if (ph == core::RunPhase::RunSummary || gameState.isFreePlayGameOver()) {
                 desiredBgm = plat::BgmTrack::Menu;
             } else if (gameState.isInBonusRoom()) {
-                desiredBgm = (gameState.bonusRoomKind() == core::BonusRoomKind::ShadowMiniBoss)
-                    ? plat::BgmTrack::Boss : plat::BgmTrack::Shop;
+                desiredBgm = plat::BgmTrack::Shop;
             } else if (ph == core::RunPhase::BetweenShop || ph == core::RunPhase::BoardRoulette) {
                 desiredBgm = plat::BgmTrack::Shop;
             } else if (ph == core::RunPhase::BossBattle && !gameState.isNonBossEncounterActive()) {
@@ -402,6 +411,8 @@ int main() {
         hud.displayedXp = attract ? 0 : xpCounter.displayed();
         hud.sfxReady = sfxReady;
         hud.magnetActive = !attract && gameState.isMagnetActive();
+        hud.ignitionActive = !attract && gameState.isIgnitionActive();
+        hud.overdriveBoardActive = !attract && gameState.isOverdriveBoardActive();
         hud.buildPhaseActive = deckUi->isInRun() && gameState.isFloorOverlayActive();
         hud.wantPortalRamp = !attract && gameState.wantPortalRampSightline();
         hud.wantPortalDrop = !attract && gameState.wantPortalDropSightline();
@@ -423,10 +434,22 @@ int main() {
             gameState.formatEncounterHud(hud.encounterLine1, sizeof(hud.encounterLine1),
                                          hud.encounterLine2, sizeof(hud.encounterLine2));
         }
+        hud.inDailyObj = !attract && gameState.isDailyObjectiveActive();
+        if (hud.inDailyObj) {
+            hud.dailyProg01 = gameState.dailyProgress01();
+            gameState.formatDailyHud(hud.dailyLine1, sizeof(hud.dailyLine1),
+                                     hud.dailyLine2, sizeof(hud.dailyLine2));
+        }
         hud.bossHullHearts = gameState.run().bossHullHearts;
         hud.prepBallsLeft = gameState.run().prepBallsLeft;
         hud.attractMode = attract;
         hud.colorblind = settings.colorblind;
+        if (const core::SaveSlot* activeSlot = gameState.slot()) {
+            hud.equippedPaletteId = activeSlot->v3.equippedPaletteId;
+            hud.equippedFlipperId = activeSlot->v3.equippedFlipperId;
+            hud.equippedBumperId = activeSlot->v3.equippedBumperId;
+            hud.equippedTrailId = activeSlot->v3.equippedTrailId;
+        }
         deckUi->fillAttractBanner(hud.attractBanner, sizeof(hud.attractBanner));
         if (!attract && gameState.toasts().hasActive()) {
             const auto& ct = gameState.toasts().current();
@@ -445,15 +468,42 @@ int main() {
         const float fadeAlpha = 1.0f - core::easeOutCubic(elapsedSec / 0.35f);
 
         const bool inScanner = (deckUi->screen() == plat::AppScreen::QrScanner);
+        const float rawSlider = osGet3DSliderState();
+        const float effSlider = settings.stereo3dEnabled
+            ? (devMenu.stereoTestOverride() ? 0.50f : rawSlider)
+            : 0.0f;
+        static bool active3dMode = false;
+        const bool want3dMode = (effSlider > 0.01f);
+        if (want3dMode != active3dMode) {
+            gfxSet3D(want3dMode);
+            active3dMode = want3dMode;
+        }
+
+        auto renderTopEye = [&](float stereoBase) {
+            if (inScanner) {
+                gfx.setStereoOffsetPx(0.0f);
+                deckUi->drawQrScannerTop(gfx, font);
+            } else {
+                renderer.renderTop(gfx, font, vfx, *world, lightShow, tuning, hud, fadeAlpha,
+                                   (attract || inBuilder) ? nullptr : &bossSystem,
+                                   (attract || inBuilder) ? nullptr : &gameState,
+                                   stereoBase);
+                if (inBuilder) {
+                    gfx.setStereoOffsetPx(0.0f);
+                    deckUi->drawBuilderTopOverlay(gfx, font, *world);
+                }
+            }
+        };
+
         gfx.beginFrame();
-        gfx.beginTop(plat::pal::kBgDeep);
-        if (inScanner) {
-            deckUi->drawQrScannerTop(gfx, font);
+        if (effSlider <= 0.01f) {
+            gfx.beginTop(plat::pal::kBgDeep);
+            renderTopEye(0.0f);
         } else {
-            renderer.renderTop(gfx, font, vfx, *world, lightShow, tuning, hud, fadeAlpha,
-                               (attract || inBuilder) ? nullptr : &bossSystem,
-                               (attract || inBuilder) ? nullptr : &gameState);
-            if (inBuilder) deckUi->drawBuilderTopOverlay(gfx, font, *world);
+            gfx.beginTop(plat::pal::kBgDeep);
+            renderTopEye(-effSlider);
+            gfx.beginTopRightFrame(plat::pal::kBgDeep);
+            renderTopEye(+effSlider);
         }
         gfx.beginBottom(plat::pal::kBgDeep);
         if (devMenu.isOpen()) {

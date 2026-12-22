@@ -121,16 +121,17 @@ void DevMenu::init() {
     grantBtns_[2].init(12.0f,  75.0f, 144.0f, 19.0f, "+25 SHARDS",              sprites_panel_9slice_idx,      1, pal::kVioletHi);
     grantBtns_[3].init(164.0f, 75.0f, 144.0f, 19.0f, "MAX CARD BOOST",          sprites_panel_9slice_idx,      1, pal::kCyanHi);
     grantBtns_[4].init(12.0f,  96.0f, 296.0f, 19.0f, "UNLOCK FREE PLAY + 10 BOARDS", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
-    grantBtns_[5].init(12.0f, 117.0f, 296.0f, 19.0f, "UNLOCK ALL 24 BALLS + MODES",  sprites_panel_9slice_idx,      1, pal::kAmber);
-    grantBtns_[6].init(12.0f, 138.0f, 296.0f, 19.0f, "UNLOCK ALL 185 ITEMS",         sprites_panel_9slice_idx,      1, pal::kVioletHi);
+    grantBtns_[5].init(12.0f, 117.0f, 296.0f, 19.0f, "UNLOCK ALL 26 BALLS + MODES",  sprites_panel_9slice_idx,      1, pal::kAmber);
+    grantBtns_[6].init(12.0f, 138.0f, 296.0f, 19.0f, "UNLOCK ALL 193 ITEMS",         sprites_panel_9slice_idx,      1, pal::kVioletHi);
 
-    wireBtn_.init(8.0f, 179.0f, 40.0f, 22.0f, "WIRE", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    godBtn_.init(50.0f, 179.0f, 36.0f, 22.0f, "GOD", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    sfxBtn_.init(88.0f, 179.0f, 38.0f, 22.0f, "SFX*", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
-    biomeBtn_.init(128.0f, 179.0f, 66.0f, 22.0f, "CRYPT", sprites_panel_gold_9slice_idx, 1, pal::kCyanHi);
-    bossBtn_.init(196.0f, 179.0f, 40.0f, 22.0f, "BOSS", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
-    f20Btn_.init(238.0f, 179.0f, 36.0f, 22.0f, "F20", sprites_panel_9slice_idx, 1, pal::kGoldHi);
-    h20Btn_.init(276.0f, 179.0f, 36.0f, 22.0f, "H20", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
+    wireBtn_.init(8.0f, 179.0f, 36.0f, 22.0f, "WIRE", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    godBtn_.init(46.0f, 179.0f, 32.0f, 22.0f, "GOD", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    sfxBtn_.init(80.0f, 179.0f, 34.0f, 22.0f, "SFX*", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+    stereoBtn_.init(116.0f, 179.0f, 30.0f, 22.0f, "3D", sprites_panel_9slice_idx, 1, pal::kSteelLight);
+    biomeBtn_.init(148.0f, 179.0f, 54.0f, 22.0f, "CRYPT", sprites_panel_gold_9slice_idx, 1, pal::kCyanHi);
+    bossBtn_.init(204.0f, 179.0f, 36.0f, 22.0f, "BOSS", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
+    f20Btn_.init(242.0f, 179.0f, 34.0f, 22.0f, "F20", sprites_panel_9slice_idx, 1, pal::kGoldHi);
+    h20Btn_.init(278.0f, 179.0f, 34.0f, 22.0f, "H20", sprites_panel_9slice_idx, 1, pal::kCrimsonHi);
 
     saveBtn_.init(10.0f, 204.0f, 96.0f, 26.0f, "SAVE", sprites_panel_gold_9slice_idx, 1, pal::kGoldHi);
     saveBtn_.pressedTint = pal::kAmber;
@@ -160,7 +161,7 @@ void DevMenu::clearButtonStates() {
     for (int r = 0; r < kRowsPerPage; ++r) { resetButtonInteraction(minusBtns_[r]); resetButtonInteraction(plusBtns_[r]); }
     for (int g = 0; g < kGrantButtonCount; ++g) resetButtonInteraction(grantBtns_[g]);
     TouchButton* singles[] = {
-        &prevBtn_, &nextBtn_, &wireBtn_, &godBtn_, &sfxBtn_,
+        &prevBtn_, &nextBtn_, &wireBtn_, &godBtn_, &sfxBtn_, &stereoBtn_,
         &biomeBtn_, &bossBtn_, &f20Btn_, &h20Btn_, &saveBtn_, &resetBtn_, &backBtn_
     };
     for (auto* b : singles) resetButtonInteraction(*b);
@@ -186,6 +187,10 @@ void DevMenu::syncToggleLabels(const cfg::TuningConfig& tuning) {
     sfxBtn_.label = tuning.sfxEnabled ? "SFX*" : "SFX";
     sfxBtn_.panelSpriteIdx = tuning.sfxEnabled ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx;
     sfxBtn_.labelColor = tuning.sfxEnabled ? pal::kCyanHi : pal::kAmber;
+
+    stereoBtn_.label = stereoTestOverride_ ? "3D*" : "3D";
+    stereoBtn_.panelSpriteIdx = stereoTestOverride_ ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx;
+    stereoBtn_.labelColor = stereoTestOverride_ ? pal::kGoldHi : pal::kSteelLight;
 
     biomeBtn_.label = data::biomeShortName(selectedBiome_);
 }
@@ -234,8 +239,8 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
             "+25 COSMIC SHARDS!",
             "CARD BOOST +100%!",
             "FREE PLAY + 10 BOARDS!",
-            "ALL 24 BALLS + MODES!",
-            "ALL 185 ITEMS UNLOCKED!"
+            "ALL 26 BALLS + MODES!",
+            "ALL 193 ITEMS UNLOCKED!"
         };
         static constexpr const char* kGrantHints[kGrantButtonCount] = {
             "ADDED 200 COINS TO CURRENT RUN",
@@ -243,8 +248,8 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
             "ADDED 25 SHARDS TO ACTIVE PROFILE",
             "SET NEXT CARD BOOST TO +100%",
             "FREE PLAY & ALL 10 BOARDS UNLOCKED",
-            "ALL 24 BALLS + HARD/INF UNLOCKED",
-            "ALL 185 ITEMS ADDED TO RUN POOL"
+            "ALL 26 BALLS + HARD/INF UNLOCKED",
+            "ALL 193 ITEMS ADDED TO RUN POOL"
         };
         for (int g = 0; g < kGrantButtonCount; ++g) {
             if (grantBtns_[g].update(touchDown, tx, ty, dtSec)) {
@@ -297,6 +302,13 @@ bool DevMenu::update(bool touchDown, int tx, int ty, float dtSec,
         tuning.sfxEnabled = !tuning.sfxEnabled;
         hintText_ = "SFX: TOGGLE SYNTH SOUND EFFECTS";
         changed = true;
+        pushUiClick(bus);
+    }
+    if (stereoBtn_.update(touchDown, tx, ty, dtSec)) {
+        stereoTestOverride_ = !stereoTestOverride_;
+        hintText_ = stereoTestOverride_ ? "3D TEST OVERRIDE: 50%" : "3D TEST OVERRIDE: OFF";
+        std::snprintf(bannerText_, sizeof(bannerText_), "%s", stereoTestOverride_ ? "3D OVERRIDE 50%" : "3D OVERRIDE OFF");
+        bannerTimer_ = 1.4f;
         pushUiClick(bus);
     }
     if (biomeBtn_.update(touchDown, tx, ty, dtSec)) {
@@ -388,6 +400,7 @@ void DevMenu::draw(const GfxEngine& gfx, const PixelFont& font,
     drawFittedText(font, hintText_ ? hintText_ : kDefaultHint, 160.0f, 164.0f, 292.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
 
     wireBtn_.draw(gfx, font, 0.60f); godBtn_.draw(gfx, font, 0.60f); sfxBtn_.draw(gfx, font, 0.60f);
+    stereoBtn_.draw(gfx, font, 0.60f);
     biomeBtn_.draw(gfx, font, 0.60f); bossBtn_.draw(gfx, font, 0.60f);
     f20Btn_.draw(gfx, font, 0.60f); h20Btn_.draw(gfx, font, 0.60f);
     saveBtn_.draw(gfx, font, 0.60f); resetBtn_.draw(gfx, font, 0.60f); backBtn_.draw(gfx, font, 0.60f);

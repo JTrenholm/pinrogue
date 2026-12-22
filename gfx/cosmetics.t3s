@@ -1,0 +1,21 @@
+--atlas -f rgba8888 -z auto
+../assets/raw/cos_flipper_gold_l.png
+../assets/raw/cos_flipper_gold_r.png
+../assets/raw/cos_flipper_crimson_l.png
+../assets/raw/cos_flipper_crimson_r.png
+../assets/raw/cos_flipper_neon_l.png
+../assets/raw/cos_flipper_neon_r.png
+../assets/raw/cos_flipper_emerald_l.png
+../assets/raw/cos_flipper_emerald_r.png
+../assets/raw/cos_flipper_obsidian_l.png
+../assets/raw/cos_flipper_obsidian_r.png
+../assets/raw/cos_bumper_gold_off.png
+../assets/raw/cos_bumper_gold_on.png
+../assets/raw/cos_bumper_crimson_off.png
+../assets/raw/cos_bumper_crimson_on.png
+../assets/raw/cos_bumper_violet_off.png
+../assets/raw/cos_bumper_violet_on.png
+../assets/raw/cos_bumper_frost_off.png
+../assets/raw/cos_bumper_frost_on.png
+../assets/raw/cos_bumper_toxic_off.png
+../assets/raw/cos_bumper_toxic_on.png

@@ -5,6 +5,7 @@
 
 #include "core/challenge_system.h"
 #include "data/challenges_data.h"
+#include "data/items_lore.h"
 #include "sprites.h"
 
 namespace plat {
@@ -215,7 +216,7 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
 
     drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 55.0f, 292.0f, 126.0f, 6, 0.45f);
     font.drawf(24.0f, 63.0f,  1, pal::kWhiteHi,   TextAlign::Left, 0.55f, "RUNS    : %d", static_cast<int>(s.totalRuns));
-    font.drawf(24.0f, 80.0f,  1, pal::kCyanHi,    TextAlign::Left, 0.55f, "BEST FLR: F%d", static_cast<int>(s.bestFloor));
+    font.drawf(24.0f, 80.0f,  1, pal::kCyanHi,    TextAlign::Left, 0.55f, "TOP FLOOR:F%d", static_cast<int>(s.bestFloor));
     font.drawf(24.0f, 97.0f,  1, pal::kGoldHi,    TextAlign::Left, 0.55f, "BOSSES  : %d", static_cast<int>(s.bossesDefeated));
     if (s.fastestBossSec > 0) font.drawf(24.0f, 114.0f, 1, pal::kAmber, TextAlign::Left, 0.55f, "FASTEST : %dS", static_cast<int>(s.fastestBossSec));
     else font.draw("FASTEST : --", 24.0f, 114.0f, 1, pal::kAmber, TextAlign::Left, 0.55f);
@@ -229,7 +230,7 @@ void DeckUi::drawLogbookScreen(const GfxEngine& gfx, const PixelFont& font) cons
     font.drawf(166.0f, 114.0f, 1, pal::kAmber,    TextAlign::Left, 0.55f, "F20 N/H: %d/%d",
                static_cast<int>(s.normalF20Clears), static_cast<int>(s.hardF20Clears));
     font.drawf(166.0f, 131.0f, 1, pal::kCyanBright,TextAlign::Left,0.55f, "INF BST: F%d", static_cast<int>(s.infiniteBestFloor));
-    font.drawf(166.0f, 148.0f, 1, pal::kGoldHi,   TextAlign::Left, 0.55f, "MAX CMB: %dX", static_cast<int>(s.maxComboEver));
+    font.drawf(166.0f, 148.0f, 1, pal::kGoldHi,   TextAlign::Left, 0.55f, "MAX COMBO:%dX", static_cast<int>(s.maxComboEver));
     font.drawf(166.0f, 165.0f, 1, pal::kSteelLight,TextAlign::Left, 0.55f, "VAULTS : %d", static_cast<int>(s.secretVaultsTriggered));
     drawLogBox(gfx, font, 14.0f, 190.0f, 292.0f, 32.0f, "B: BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi);
 }
@@ -276,12 +277,139 @@ const char* codexGateHint(const data::ItemDef& d) {
     }
 }
 
+const char* triggerPlainText(data::TriggerKind t) {
+    switch (t) {
+        case data::TriggerKind::OnCast:         return "ACTIVE CARD";
+        case data::TriggerKind::OnBumper:       return "ON BUMPER HIT";
+        case data::TriggerKind::OnDropTarget:   return "ON DROP TARGET";
+        case data::TriggerKind::OnRollover:     return "ON ROLLOVER";
+        case data::TriggerKind::OnRamp:         return "ON RAMP SHOT";
+        case data::TriggerKind::OnSpinner:      return "ON SPINNER";
+        case data::TriggerKind::OnDrain:        return "ON DRAIN";
+        case data::TriggerKind::OnDive:         return "ON DIVE";
+        case data::TriggerKind::OnBossHit:      return "ON BOSS HIT";
+        case data::TriggerKind::OnBarrierBreak: return "ON SHIELD BREAK";
+        case data::TriggerKind::PassiveStat:    return "PASSIVE";
+        case data::TriggerKind::OnFlipper:      return "ON FLIPPER";
+        case data::TriggerKind::OnMinionKill:   return "ON MINION KILL";
+        case data::TriggerKind::OnFloorClear:   return "ON FLOOR CLEAR";
+        case data::TriggerKind::OnSacrifice:    return "ON DIVE";
+        case data::TriggerKind::OnCardCast:     return "ON CARD CAST";
+        default:                                return "PASSIVE";
+    }
+}
+
+u32 codexArchBgColor(data::Archetype arch) {
+    switch (arch) {
+        case data::Archetype::Volt:    return pal::kCyanDark;
+        case data::Archetype::Swarm:   return pal::kVioletDark;
+        case data::Archetype::Kinetic: return pal::kBrassDark;
+        case data::Archetype::Greed:   return pal::kBrassMid;
+        default:                       return pal::kSteelDark;
+    }
+}
+
+const char* rarityTag(data::ItemRarity r) {
+    switch (r) {
+        case data::ItemRarity::Common: return "COMMON";
+        case data::ItemRarity::Rare:   return "RARE";
+        case data::ItemRarity::Epic:   return "EPIC";
+        case data::ItemRarity::Cursed: return "CURSED";
+        default:                       return "COMMON";
+    }
+}
+
+u32 rarityBgColor(data::ItemRarity r) {
+    switch (r) {
+        case data::ItemRarity::Common: return pal::kSteelDark;
+        case data::ItemRarity::Rare:   return pal::kCyanDark;
+        case data::ItemRarity::Epic:   return pal::kVioletDark;
+        case data::ItemRarity::Cursed: return pal::kCrimsonDark;
+        default:                       return pal::kSteelDark;
+    }
+}
+
+u32 rarityTextColor(data::ItemRarity r) {
+    switch (r) {
+        case data::ItemRarity::Common: return pal::kWhiteHi;
+        case data::ItemRarity::Rare:   return pal::kCyanHi;
+        case data::ItemRarity::Epic:   return pal::kGoldHi;
+        case data::ItemRarity::Cursed: return pal::kCrimsonHi;
+        default:                       return pal::kWhiteHi;
+    }
+}
+
+void drawMiniPill(const GfxEngine& gfx, const PixelFont& font, float x, float y, float w,
+                  const char* lbl, u32 bgCol, u32 txtCol, float depth) {
+    gfx.drawRectSolid(x, y, w, 13.0f, depth, bgCol);
+    drawFittedText(font, lbl, x + w * 0.5f, y + 3.0f, w - 4.0f, 1, txtCol, TextAlign::Center, depth + 0.01f);
+}
+
+}
+
+bool DeckUi::updateAboutModal(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
+                              core::EventBus& bus) {
+    if (!aboutModalOpen_) return false;
+    cancelSocketBtn_.x = 80.0f;
+    cancelSocketBtn_.y = 188.0f;
+    cancelSocketBtn_.w = 160.0f;
+    cancelSocketBtn_.h = 26.0f;
+    if (cancelSocketBtn_.update(touchDown, tx, ty, dtSec) || (kDown & (KEY_Y | KEY_B))) {
+        aboutModalOpen_ = false;
+        aboutModalItemId_ = 0;
+        waitTouchRelease_ = true;
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 0, 0});
+    }
+    return true;
+}
+
+void DeckUi::drawAboutModal(const GfxEngine& gfx, const PixelFont& font) const {
+    if (!aboutModalOpen_) return;
+    const data::ItemDef* def = data::findItemById(aboutModalItemId_);
+    if (!def) return;
+    const data::ItemLore& lore = data::findItemLore(def->id);
+
+    gfx.drawRectSolid(0.0f, 0.0f, 320.0f, 240.0f, 0.88f, C2D_Color32(7, 9, 15, 200));
+    drawNineSlice(gfx, sprites_panel_gold_9slice_idx, 16.0f, 18.0f, 288.0f, 204.0f, 6, 0.90f);
+
+    drawNineSlice(gfx, sprites_panel_9slice_idx, 24.0f, 26.0f, 48.0f, 48.0f, 5, 0.92f);
+    drawItemIcon(gfx, *def, 48.0f, 50.0f, 38.0f, 0.94f);
+
+    drawFittedText(font, def->name, 78.0f, 27.0f, 218.0f, 1, pal::kGoldHi, TextAlign::Left, 0.93f);
+    drawMiniPill(gfx, font, 78.0f,  40.0f, 68.0f, codexArchTag(def->archetype),
+                 codexArchBgColor(def->archetype), codexArchColor(def->archetype), 0.92f);
+    drawMiniPill(gfx, font, 150.0f, 40.0f, 64.0f, rarityTag(def->rarity),
+                 rarityBgColor(def->rarity), rarityTextColor(def->rarity), 0.92f);
+    drawMiniPill(gfx, font, 218.0f, 40.0f, 66.0f, codexKindTag(def->kind),
+                 pal::kSteelDark, pal::kWhiteHi, 0.92f);
+
+    char trigBuf[40]{};
+    std::snprintf(trigBuf, sizeof(trigBuf), "TRIGGER: %s", triggerPlainText(def->trigger));
+    drawFittedText(font, trigBuf, 78.0f, 58.0f, 218.0f, 1, pal::kSteelLight, TextAlign::Left, 0.93f);
+
+    gfx.drawRectSolid(24.0f, 78.0f, 272.0f, 26.0f, 0.92f, pal::kBgSlate);
+    drawFittedText(font, lore.quipLine1, 160.0f, 81.0f, 262.0f, 1, pal::kAmber, TextAlign::Center, 0.93f);
+    drawFittedText(font, lore.quipLine2, 160.0f, 92.0f, 262.0f, 1, pal::kAmber, TextAlign::Center, 0.93f);
+
+    font.draw("EFFECT", 24.0f, 110.0f, 1, pal::kCyanHi, TextAlign::Left, 0.93f);
+    drawFittedText(font, lore.detailLine1, 24.0f, 121.0f, 272.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.93f);
+    drawFittedText(font, lore.detailLine2, 24.0f, 132.0f, 272.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.93f);
+
+    font.draw("WORKS WELL WITH", 24.0f, 150.0f, 1, pal::kGoldHi, TextAlign::Left, 0.93f);
+    drawWrappedLeftText(font, lore.synergyHint, 24.0f, 161.0f, 272.0f, 10.0f, pal::kCyanBright, 0.93f, 2);
+
+    drawLogBox(gfx, font, 80.0f, 188.0f, 160.0f, 26.0f, "Y / B: CLOSE",
+               sprites_panel_gold_9slice_idx, pal::kGoldHi, 0.92f);
 }
 
 void DeckUi::updateCodex(bool touchDown, int tx, int ty, float dtSec, u32 kDown, u32 kHeld,
                          core::EventBus& bus) {
     (void)kHeld;
     if (activeSlotIdx_ < 0) { enterScreen(AppScreen::Title); return; }
+    if (aboutModalOpen_) {
+        updateAboutModal(touchDown, tx, ty, dtSec, kDown, bus);
+        return;
+    }
 
     if (kDown & KEY_B) {
         enterScreen(AppScreen::MainHub);
@@ -323,8 +451,9 @@ void DeckUi::updateCodex(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
             }
         }
 
-        menuBtns_[3].x = 14.0f; menuBtns_[3].y = 190.0f; menuBtns_[3].w = 66.0f; menuBtns_[3].h = 32.0f;
-        menuBtns_[4].x = 86.0f; menuBtns_[4].y = 190.0f; menuBtns_[4].w = 66.0f; menuBtns_[4].h = 32.0f;
+        menuBtns_[3].x = 14.0f;  menuBtns_[3].y = 190.0f; menuBtns_[3].w = 56.0f; menuBtns_[3].h = 32.0f;
+        menuBtns_[4].x = 74.0f;  menuBtns_[4].y = 190.0f; menuBtns_[4].w = 56.0f; menuBtns_[4].h = 32.0f;
+        primaryBtn_.x  = 134.0f; primaryBtn_.y  = 190.0f; primaryBtn_.w  = 86.0f; primaryBtn_.h  = 32.0f;
         if (menuBtns_[3].update(touchDown, tx, ty, dtSec)) {
             codexScrollIdx_ = std::max(0, codexScrollIdx_ - 4);
             codexCursor_ = codexScrollIdx_;
@@ -335,7 +464,19 @@ void DeckUi::updateCodex(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
             codexCursor_ = codexScrollIdx_;
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 0, 0});
         }
-        backBtn_.x = 160.0f; backBtn_.y = 190.0f; backBtn_.w = 146.0f; backBtn_.h = 32.0f;
+        const auto& sel = data::kItemCatalog[codexCursor_];
+        const bool selSeen = core::isItemEncountered(slots_[activeSlotIdx_], sel.id);
+        if (primaryBtn_.update(touchDown, tx, ty, dtSec) || (kDown & KEY_Y)) {
+            if (selSeen) {
+                aboutModalOpen_ = true;
+                aboutModalItemId_ = sel.id;
+                waitTouchRelease_ = true;
+                bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, sel.id, 0});
+                return;
+            }
+            bus.push({core::EventType::NudgeWarn, 0.0f, 0.0f, 0.6f, 0, 0});
+        }
+        backBtn_.x = 224.0f; backBtn_.y = 190.0f; backBtn_.w = 82.0f; backBtn_.h = 32.0f;
     } else {
         backBtn_.x = 14.0f; backBtn_.y = 190.0f; backBtn_.w = 292.0f; backBtn_.h = 32.0f;
     }
@@ -353,7 +494,7 @@ void DeckUi::drawCodexScreen(const GfxEngine& gfx, const PixelFont& font) const 
     const int seenSyn = core::countDiscoveredSynergies(s);
 
     char codexHdr[48]{};
-    std::snprintf(codexHdr, sizeof(codexHdr), "CODEX  ITEMS %d/%d  SYN %d/8", seenItems, data::kItemCatalogCount, seenSyn);
+    std::snprintf(codexHdr, sizeof(codexHdr), "CODEX  BOUGHT %d/%d  SETS %d/8", seenItems, data::kItemCatalogCount, seenSyn);
     drawFittedText(font, codexHdr, 160.0f, 11.0f, 296.0f, 1, ui::kHeader, TextAlign::Center, 0.85f);
 
     drawLogBox(gfx, font, 14.0f, 26.0f, 142.0f, 20.0f, "ITEMS",
@@ -383,7 +524,7 @@ void DeckUi::drawCodexScreen(const GfxEngine& gfx, const PixelFont& font) const 
                 drawFittedText(font, tagBuf, 292.0f, ry + 6.0f, 100.0f, 1, codexArchColor(item.archetype), TextAlign::Right, 0.60f);
             } else {
                 font.drawf(22.0f, ry + 6.0f, 1, pal::kSteelMid, TextAlign::Left, 0.60f, "#%03d  ???", idx + 1);
-                font.draw("[UNSEEN]", 292.0f, ry + 6.0f, 1, pal::kSteelMid, TextAlign::Right, 0.60f);
+                font.draw("[NOT BOUGHT]", 292.0f, ry + 6.0f, 1, pal::kSteelMid, TextAlign::Right, 0.60f);
             }
         }
 
@@ -403,13 +544,17 @@ void DeckUi::drawCodexScreen(const GfxEngine& gfx, const PixelFont& font) const 
             drawFittedText(font, hdr, 56.0f, 148.0f, 244.0f, 1, codexArchColor(sel.archetype), TextAlign::Left, 0.62f);
             drawFittedText(font, sel.shortDesc, 56.0f, 164.0f, 244.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.62f);
         } else {
-            font.draw("UNDISCOVERED ITEM", 160.0f, 149.0f, 1, pal::kSteelLight, TextAlign::Center, 0.62f);
+            font.draw("BUY THIS ITEM IN A RUN TO UNLOCK", 160.0f, 149.0f, 1, pal::kSteelLight, TextAlign::Center, 0.62f);
             drawFittedText(font, codexGateHint(sel), 160.0f, 165.0f, 276.0f, 1, pal::kAmber, TextAlign::Center, 0.62f);
         }
 
-        drawLogBox(gfx, font, 14.0f, 190.0f, 66.0f, 32.0f, "UP", sprites_panel_9slice_idx, ui::kActionNav);
-        drawLogBox(gfx, font, 86.0f, 190.0f, 66.0f, 32.0f, "DN", sprites_panel_9slice_idx, ui::kActionNav);
-        drawLogBox(gfx, font, 160.0f, 190.0f, 146.0f, 32.0f, "B: BACK", sprites_panel_gold_9slice_idx, ui::kActionPrimary);
+        drawLogBox(gfx, font, 14.0f,  190.0f, 56.0f, 32.0f, "UP", sprites_panel_9slice_idx, ui::kActionNav);
+        drawLogBox(gfx, font, 74.0f,  190.0f, 56.0f, 32.0f, "DN", sprites_panel_9slice_idx, ui::kActionNav);
+        drawLogBox(gfx, font, 134.0f, 190.0f, 86.0f, 32.0f, "Y: ABOUT",
+                   selSeen ? sprites_panel_9slice_idx : sprites_panel_9slice_idx,
+                   selSeen ? pal::kCyanBright : pal::kSteelMid);
+        drawLogBox(gfx, font, 224.0f, 190.0f, 82.0f, 32.0f, "B: BACK", sprites_panel_gold_9slice_idx, ui::kActionPrimary);
+        if (aboutModalOpen_) drawAboutModal(gfx, font);
         return;
     }
 
@@ -422,8 +567,8 @@ void DeckUi::drawCodexScreen(const GfxEngine& gfx, const PixelFont& font) const 
                       14.0f, ry, 292.0f, 30.0f, 5, 0.48f);
         font.draw(syn.name, 22.0f, ry + 11.0f, 1, codexArchColor(syn.archetype), TextAlign::Left, 0.60f);
         char l2[36]{}, l4[36]{};
-        std::snprintf(l2, sizeof(l2), "2PC: %s", d2 ? syn.tier2Desc : "??? (STACK 2)");
-        std::snprintf(l4, sizeof(l4), "4PC: %s", d4 ? syn.tier4Desc : "??? (STACK 4)");
+        std::snprintf(l2, sizeof(l2), "2-SET: %s", d2 ? syn.tier2Desc : "??? (OWN 2)");
+        std::snprintf(l4, sizeof(l4), "4-SET: %s", d4 ? syn.tier4Desc : "??? (OWN 4)");
         drawFittedText(font, l2, 86.0f, ry + 5.0f,  214.0f, 1, d2 ? pal::kWhiteHi : pal::kSteelMid, TextAlign::Left, 0.60f);
         drawFittedText(font, l4, 86.0f, ry + 17.0f, 214.0f, 1, d4 ? pal::kGoldHi  : pal::kSteelMid, TextAlign::Left, 0.60f);
     }

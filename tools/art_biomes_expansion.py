@@ -13,9 +13,12 @@ def _save(manifest, name, img):
     manifest.append((name, fn, img.width, img.height))
 
 
-def _apply_board_frame(img, divider_hi):
+def _apply_board_frame(img, divider_hi, arch_col=None):
     w, h = img.size
     draw = ImageDraw.Draw(img)
+    if arch_col is not None:
+        draw.arc((10, 8, 232, 186), start=180, end=360, fill=PAL["BG_EDGE"], width=3)
+        draw.arc((12, 10, 230, 184), start=180, end=360, fill=arch_col, width=1)
     draw.rectangle((237, 48, 255, h - 1), fill=PAL["BG_DEEP"])
     for sy in range(304, 372, 6):
         draw.line((240, sy, 252, sy), fill=PAL["STEEL_DARK"], width=1)
@@ -25,12 +28,13 @@ def _apply_board_frame(img, divider_hi):
 
     ao = new_canvas(w, h)
     ad = ImageDraw.Draw(ao)
-    ad.rectangle((0, 0, 5, h - 1), fill=(7, 9, 15, 125))
-    ad.rectangle((6, 0, 9, h - 1), fill=(7, 9, 15, 55))
-    ad.rectangle((254, 0, w - 1, h - 1), fill=(7, 9, 15, 125))
-    ad.rectangle((0, 0, w - 1, 7), fill=(7, 9, 15, 105))
-    ad.rectangle((0, 352, 231, 366), fill=(7, 9, 15, 60))
-    ad.rectangle((0, 367, 231, h - 1), fill=(7, 9, 15, 135))
+    ad.rectangle((0, 0, 6, h - 1), fill=(7, 9, 15, 140))
+    ad.rectangle((7, 0, 11, h - 1), fill=(7, 9, 15, 65))
+    ad.rectangle((254, 0, w - 1, h - 1), fill=(7, 9, 15, 130))
+    ad.rectangle((0, 0, w - 1, 8), fill=(7, 9, 15, 120))
+    ad.rectangle((227, 52, 231, h - 1), fill=(7, 9, 15, 75))
+    ad.rectangle((0, 348, 231, 365), fill=(7, 9, 15, 75))
+    ad.rectangle((0, 366, 231, h - 1), fill=(7, 9, 15, 155))
     return Image.alpha_composite(img, ao)
 
 
@@ -39,15 +43,16 @@ def gen_bg_foundry():
     img = new_canvas(w, h)
     d = ImageDraw.Draw(img)
     d.rectangle((0, 0, w - 1, h - 1), fill=PAL["BG_DEEP"])
-    for y in range(0, h, 28):
-        for x in range(0, 232, 28):
-            d.rectangle((x + 1, y + 1, min(231, x + 26), min(h - 1, y + 26)), fill=PAL["STEEL_DARK"])
-            d.line((x + 1, y + 1, min(231, x + 26), y + 1), fill=PAL["BG_EDGE"])
-            d.point((x + 3, y + 3), fill=PAL["BRASS_DARK"])
-            d.point((min(230, x + 24), y + 3), fill=PAL["BRASS_DARK"])
-    # Clean riveted steel foundry deck
-    d.arc((10, 8, 232, 186), start=180, end=360, fill=PAL["BRASS_DARK"], width=3)
-    return _apply_board_frame(img, PAL["AMBER"])
+    for y in range(0, h, 36):
+        for x in range(0, 232, 36):
+            x1 = min(230, x + 33)
+            y1 = min(h - 1, y + 33)
+            d.rectangle((x + 2, y + 2, x1, y1), fill=PAL["BG_SLATE"])
+            d.line((x + 2, y + 2, x1, y + 2), fill=PAL["STEEL_DARK"])
+            d.point((x + 4, y + 4), fill=PAL["BRASS_DARK"])
+            d.point((min(229, x + 31), y + 4), fill=PAL["BRASS_DARK"])
+    d.ellipse((82, 178, 154, 250), outline=PAL["BRASS_DARK"], width=1)
+    return _apply_board_frame(img, PAL["AMBER"], PAL["BRASS_DARK"])
 
 
 def gen_bg_casino():
@@ -55,15 +60,14 @@ def gen_bg_casino():
     img = new_canvas(w, h)
     d = ImageDraw.Draw(img)
     d.rectangle((0, 0, w - 1, h - 1), fill=PAL["BG_DEEP"])
-    for y in range(0, h, 24):
-        for x in range(0, 232, 24):
-            cx, cy = x + 12, y + 12
-            fill = PAL["BG_SLATE"] if ((x // 24 + y // 24) & 1) == 0 else PAL["BG_TILE"]
-            d.polygon([(cx, cy - 11), (cx + 11, cy), (cx, cy + 11), (cx - 11, cy)], fill=fill)
-            d.point((cx, cy), fill=PAL["VIOLET_DARK"])
-    # Clean casino diamond felt deck
-    d.arc((12, 10, 230, 184), start=180, end=360, fill=PAL["VIOLET_MID"], width=2)
-    return _apply_board_frame(img, PAL["VIOLET_HI"])
+    for y in range(0, h, 32):
+        for x in range(0, 232, 32):
+            cx, cy = x + 16, y + 16
+            if ((x // 32 + y // 32) & 1) == 0:
+                d.polygon([(cx, cy - 14), (cx + 14, cy), (cx, cy + 14), (cx - 14, cy)], fill=PAL["BG_SLATE"])
+                d.point((cx, cy), fill=PAL["VIOLET_DARK"])
+    d.polygon([(118, 178), (146, 214), (118, 250), (90, 214)], outline=PAL["VIOLET_DARK"])
+    return _apply_board_frame(img, PAL["VIOLET_HI"], PAL["VIOLET_MID"])
 
 
 def gen_bg_void():
@@ -74,16 +78,16 @@ def gen_bg_void():
     px = img.load()
     for y in range(h):
         for x in range(232):
-            dist = math.hypot(x - 119, y - 165)
-            if dist < 110 and bayer2(x, y) == 0:
+            dist = math.hypot(x - 118, y - 185)
+            if dist < 96 and bayer2(x, y) == 0:
                 px[x, y] = PAL["BG_SLATE"]
             hsh = (x * 374761393 + y * 668265263) & 0xFFFF
-            if hsh < 24:
-                px[x, y] = PAL["CYAN_HI"] if (hsh & 1) else PAL["VIOLET_HI"]
-            elif hsh < 68:
-                px[x, y] = PAL["STEEL_MID"]
-    # Clean deep-space starfield deck
-    return _apply_board_frame(img, PAL["CYAN_HI"])
+            if hsh < 14:
+                px[x, y] = PAL["CYAN_MID"] if (hsh & 1) else PAL["VIOLET_MID"]
+            elif hsh < 44:
+                px[x, y] = PAL["BG_EDGE"]
+    d.ellipse((74, 141, 162, 229), outline=PAL["VIOLET_DARK"], width=1)
+    return _apply_board_frame(img, PAL["CYAN_HI"], PAL["VIOLET_DARK"])
 
 
 def gen_bg_cosmic():
@@ -91,28 +95,44 @@ def gen_bg_cosmic():
     img = new_canvas(w, h)
     d = ImageDraw.Draw(img)
     d.rectangle((0, 0, w - 1, h - 1), fill=PAL["BG_DEEP"])
-    for row in range(0, h // 18 + 2):
-        for col in range(0, 12):
-            cx = col * 22 + (11 if (row & 1) else 0)
-            cy = row * 18
-            pts = [(cx + int(math.cos(i * math.pi / 3) * 10),
-                    cy + int(math.sin(i * math.pi / 3) * 10)) for i in range(6)]
-            d.polygon(pts, fill=PAL["BG_SLATE"], outline=PAL["BG_TILE"])
-    # Clean hexagonal cosmic armor plating
-    return _apply_board_frame(img, PAL["CRIMSON_HI"])
+    for row in range(0, h // 24 + 2):
+        for col in range(0, 9):
+            cx = col * 28 + (14 if (row & 1) else 0)
+            cy = row * 24
+            pts = [(cx + int(math.cos(i * math.pi / 3) * 12),
+                    cy + int(math.sin(i * math.pi / 3) * 12)) for i in range(6)]
+            d.polygon(pts, fill=PAL["BG_SLATE"], outline=PAL["BG_DEEP"])
+    d.ellipse((76, 170, 160, 254), outline=PAL["CRIMSON_DARK"], width=1)
+    return _apply_board_frame(img, PAL["CRIMSON_HI"], PAL["CRIMSON_DARK"])
 
 
 def gen_boss_tin_warden():
     img = new_canvas(48, 48)
     d = ImageDraw.Draw(img)
-    d.rectangle((4, 14, 13, 36), fill=PAL["BRASS_MID"], outline=PAL["GOLD_HI"])
-    d.rectangle((34, 14, 43, 36), fill=PAL["BRASS_MID"], outline=PAL["GOLD_HI"])
-    d.polygon([(14, 7), (33, 7), (38, 16), (36, 38), (24, 43), (11, 38), (9, 16)], fill=PAL["STEEL_MID"])
-    d.polygon([(17, 11), (30, 11), (33, 34), (24, 39), (14, 34)], fill=PAL["STEEL_DARK"])
-    d.rectangle((14, 18, 33, 23), fill=PAL["BG_DEEP"])
-    d.rectangle((16, 19, 31, 22), fill=PAL["CYAN_BRIGHT"])
-    d.line((18, 20, 29, 20), fill=PAL["WHITE_HI"])
-    d.polygon([(20, 4), (24, 10), (27, 4)], fill=PAL["GOLD_HI"])
+    for x0, x1 in ((4, 13), (34, 43)):
+        d.rectangle((x0, 14, x1, 36), fill=PAL["BRASS_MID"], outline=PAL["BRASS_DARK"])
+        d.line((x0 + 1, 15, x1 - 1, 15), fill=PAL["GOLD_HI"])
+        d.line((x0 + 1, 15, x0 + 1, 35), fill=PAL["AMBER"])
+        d.line((x0 + 1, 35, x1 - 1, 35), fill=PAL["BRASS_DARK"])
+        d.line((x1 - 1, 16, x1 - 1, 35), fill=PAL["BRASS_DARK"])
+        d.point((x0 + 2, 17), fill=PAL["GOLD_HI"])
+        d.point((x0 + 2, 33), fill=PAL["GOLD_HI"])
+    d.polygon([(14, 7), (33, 7), (38, 16), (36, 38), (24, 43), (11, 38), (9, 16)], fill=PAL["STEEL_MID"], outline=PAL["STEEL_DARK"])
+    d.line((14, 8, 33, 8), fill=PAL["STEEL_LIGHT"])
+    d.line((10, 16, 14, 8), fill=PAL["STEEL_LIGHT"])
+    d.polygon([(17, 11), (30, 11), (33, 34), (24, 39), (14, 34)], fill=PAL["STEEL_DARK"], outline=PAL["BG_SLATE"])
+    d.line((17, 11, 30, 11), fill=PAL["STEEL_MID"])
+    d.rectangle((14, 17, 33, 24), fill=PAL["BG_DEEP"], outline=PAL["STEEL_LIGHT"])
+    d.rectangle((16, 19, 31, 22), fill=PAL["CYAN_MID"])
+    d.line((16, 19, 31, 19), fill=PAL["CYAN_BRIGHT"])
+    d.line((18, 20, 29, 20), fill=PAL["CYAN_HI"])
+    d.line((20, 20, 26, 20), fill=PAL["WHITE_HI"])
+    d.line((18, 32, 29, 32), fill=PAL["STEEL_MID"])
+    d.point((16, 13), fill=PAL["STEEL_LIGHT"])
+    d.point((31, 13), fill=PAL["STEEL_LIGHT"])
+    d.polygon([(20, 4), (24, 10), (27, 4)], fill=PAL["AMBER"])
+    d.line((21, 5, 24, 9), fill=PAL["GOLD_HI"])
+    d.point((24, 5), fill=PAL["WHITE_HI"])
     draw_outline(img)
     return img
 
@@ -120,13 +140,23 @@ def gen_boss_tin_warden():
 def gen_boss_brass_leviathan():
     img = new_canvas(48, 48)
     d = ImageDraw.Draw(img)
-    d.polygon([(8, 12), (24, 4), (39, 12), (43, 28), (34, 41), (13, 41), (4, 28)], fill=PAL["BRASS_MID"])
-    d.polygon([(12, 15), (24, 9), (35, 15), (37, 27), (24, 34), (10, 27)], fill=PAL["BRASS_DARK"])
-    draw_sphere(img, 24, 21, 7.5, (PAL["CRIMSON_DARK"], PAL["CRIMSON"], PAL["AMBER"], PAL["GOLD_HI"], PAL["WHITE_HI"]))
+    d.polygon([(8, 12), (24, 4), (39, 12), (43, 28), (34, 41), (13, 41), (4, 28)], fill=PAL["BRASS_MID"], outline=PAL["BRASS_DARK"])
+    d.line((9, 12, 24, 5), fill=PAL["GOLD_HI"], width=2)
+    d.line((24, 5, 38, 12), fill=PAL["AMBER"], width=2)
+    d.polygon([(12, 15), (24, 9), (35, 15), (37, 27), (24, 34), (10, 27)], fill=PAL["BRASS_DARK"], outline=PAL["BG_DEEP"])
+    d.ellipse((15, 13, 33, 30), fill=PAL["BG_DEEP"], outline=PAL["BRASS_MID"])
+    draw_sphere(img, 24.0, 21.0, 7.6, (PAL["CRIMSON_DARK"], PAL["CRIMSON"], PAL["AMBER"], PAL["GOLD_HI"], PAL["WHITE_HI"]))
+    for ex in (12, 30):
+        d.rectangle((ex - 1, 13, ex + 6, 18), fill=PAL["BG_DEEP"])
+        d.rectangle((ex, 14, ex + 5, 17), fill=PAL["CYAN_BRIGHT"])
+        d.line((ex + 1, 14, ex + 4, 14), fill=PAL["CYAN_HI"])
+        d.point((ex + 1, 15), fill=PAL["WHITE_HI"])
     for tx in (14, 20, 26, 32):
-        d.polygon([(tx, 33), (tx + 3, 40), (tx + 5, 33)], fill=PAL["WHITE_HI"])
-    d.rectangle((12, 14, 17, 17), fill=PAL["CYAN_HI"])
-    d.rectangle((30, 14, 35, 17), fill=PAL["CYAN_HI"])
+        d.polygon([(tx, 33), (tx + 3, 40), (tx + 5, 33)], fill=PAL["STEEL_LIGHT"])
+        d.line((tx + 1, 33, tx + 3, 39), fill=PAL["WHITE_HI"])
+        d.line((tx + 4, 33, tx + 3, 39), fill=PAL["STEEL_MID"])
+    for rx, ry in ((9, 24), (38, 24), (14, 11), (33, 11)):
+        d.point((rx, ry), fill=PAL["GOLD_HI"])
     draw_outline(img)
     return img
 
@@ -134,14 +164,31 @@ def gen_boss_brass_leviathan():
 def gen_boss_croupier():
     img = new_canvas(48, 48)
     d = ImageDraw.Draw(img)
-    d.polygon([(24, 5), (39, 18), (42, 41), (6, 41), (9, 18)], fill=PAL["VIOLET_DARK"])
-    d.polygon([(24, 8), (35, 20), (35, 38), (13, 38), (13, 20)], fill=PAL["VIOLET_MID"])
-    d.ellipse((15, 14, 33, 31), fill=PAL["BG_DEEP"])
-    d.rectangle((18, 21, 22, 24), fill=PAL["GOLD_HI"])
-    d.rectangle((26, 21, 30, 24), fill=PAL["GOLD_HI"])
-    for cx, cy, col in ((6, 10, PAL["CRIMSON"]), (35, 10, PAL["CYAN_BRIGHT"])):
-        d.rectangle((cx, cy, cx + 7, cy + 10), fill=PAL["WHITE_HI"], outline=col)
-        d.point((cx + 3, cy + 5), fill=col)
+    # Layered velvet/violet cloak with deep shadow folds and gold trim
+    d.polygon([(24, 3), (38, 14), (44, 43), (3, 43), (9, 14)], fill=PAL["VIOLET_DARK"], outline=PAL["VIOLET_MID"])
+    d.polygon([(24, 6), (34, 16), (38, 42), (9, 42), (13, 16)], fill=PAL["VIOLET_MID"])
+    d.polygon([(24, 8), (31, 17), (31, 41), (16, 41), (16, 17)], fill=PAL["CRIMSON_DARK"])
+    # Ornate gold collar & lapel trim
+    d.line((13, 18, 24, 34, 34, 18), fill=PAL["AMBER"], width=3)
+    d.line((13, 18, 24, 33, 34, 18), fill=PAL["GOLD_HI"], width=1)
+    # Deep shadow hood + glowing golden eyes + grin mask
+    d.ellipse((15, 11, 32, 28), fill=PAL["BG_DEEP"], outline=PAL["VIOLET_HI"])
+    d.polygon([(18, 18), (22, 19), (21, 22), (18, 21)], fill=PAL["GOLD_HI"])
+    d.polygon([(29, 18), (25, 19), (26, 22), (29, 21)], fill=PAL["GOLD_HI"])
+    d.point((19, 19), fill=PAL["WHITE_HI"])
+    d.point((28, 19), fill=PAL["WHITE_HI"])
+    d.line((20, 24, 27, 24), fill=PAL["CRIMSON_HI"], width=1)
+    # Gold bowtie/brooch at chest
+    d.polygon([(20, 32), (24, 35), (27, 32), (27, 37), (24, 35), (20, 37)], fill=PAL["GOLD_HI"])
+    d.point((24, 35), fill=PAL["CYAN_HI"])
+    # Two floating holographic arcade cards with crisp suits
+    for cx, cy, col, hi in ((3, 9, PAL["CRIMSON"], PAL["CRIMSON_HI"]), (35, 9, PAL["CYAN_MID"], PAL["CYAN_HI"])):
+        d.rectangle((cx, cy, cx + 9, cy + 13), fill=PAL["STEEL_LIGHT"], outline=PAL["GOLD_HI"])
+        d.rectangle((cx + 1, cy + 1, cx + 8, cy + 12), fill=PAL["WHITE_HI"])
+        d.polygon([(cx + 5, cy + 3), (cx + 7, cy + 6), (cx + 5, cy + 10), (cx + 2, cy + 6)], fill=col)
+        d.point((cx + 4, cy + 5), fill=hi)
+        d.point((cx + 2, cy + 2), fill=col)
+        d.point((cx + 7, cy + 11), fill=col)
     draw_outline(img)
     return img
 
@@ -149,11 +196,27 @@ def gen_boss_croupier():
 def gen_boss_astral_weaver():
     img = new_canvas(48, 48)
     d = ImageDraw.Draw(img)
+    # Floating corner rune shards
+    for px, py in ((6, 6), (41, 6), (6, 41), (41, 41)):
+        d.polygon([(px, py - 3), (px + 3, py), (px, py + 3), (px - 3, py)], fill=PAL["VIOLET_MID"], outline=PAL["CYAN_HI"])
+        d.point((px, py), fill=PAL["WHITE_HI"])
+    # Layered brass/cyan astrolabe gyro rings
+    d.ellipse((2, 12, 45, 35), outline=PAL["CYAN_DARK"], width=4)
     d.ellipse((3, 13, 44, 34), outline=PAL["CYAN_BRIGHT"], width=2)
+    d.arc((3, 13, 44, 34), 190, 340, fill=PAL["CYAN_HI"], width=1)
+    d.ellipse((12, 2, 35, 45), outline=PAL["VIOLET_DARK"], width=4)
     d.ellipse((13, 3, 34, 44), outline=PAL["VIOLET_BRIGHT"], width=2)
-    draw_sphere(img, 24, 24, 11, (PAL["VIOLET_DARK"], PAL["VIOLET_MID"], PAL["CYAN_MID"], PAL["CYAN_HI"]))
-    d.ellipse((19, 19, 28, 28), fill=PAL["BG_DEEP"])
-    d.ellipse((21, 21, 26, 26), fill=PAL["WHITE_HI"])
+    d.arc((13, 3, 34, 44), 180, 310, fill=PAL["VIOLET_HI"], width=1)
+    # Orbital gold nodes
+    for nx, ny in ((24, 3), (24, 44), (3, 24), (44, 24)):
+        d.ellipse((nx - 2, ny - 2, nx + 2, ny + 2), fill=PAL["AMBER"], outline=PAL["GOLD_HI"])
+        d.point((nx, ny), fill=PAL["WHITE_HI"])
+    # Shaded nebula orb core + vertical astral slit eye
+    draw_sphere(img, 23.5, 23.5, 11.5, (PAL["BG_DEEP"], PAL["VIOLET_DARK"], PAL["VIOLET_MID"], PAL["CYAN_MID"], PAL["CYAN_HI"]))
+    d.ellipse((16, 17, 31, 30), fill=PAL["BG_DEEP"], outline=PAL["CYAN_BRIGHT"])
+    d.ellipse((18, 19, 29, 28), fill=PAL["CYAN_BRIGHT"])
+    d.polygon([(24, 18), (26, 23), (24, 29), (21, 23)], fill=PAL["BG_DEEP"])
+    d.line((24, 20, 24, 27), fill=PAL["WHITE_HI"], width=1)
     draw_outline(img)
     return img
 
@@ -309,29 +372,7 @@ def generate(manifest):
     for k in ("piece_sawblade", "piece_grav_well", "piece_coin_mint", "hazard_gear", "hazard_warp"):
         _save(manifest, k, gen_piece_or_hazard(k))
 
-    cw, ch = 88, 110
-    ref_card = os.path.join(RAW_DIR, "card_volt.png")
-    if os.path.exists(ref_card):
-        with Image.open(ref_card) as ref:
-            cw, ch = ref.size
 
-    cards = (
-        ("card_overclock",   PAL["CYAN_HI"],    PAL["CYAN_BRIGHT"],   PAL["CYAN_DARK"],    "overclock"),
-        ("card_aegis",       PAL["STEEL_LIGHT"],PAL["STEEL_MID"],     PAL["STEEL_DARK"],   "aegis"),
-        ("card_gold_burst",  PAL["GOLD_HI"],    PAL["AMBER"],         PAL["BRASS_DARK"],   "gold"),
-        ("card_nova",        PAL["CRIMSON_HI"], PAL["CRIMSON"],       PAL["CRIMSON_DARK"], "nova"),
-        ("card_turret",      PAL["VIOLET_HI"],  PAL["VIOLET_BRIGHT"], PAL["VIOLET_DARK"],  "turret"),
-        ("card_cursed_pact", PAL["CRIMSON_HI"], PAL["CRIMSON"],       PAL["OUTLINE"],      "cursed"),
-    )
-    for name, hi, mid, dk, emb in cards:
-        _save(manifest, name, gen_card_frame(cw, ch, hi, mid, dk, emb))
-
-    relics = (
-        "last_stand", "arc_relay", "shatter_core", "blood_chalice", "chronometer",
-        "nitro_plunger", "void_anchor", "gambler_die", "rail_cap", "boss_bane"
-    )
-    for r in relics:
-        _save(manifest, f"item_{r}", gen_relic_icon(r))
 
 
 

@@ -49,8 +49,13 @@ public:
 
     void beginFrame();
     void beginTop(u32 clearColor = pal::kBgDeep);
+    void beginTopRightFrame(u32 clearColor = pal::kBgDeep);
     void beginBottom(u32 clearColor = pal::kBgDeep);
     void endFrame();
+
+    void setStereoOffsetPx(float dx) const { stereoOffsetPx_ = dx; }
+    float stereoOffsetPx() const { return stereoOffsetPx_; }
+    bool hasCosmeticsSheet() const { return cosmeticsSheet_ != nullptr && cosmeticsCount_ > 0; }
 
     bool getSpriteSize(size_t idx, float& outW, float& outH) const;
     bool getContentSpriteSize(size_t idx, float& outW, float& outH) const;
@@ -71,6 +76,10 @@ public:
                                    float scaleX = 1.0f, float scaleY = 1.0f, float angleRad = 0.0f,
                                    u32 tintColor = 0xFFFFFFFFu, float tintBlend = 0.0f) const;
 
+    void drawCosmeticSpriteCentered(size_t idx, float cx, float cy, float depth = 0.5f,
+                                    float scaleX = 1.0f, float scaleY = 1.0f, float angleRad = 0.0f,
+                                    u32 tintColor = 0xFFFFFFFFu, float tintBlend = 0.0f) const;
+
     void drawBiome2Sprite(size_t idx, float x, float y, float depth = 0.5f,
                           float scaleX = 1.0f, float scaleY = 1.0f) const;
 
@@ -90,17 +99,23 @@ public:
     void drawCircleOutline(float cx, float cy, float radius, float thickness,
                            float depth, u32 color, int segments = 24) const;
 
+    void drawCircleSolid(float cx, float cy, float depth, float radius, u32 color) const;
+
 private:
     C3D_RenderTarget* topTarget_ = nullptr;
+    C3D_RenderTarget* topRightTarget_ = nullptr;
     C3D_RenderTarget* bottomTarget_ = nullptr;
     C2D_SpriteSheet spriteSheet_ = nullptr;
     C2D_SpriteSheet biome2Sheet_ = nullptr;
     C2D_SpriteSheet contentSheet_ = nullptr;
+    C2D_SpriteSheet cosmeticsSheet_ = nullptr;
     C2D_SpriteSheet fontSheet_ = nullptr;
     size_t spriteCount_ = 0;
     size_t biome2Count_ = 0;
     size_t contentCount_ = 0;
+    size_t cosmeticsCount_ = 0;
     size_t fontGlyphCount_ = 0;
+    mutable float stereoOffsetPx_ = 0.0f;
     bool gfxOk_ = false;
     bool romfsOk_ = false;
     bool c3dOk_ = false;

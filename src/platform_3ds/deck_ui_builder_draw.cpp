@@ -35,16 +35,40 @@ void drawBldBtn(const GfxEngine& gfx, const PixelFont& font, float x, float y, f
 
 struct RectBtn { int id; float x, y, w, h; };
 
-constexpr RectBtn kToolBtns[18] = {
+constexpr RectBtn kToolBtns[19] = {
     { 0, 146.0f,  24.0f, 80.0f, 21.0f }, { 1, 230.0f,  24.0f, 80.0f, 21.0f },
     { 2, 146.0f,  48.0f, 80.0f, 21.0f }, { 3, 230.0f,  48.0f, 80.0f, 21.0f },
     { 4, 146.0f,  72.0f, 80.0f, 21.0f }, { 5, 230.0f,  72.0f, 80.0f, 21.0f },
     { 6, 146.0f,  96.0f, 80.0f, 21.0f }, { 7, 230.0f,  96.0f, 80.0f, 21.0f },
     { 8,  146.0f, 123.0f, 80.0f, 20.0f }, { 9,  230.0f, 123.0f, 80.0f, 20.0f },
-    { 10, 146.0f, 146.0f, 80.0f, 20.0f }, { 11, 230.0f, 146.0f, 80.0f, 20.0f },
+    { 10, 146.0f, 146.0f, 52.0f, 20.0f }, { 11, 202.0f, 146.0f, 52.0f, 20.0f }, { 18, 258.0f, 146.0f, 52.0f, 20.0f },
     { 12, 146.0f, 173.0f, 52.0f, 26.0f }, { 13, 202.0f, 173.0f, 52.0f, 26.0f }, { 14, 258.0f, 173.0f, 52.0f, 26.0f },
     { 15, 146.0f, 204.0f, 52.0f, 26.0f }, { 16, 202.0f, 204.0f, 52.0f, 26.0f }, { 17, 258.0f, 204.0f, 52.0f, 26.0f }
 };
+
+const char* builderHoleLabel(uint8_t kind) {
+    switch (static_cast<data::HoleKind>(kind)) {
+        case data::HoleKind::Shop:       return "LOOT";
+        case data::HoleKind::Multiball:  return "LOCK";
+        case data::HoleKind::Overcharge: return "BOOST";
+        case data::HoleKind::Bounty:     return "BOUNTY";
+        case data::HoleKind::Warp:       return "WARP";
+        case data::HoleKind::Secret:     return "VAULT";
+        default:                         return "LOOT";
+    }
+}
+
+u32 builderHoleColor(uint8_t kind) {
+    switch (static_cast<data::HoleKind>(kind)) {
+        case data::HoleKind::Shop:       return pal::kGoldHi;
+        case data::HoleKind::Multiball:  return pal::kVioletBright;
+        case data::HoleKind::Overcharge: return pal::kCyanBright;
+        case data::HoleKind::Bounty:     return pal::kAmber;
+        case data::HoleKind::Warp:       return pal::kCyanHi;
+        case data::HoleKind::Secret:     return pal::kVioletHi;
+        default:                         return pal::kGoldHi;
+    }
+}
 
 }
 
@@ -121,8 +145,8 @@ void DeckUi::drawTableBuilderScreen(const GfxEngine& gfx, const PixelFont& font)
     }
     gfx.drawLine(sx(70.0f), sy(336.0f + dy), sx(108.0f), sy(354.0f + dy), 2.2f, 0.50f, pal::kCyanBright);
     gfx.drawLine(sx(168.0f), sy(336.0f + dy), sx(130.0f), sy(354.0f + dy), 2.2f, 0.50f, pal::kAmber);
-    if ((builderSpec_.flags & data::kCustomFlagLeftPkt) != 0u) gfx.drawCircleOutline(sx(44.0f), sy(79.0f), 8.5f * cm.s, 1.2f, 0.52f, pal::kGoldHi, 12);
-    if ((builderSpec_.flags & data::kCustomFlagRightPkt) != 0u) gfx.drawCircleOutline(sx(194.0f), sy(79.0f), 8.5f * cm.s, 1.2f, 0.52f, pal::kVioletBright, 12);
+    if ((builderSpec_.flags & data::kCustomFlagLeftPkt) != 0u) gfx.drawCircleOutline(sx(44.0f), sy(79.0f), 8.5f * cm.s, 1.4f, 0.52f, builderHoleColor(builderSpec_.leftPocketKind), 12);
+    if ((builderSpec_.flags & data::kCustomFlagRightPkt) != 0u) gfx.drawCircleOutline(sx(194.0f), sy(79.0f), 8.5f * cm.s, 1.4f, 0.52f, builderHoleColor(builderSpec_.rightPocketKind), 12);
 
     for (int i = 0; i < builderSpec_.socketCount; ++i)
         gfx.drawCircleOutline(sx(builderSpec_.sockets[i].x), sy(builderSpec_.sockets[i].yHalf * 2.0f), 8.0f * cm.s, 1.2f, 0.52f, pal::kVioletHi, 12);
@@ -156,7 +180,7 @@ void DeckUi::drawTableBuilderScreen(const GfxEngine& gfx, const PixelFont& font)
     for (int i = 0; i < builderVal_.warnCount; ++i)
         gfx.drawCircleOutline(sx(builderVal_.warnPts[i].x), sy(builderVal_.warnPts[i].y), (10.0f + 3.0f * pulse) * cm.s, 1.8f, 0.65f, pal::kCrimsonHi, 14);
 
-    char lbls[18][18]{};
+    char lbls[19][18]{};
     std::snprintf(lbls[0], 18, "BUMP %d/5", static_cast<int>(builderSpec_.bumperCount));
     std::snprintf(lbls[1], 18, "GEAR %d/3", static_cast<int>(builderSpec_.gearCount));
     std::snprintf(lbls[2], 18, "MOVE %d/2", static_cast<int>(builderSpec_.moverCount));
@@ -169,8 +193,10 @@ void DeckUi::drawTableBuilderScreen(const GfxEngine& gfx, const PixelFont& font)
     std::snprintf(lbls[9], 18, "H:%dPX", data::customBoardHeightPx(builderSpec_.heightMode));
     const uint8_t rMask = builderSpec_.flags & static_cast<uint8_t>(data::kCustomFlagLeftRamp | data::kCustomFlagRightRamp);
     std::snprintf(lbls[10], 18, "RMP:%s", (rMask == (data::kCustomFlagLeftRamp | data::kCustomFlagRightRamp)) ? "L+R" : ((rMask == data::kCustomFlagLeftRamp) ? "L" : ((rMask == data::kCustomFlagRightRamp) ? "R" : "NO")));
-    const uint8_t pMask = builderSpec_.flags & static_cast<uint8_t>(data::kCustomFlagLeftPkt | data::kCustomFlagRightPkt);
-    std::snprintf(lbls[11], 18, "PKT:%s", (pMask == (data::kCustomFlagLeftPkt | data::kCustomFlagRightPkt)) ? "L+R" : ((pMask == data::kCustomFlagLeftPkt) ? "L" : ((pMask == data::kCustomFlagRightPkt) ? "R" : "NO")));
+    const bool lpOn = (builderSpec_.flags & data::kCustomFlagLeftPkt) != 0u;
+    const bool rpOn = (builderSpec_.flags & data::kCustomFlagRightPkt) != 0u;
+    std::snprintf(lbls[11], 18, "L:%s", lpOn ? builderHoleLabel(builderSpec_.leftPocketKind) : "OFF");
+    std::snprintf(lbls[18], 18, "R:%s", rpOn ? builderHoleLabel(builderSpec_.rightPocketKind) : "OFF");
     std::snprintf(lbls[12], 18, "NAME"); std::snprintf(lbls[13], 18, "CLEAR"); std::snprintf(lbls[14], 18, "QR");
     std::snprintf(lbls[15], 18, "SAVE"); std::snprintf(lbls[16], 18, "TEST");  std::snprintf(lbls[17], 18, "EXIT");
 
@@ -180,7 +206,9 @@ void DeckUi::drawTableBuilderScreen(const GfxEngine& gfx, const PixelFont& font)
         u32 col = pal::kWhiteHi;
         if (b.id == 7) col = pal::kCrimsonHi;
         else if (selTool || b.id == 15 || b.id == 16) col = pal::kGoldHi;
-        else if (b.id >= 8 && b.id <= 11) col = pal::kCyanHi;
+        else if (b.id == 11) col = lpOn ? builderHoleColor(builderSpec_.leftPocketKind) : pal::kSteelMid;
+        else if (b.id == 18) col = rpOn ? builderHoleColor(builderSpec_.rightPocketKind) : pal::kSteelMid;
+        else if (b.id >= 8 && b.id <= 10) col = pal::kCyanHi;
         else if (b.id == 14) col = pal::kAmber;
         else if (b.id == 17) col = pal::kSteelLight;
         drawBldBtn(gfx, font, b.x, b.y, b.w, b.h, lbls[b.id], pan, col, 0.52f);

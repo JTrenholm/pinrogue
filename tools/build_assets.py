@@ -38,34 +38,27 @@ def gen_bg_crypt():
     draw = ImageDraw.Draw(img)
     draw.rectangle((0, 0, w - 1, h - 1), fill=PAL["BG_DEEP"])
 
-    tw, th = 20, 16
+    tw, th = 26, 20
     for row in range(h // th + 1):
         y0 = row * th
         offset = (tw // 2) if (row & 1) else 0
-        for col in range(-1, w // tw + 2):
+        for col in range(-1, 232 // tw + 2):
             x0 = col * tw - offset
-            x1 = min(w - 1, x0 + tw - 2)
+            x1 = min(230, x0 + tw - 2)
             y1 = min(h - 1, y0 + th - 2)
-            cx0 = max(0, x0)
-            cy0 = max(0, y0)
+            cx0 = max(2, x0)
+            cy0 = max(2, y0)
             if cx0 <= x1 and cy0 <= y1:
-                weathered = ((col * 73 ^ row * 37) & 7) == 0
-                draw.rectangle((cx0, cy0, x1, y1), fill=PAL["BG_SLATE"])
-                if weathered:
-                    px = img.load()
-                    for py in range(cy0, y1 + 1):
-                        for pxx in range(cx0, x1 + 1):
-                            if bayer2(pxx, py) == 0:
-                                px[pxx, py] = PAL["BG_DEEP"]
-                if cy0 == y0:
+                weathered = ((col * 73 ^ row * 37) & 5) == 0
+                fill_c = PAL["BG_DEEP"] if weathered else PAL["BG_SLATE"]
+                draw.rectangle((cx0, cy0, x1, y1), fill=fill_c)
+                if not weathered and cy0 == y0:
                     draw.line((cx0, cy0, x1, cy0), fill=PAL["BG_TILE"])
-                if cx0 == x0:
-                    draw.line((cx0, cy0, cx0, y1), fill=PAL["BG_TILE"])
 
     draw.arc((10, 8, 232, 186), start=180, end=360, fill=PAL["BG_EDGE"], width=3)
     draw.arc((12, 10, 230, 184), start=180, end=360, fill=PAL["BRASS_DARK"], width=1)
-
-    # Clean crypt masonry floor (no fake painted hardware overlapping real sockets/bumpers)
+    draw.ellipse((78, 174, 158, 254), outline=PAL["BG_TILE"], width=1)
+    draw.line((118, 260, 118, 336), fill=PAL["BG_TILE"], width=1)
 
     draw.rectangle((237, 48, 255, h - 1), fill=PAL["BG_DEEP"])
     for sy in range(304, 372, 6):
@@ -76,14 +69,14 @@ def gen_bg_crypt():
 
     ao = new_canvas(w, h)
     ad = ImageDraw.Draw(ao)
-    ad.rectangle((0, 0, 5, h - 1), fill=(7, 9, 15, 120))
-    ad.rectangle((6, 0, 9, h - 1), fill=(7, 9, 15, 55))
-    ad.rectangle((254, 0, w - 1, h - 1), fill=(7, 9, 15, 120))
-    ad.rectangle((0, 0, w - 1, 7), fill=(7, 9, 15, 100))
-    ad.rectangle((228, 52, 231, h - 1), fill=(7, 9, 15, 65))
-    ad.rectangle((237, 52, 239, h - 1), fill=(7, 9, 15, 65))
-    ad.rectangle((0, 350, 231, 365), fill=(7, 9, 15, 60))
-    ad.rectangle((0, 366, 231, h - 1), fill=(7, 9, 15, 130))
+    ad.rectangle((0, 0, 6, h - 1), fill=(7, 9, 15, 140))
+    ad.rectangle((7, 0, 11, h - 1), fill=(7, 9, 15, 65))
+    ad.rectangle((254, 0, w - 1, h - 1), fill=(7, 9, 15, 130))
+    ad.rectangle((0, 0, w - 1, 8), fill=(7, 9, 15, 120))
+    ad.rectangle((227, 52, 231, h - 1), fill=(7, 9, 15, 75))
+    ad.rectangle((237, 52, 239, h - 1), fill=(7, 9, 15, 75))
+    ad.rectangle((0, 348, 231, 365), fill=(7, 9, 15, 75))
+    ad.rectangle((0, 366, 231, h - 1), fill=(7, 9, 15, 155))
     return Image.alpha_composite(img, ao)
 
 
@@ -241,13 +234,15 @@ def gen_socket_empty():
 def gen_piece_tesla():
     img = new_canvas(22, 22)
     draw = ImageDraw.Draw(img)
-    draw.ellipse((1, 1, 20, 20), fill=PAL["STEEL_DARK"])
-    draw.ellipse((3, 3, 18, 18), fill=PAL["BRASS_DARK"])
-    draw.ellipse((4, 4, 17, 17), outline=PAL["CYAN_MID"], width=1)
-    draw.ellipse((6, 6, 15, 15), outline=PAL["CYAN_BRIGHT"], width=1)
-    draw.ellipse((8, 8, 13, 13), fill=PAL["CYAN_HI"])
-    draw.line((11, 3, 9, 8), fill=PAL["WHITE_HI"])
-    draw.line((13, 13, 11, 18), fill=PAL["WHITE_HI"])
+    draw.ellipse((1, 1, 20, 20), fill=PAL["STEEL_MID"], outline=PAL["STEEL_DARK"])
+    draw.arc((1, 1, 20, 20), 190, 340, fill=PAL["STEEL_LIGHT"], width=1)
+    draw.ellipse((3, 3, 18, 18), fill=PAL["BG_DEEP"], outline=PAL["BRASS_MID"])
+    draw.ellipse((5, 5, 16, 16), outline=PAL["CYAN_MID"], width=1)
+    draw_sphere(img, 10.5, 10.5, 3.8, (PAL["CYAN_DARK"], PAL["CYAN_MID"], PAL["CYAN_BRIGHT"], PAL["CYAN_HI"], PAL["WHITE_HI"]))
+    draw.line((10, 3, 9, 6), fill=PAL["WHITE_HI"])
+    draw.line((12, 15, 11, 18), fill=PAL["CYAN_HI"])
+    for rx, ry in ((4, 4), (17, 4), (4, 17), (17, 17)):
+        draw.point((rx, ry), fill=PAL["GOLD_HI"])
     draw_outline(img)
     return img
 
@@ -255,10 +250,16 @@ def gen_piece_tesla():
 def gen_piece_booster():
     img = new_canvas(22, 22)
     draw = ImageDraw.Draw(img)
-    draw.rectangle((2, 2, 19, 19), fill=PAL["STEEL_DARK"], outline=PAL["BRASS_MID"])
-    for cy, col in ((6, PAL["GOLD_HI"]), (11, PAL["AMBER"]), (16, PAL["BRASS_MID"])):
-        draw.line((5, cy + 2, 10, cy - 2), fill=col, width=2)
-        draw.line((16, cy + 2, 11, cy - 2), fill=col, width=2)
+    draw.polygon([(4, 1), (17, 1), (20, 4), (20, 17), (17, 20), (4, 20), (1, 17), (1, 4)], fill=PAL["STEEL_MID"], outline=PAL["BRASS_MID"])
+    draw.line((4, 2, 17, 2), fill=PAL["GOLD_HI"])
+    draw.rectangle((4, 4, 17, 17), fill=PAL["BG_DEEP"], outline=PAL["STEEL_DARK"])
+    for cy, main_c, hi_c in ((7, PAL["AMBER"], PAL["WHITE_HI"]), (12, PAL["BRASS_MID"], PAL["GOLD_HI"]), (16, PAL["BRASS_DARK"], PAL["AMBER"])):
+        draw.line((5, cy + 2, 10, cy - 2), fill=main_c, width=2)
+        draw.line((16, cy + 2, 11, cy - 2), fill=main_c, width=2)
+        draw.line((6, cy + 1, 10, cy - 2), fill=hi_c, width=1)
+        draw.line((15, cy + 1, 11, cy - 2), fill=hi_c, width=1)
+    for rx, ry in ((3, 3), (18, 3), (3, 18), (18, 18)):
+        draw.point((rx, ry), fill=PAL["GOLD_HI"])
     draw_outline(img)
     return img
 
@@ -266,11 +267,18 @@ def gen_piece_booster():
 def gen_piece_spinner():
     img = new_canvas(22, 22)
     draw = ImageDraw.Draw(img)
-    draw.rectangle((2, 4, 5, 17), fill=PAL["BRASS_MID"])
-    draw.rectangle((16, 4, 19, 17), fill=PAL["BRASS_MID"])
+    draw.ellipse((2, 2, 19, 19), fill=PAL["BG_DEEP"], outline=PAL["STEEL_MID"])
+    draw.rectangle((2, 4, 5, 17), fill=PAL["BRASS_MID"], outline=PAL["BRASS_DARK"])
+    draw.line((3, 5, 3, 16), fill=PAL["GOLD_HI"])
+    draw.rectangle((16, 4, 19, 17), fill=PAL["BRASS_MID"], outline=PAL["BRASS_DARK"])
+    draw.line((17, 5, 17, 16), fill=PAL["GOLD_HI"])
     draw.line((5, 10, 16, 10), fill=PAL["STEEL_LIGHT"], width=2)
-    draw.polygon([(11, 3), (15, 10), (11, 18), (7, 10)], fill=PAL["VIOLET_BRIGHT"])
-    draw.line((11, 4, 11, 17), fill=PAL["WHITE_HI"], width=1)
+    draw.line((5, 11, 16, 11), fill=PAL["STEEL_DARK"], width=1)
+    draw.polygon([(11, 2), (16, 10), (11, 19), (6, 10)], fill=PAL["VIOLET_MID"], outline=PAL["VIOLET_DARK"])
+    draw.polygon([(11, 3), (11, 18), (7, 10)], fill=PAL["VIOLET_BRIGHT"])
+    draw.line((11, 4, 11, 17), fill=PAL["VIOLET_HI"], width=1)
+    draw.point((10, 7), fill=PAL["WHITE_HI"])
+    draw.point((11, 8), fill=PAL["WHITE_HI"])
     draw_outline(img)
     return img
 
@@ -311,22 +319,28 @@ def gen_portal_void():
 def gen_hole(rim_dark, rim_bright, glyph_kind):
     img = new_canvas(22, 22)
     draw = ImageDraw.Draw(img)
-    draw.ellipse((1, 1, 20, 20), fill=rim_dark)
-    draw.ellipse((2, 2, 19, 19), fill=rim_bright)
-    draw.ellipse((4, 4, 17, 17), fill=PAL["BG_DEEP"])
-    draw.ellipse((6, 6, 15, 15), fill=PAL["OUTLINE"])
+    draw.ellipse((1, 1, 20, 20), fill=PAL["STEEL_DARK"])
+    draw.arc((1, 1, 20, 20), 195, 345, fill=PAL["STEEL_LIGHT"], width=1)
+    draw.ellipse((2, 2, 19, 19), fill=rim_dark)
+    draw.arc((2, 2, 19, 19), 185, 355, fill=rim_bright, width=2)
+    draw.ellipse((4, 4, 17, 17), fill=PAL["BG_DEEP"], outline=PAL["OUTLINE"])
+    draw.ellipse((5, 6, 16, 17), fill=PAL["OUTLINE"])
+    draw.arc((5, 5, 16, 16), 20, 160, fill=rim_dark, width=1)
 
     if glyph_kind == "shop":
-        draw.polygon([(10, 6), (15, 11), (10, 15), (6, 11)], fill=PAL["AMBER"])
-        draw.point((10, 9), fill=PAL["GOLD_HI"])
+        draw.polygon([(11, 6), (15, 11), (11, 16), (7, 11)], fill=PAL["AMBER"])
+        draw.polygon([(11, 7), (13, 11), (11, 14), (9, 11)], fill=PAL["GOLD_HI"])
+        draw.point((10, 9), fill=PAL["WHITE_HI"])
     elif glyph_kind == "battle":
         draw.line((7, 7, 14, 14), fill=PAL["CRIMSON"], width=2)
         draw.line((14, 7, 7, 14), fill=PAL["CRIMSON"], width=2)
-        draw.point((10, 10), fill=PAL["CRIMSON_HI"])
+        draw.line((8, 7, 13, 12), fill=PAL["CRIMSON_HI"], width=1)
+        draw.line((13, 7, 8, 12), fill=PAL["CRIMSON_HI"], width=1)
+        draw.point((10, 10), fill=PAL["WHITE_HI"])
     elif glyph_kind == "dive":
-        draw.line((10, 6, 10, 14), fill=PAL["CYAN_BRIGHT"], width=2)
-        draw.line((7, 11, 10, 14), fill=PAL["CYAN_HI"], width=1)
-        draw.line((14, 11, 11, 14), fill=PAL["CYAN_HI"], width=1)
+        draw.polygon([(10, 15), (15, 10), (12, 10), (12, 6), (9, 6), (9, 10), (6, 10)], fill=PAL["CYAN_BRIGHT"])
+        draw.line((10, 7, 10, 13), fill=PAL["CYAN_HI"], width=1)
+        draw.point((10, 14), fill=PAL["WHITE_HI"])
     draw_outline(img)
     return img
 
@@ -445,6 +459,10 @@ def main():
         import art_content_master
         if hasattr(art_content_master, "generate_content_atlas"):
             art_content_master.generate_content_atlas(make_previews=False)
+    if os.path.exists(os.path.join(TOOLS_DIR, "art_cosmetics.py")):
+        import art_cosmetics
+        if hasattr(art_cosmetics, "generate_cosmetics"):
+            art_cosmetics.generate_cosmetics(ROOT_DIR)
 
 
 
@@ -461,11 +479,13 @@ def main():
     with open(os.path.join(DATA_DIR, "assets_dims.h"), "w", encoding="ascii", newline="\n") as f:
         f.write("#pragma once\n\n")
         f.write("namespace asset_dims {\n")
+        f.write("    constexpr int kCardW = 88;\n")
+        f.write("    constexpr int kCardH = 112;\n")
         for name, _, w, h in manifest:
             pname = pascal_case(name)
             f.write(f"    constexpr int k{pname}W = {w};\n")
             f.write(f"    constexpr int k{pname}H = {h};\n")
-        f.write("} // namespace asset_dims\n")
+        f.write("}\n")
 
     print(f"Generated {len(manifest)} sprites.")
 

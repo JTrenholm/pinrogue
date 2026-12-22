@@ -43,8 +43,7 @@ void VfxEngine::reset() {
     for (int i = 0; i < cfg::kMaxFloatingTexts; ++i) floatTexts_[i].active = false;
     nextBeam_ = nextParticle_ = nextShockwave_ = nextFloatText_ = hitStopFrames_ = 0;
     trauma_ = shakeTime_ = shakeX_ = shakeY_ = 0.0f;
-    bossDeathBurstsLeft_ = 0;
-    bossDeathTimer_ = 0.0f;
+    bossDeathSeq_ = {};
 }
 
 void VfxEngine::spawnBeam(float x0, float y0, float x1, float y1, float life,
@@ -108,6 +107,73 @@ void VfxEngine::spawnText(float x, float y, float vy, float life, int scale,
 
 void VfxEngine::addTrauma(float amount) {
     trauma_ = core::clamp01(trauma_ + std::max(0.0f, amount));
+}
+
+void VfxEngine::spawnBossDeathStage(int stage, float x, float y, uint8_t profile) {
+    static constexpr float kStageOffX[5] = { 0.0f, -18.0f, 18.0f, -10.0f, 0.0f };
+    static constexpr float kStageOffY[5] = { 0.0f, -14.0f, 12.0f,  14.0f, 0.0f };
+    static constexpr const char* kCallouts[5] = {
+        "SHATTERED!", "COLLAPSED!", "PURGED!", "FRACTURED!", "MELTDOWN!"
+    };
+    const int sIdx = std::max(0, std::min(4, stage));
+    const int pIdx = (profile < 5u) ? static_cast<int>(profile) : 0;
+    const float bx = x + kStageOffX[sIdx];
+    const float by = y + kStageOffY[sIdx];
+    const bool isFinal = (sIdx == 4);
+    const bool isCore = (sIdx == 0);
+    const int count = isFinal ? 24 : (isCore ? 18 : 12);
+
+    u32 c0 = pal::kAmber;
+    u32 c1 = pal::kGoldHi;
+    u32 c2 = pal::kWhiteHi;
+    float drag = 3.8f;
+    float gravBase = 165.0f;
+    if (pIdx == 1) {
+        c0 = pal::kVioletBright; c1 = pal::kCyanHi; c2 = pal::kWhiteHi;
+        drag = 2.6f; gravBase = 12.0f;
+    } else if (pIdx == 2) {
+        c0 = pal::kCrimsonHi; c1 = pal::kVioletBright; c2 = pal::kCrimson;
+        drag = 3.2f; gravBase = 210.0f;
+    } else if (pIdx == 3) {
+        c0 = pal::kCyanBright; c1 = pal::kCyanHi; c2 = pal::kWhiteHi;
+        drag = 2.0f; gravBase = 65.0f;
+    } else if (pIdx == 4) {
+        c0 = pal::kCrimsonHi; c1 = pal::kAmber; c2 = pal::kGoldHi;
+        drag = 2.8f; gravBase = 160.0f;
+    }
+
+    for (int k = 0; k < count; ++k) {
+        const float ang = (kTwoPi / static_cast<float>(count)) * static_cast<float>(k) +
+                          static_cast<float>(sIdx) * 0.42f + static_cast<float>(pIdx) * 0.19f;
+        const float baseSpd = isFinal ? 120.0f : (isCore ? 95.0f : 72.0f);
+        const float spd = baseSpd + static_cast<float>((k * 41 + sIdx * 17) % (isFinal ? 130 : 95));
+        const u32 col = (k % 3 == 0) ? c0 : ((k % 3 == 1) ? c1 : c2);
+        const float grav = (pIdx == 4 && (k & 1) == 0) ? -45.0f : gravBase;
+        const float life = (pIdx == 1 ? 0.46f : 0.34f) + static_cast<float>(k % 4) * 0.06f;
+        const float sc = isFinal ? 1.45f : (isCore ? 1.25f : 1.05f);
+        spawnParticle(bx, by, std::cos(ang) * spd, std::sin(ang) * spd,
+                      life, sc, 0.1f, (k & 1) ? 9.5f : -9.5f, drag, grav, col);
+    }
+
+    if (pIdx == 1 && (isCore || isFinal)) {
+        spawnShockwave(bx, by, 2.20f, 0.25f, 0.26f, pal::kVioletBright);
+        spawnShockwave(bx, by, 0.35f, isFinal ? 3.55f : 2.60f, isFinal ? 0.46f : 0.34f, pal::kCyanHi);
+    } else if (pIdx == 0 && (isCore || isFinal)) {
+        spawnShockwave(bx, by, 0.35f, isFinal ? 3.40f : 2.45f, isFinal ? 0.42f : 0.30f, pal::kGoldHi);
+        spawnShockwave(bx, by, 0.28f, isFinal ? 2.70f : 1.95f, isFinal ? 0.32f : 0.24f, pal::kWhiteHi);
+    } else if (isFinal) {
+        spawnShockwave(bx, by, 0.40f, 3.45f, 0.44f, c0);
+        spawnShockwave(bx, by, 0.30f, 2.75f, 0.32f, c2);
+    } else {
+        spawnShockwave(bx, by, 0.32f, isCore ? 2.35f : 1.85f, isCore ? 0.30f : 0.24f, c0);
+    }
+
+    if (isFinal) {
+        spawnText(bx, by - 16.0f, -38.0f, 1.20f, 2, (pIdx == 2) ? pal::kCrimsonHi : c1, "%s", kCallouts[pIdx]);
+        addTrauma(0.90f);
+    } else {
+        addTrauma(isCore ? 0.75f : 0.45f);
+    }
 }
 
 void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
@@ -178,11 +244,9 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 break;
             }
             case core::EventType::BossDefeated: {
-                bossDeathBurstsLeft_ = 3;
-                bossDeathTimer_ = 0.0f;
-                bossDeathX_ = e.xPx;
-                bossDeathY_ = e.yPx;
-                if (hitStopFrames > 0) hitStopFrames_ = std::max(hitStopFrames_, std::min(4, hitStopFrames + 2));
+                bossDeathSeq_ = { true, 0.0f, 1, e.xPx, e.yPx, e.tag };
+                if (hitStopFrames > 0) hitStopFrames_ = std::max(hitStopFrames_, 4);
+                spawnBossDeathStage(0, e.xPx, e.yPx, e.tag);
                 break;
             }
             case core::EventType::SocketProc: {
@@ -272,10 +336,48 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 } else if (e.tag == 3u) {
                     spawnShockwave(e.xPx, e.yPx, 0.30f, 1.80f, 0.24f, pal::kCrimsonHi);
                     if (hasLine) spawnBeam(e.xPx, e.yPx, e.txPx, e.tyPx, 0.22f, 2.6f, pal::kCrimsonHi, pal::kVioletHi, BeamKind::Lightning, sd);
+                } else if (e.tag == 4u) {
+                    spawnBurst(rng, e.xPx, e.yPx, 10, 55.0f, 135.0f, 0.0f, kTwoPi,
+                               0.18f, 0.36f, 0.90f, pal::kGoldHi, pal::kAmber, 95.0f);
+                    spawnText(e.xPx, e.yPx - 14.0f, -38.0f, 0.58f, 1, pal::kGoldHi, "+C!");
+                } else if (e.tag == 5u) {
+                    spawnBurst(rng, e.xPx, e.yPx, 14, 70.0f, 165.0f, 0.0f, kTwoPi,
+                               0.18f, 0.38f, 1.05f, pal::kCrimsonHi, pal::kGoldHi, -20.0f);
+                    spawnShockwave(e.xPx, e.yPx, 0.28f, 1.35f, 0.22f, pal::kAmber);
+                } else if (e.tag == 6u) {
+                    spawnShockwave(e.xPx, e.yPx, 0.30f, 1.75f, 0.28f, pal::kVioletBright);
+                    spawnBurst(rng, e.xPx, e.yPx, 10, 45.0f, 115.0f, 0.0f, kTwoPi,
+                               0.20f, 0.42f, 0.90f, pal::kVioletHi, pal::kCyanHi, -15.0f);
+                } else if (e.tag == 7u) {
+                    spawnShockwave(e.xPx, e.yPx, 0.40f, 2.85f, 0.36f, pal::kCyanBright);
+                    spawnShockwave(e.xPx, e.yPx, 0.30f, 2.15f, 0.28f, pal::kVioletBright);
+                    spawnBurst(rng, e.xPx, e.yPx, 20, 85.0f, 210.0f, 0.0f, kTwoPi,
+                               0.22f, 0.48f, 1.20f, pal::kCyanHi, pal::kVioletHi, 20.0f);
+                    if (hasLine) spawnBeam(e.xPx, e.yPx, e.txPx, e.tyPx, 0.26f, 3.4f, pal::kCyanBright, pal::kWhiteHi, BeamKind::Lightning, sd);
+                    spawnText(e.xPx + 20.0f, e.yPx - 18.0f, -46.0f, 0.85f, 1, pal::kCyanHi, "PLASMA!");
+                    addTrauma(0.45f * intensity);
                 }
                 break;
             }
             case core::EventType::BarrierShattered: {
+                if (e.tag == 14u) {
+                    spawnBurst(rng, e.xPx, e.yPx, 18, 80.0f, 200.0f, 0.0f, kTwoPi,
+                               0.24f, 0.50f, 1.15f, pal::kGoldHi, pal::kCyanHi, 80.0f);
+                    spawnShockwave(e.xPx, e.yPx, 0.35f, 2.15f, 0.28f, pal::kGoldHi);
+                    addTrauma(0.36f * intensity);
+                    spawnText(e.xPx, e.yPx - 16.0f, -44.0f, 0.90f, 1, pal::kGoldHi, "PIN %d LOCKED!", e.valueInt);
+                    break;
+                }
+                if (e.tag == 15u) {
+                    spawnBurst(rng, e.xPx, e.yPx, 28, 95.0f, 250.0f, 0.0f, kTwoPi,
+                               0.30f, 0.62f, 1.35f, pal::kGoldHi, pal::kAmber, 120.0f);
+                    spawnShockwave(e.xPx, e.yPx, 0.40f, 2.50f, 0.28f, pal::kWhiteHi);
+                    spawnShockwave(e.xPx, e.yPx, 0.55f, 3.40f, 0.42f, pal::kGoldHi);
+                    addTrauma(0.75f * intensity);
+                    if (hitStopFrames > 0) hitStopFrames_ = std::max(hitStopFrames_, std::min(4, hitStopFrames + 2));
+                    spawnText(e.xPx, e.yPx - 18.0f, -46.0f, 1.15f, 2, pal::kGoldHi, "VAULT CRACKED!");
+                    break;
+                }
                 spawnBurst(rng, e.xPx, e.yPx, 24, 100.0f, 250.0f, 0.0f, kTwoPi,
                            0.26f, 0.58f, 1.3f, pal::kVioletHi, pal::kCrimsonHi, 120.0f);
                 spawnShockwave(e.xPx, e.yPx, 0.40f, 2.10f, 0.24f, pal::kWhiteHi);
@@ -309,6 +411,29 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                                       0.38f, 1.15f, 0.1f, 8.0f, 3.5f, 0.0f, (k & 1) ? pal::kGoldHi : pal::kAmber);
                     }
                     addTrauma(0.35f * intensity);
+                    break;
+                }
+                if (e.tag == 12u) {
+                    spawnShockwave(e.xPx, e.yPx, 0.40f, 3.25f, 0.40f, pal::kGoldHi);
+                    spawnShockwave(e.xPx, e.yPx, 0.30f, 2.50f, 0.30f, pal::kCyanBright);
+                    for (int k = 0; k < 18; ++k) {
+                        float ang = (kTwoPi / 18.0f) * static_cast<float>(k);
+                        spawnParticle(e.xPx, e.yPx, std::cos(ang) * 170.0f, std::sin(ang) * 170.0f,
+                                      0.40f, 1.20f, 0.1f, 9.0f, 3.5f, 0.0f, (k & 1) ? pal::kGoldHi : pal::kCyanHi);
+                    }
+                    addTrauma(0.42f * intensity);
+                    spawnText(e.xPx, e.yPx - 18.0f, -42.0f, 0.90f, 2, pal::kGoldHi, "OVERDRIVE!");
+                    break;
+                }
+                if (e.tag == 13u || e.tag == 14u) {
+                    const bool isRing = (e.tag == 13u);
+                    const u32 c0 = isRing ? pal::kGoldHi : pal::kCyanBright;
+                    const u32 c1 = isRing ? pal::kAmber : pal::kGoldHi;
+                    spawnShockwave(e.xPx, e.yPx, 0.35f, 2.15f, 0.28f, c0);
+                    spawnBurst(rng, e.xPx, e.yPx, 14, 70.0f, 165.0f, 0.0f, kTwoPi,
+                               0.20f, 0.40f, 1.0f, c0, c1, 60.0f);
+                    addTrauma(0.26f * intensity);
+                    spawnText(e.xPx, e.yPx - 14.0f, -44.0f, 0.85f, 1, c0, isRing ? "-4S!" : "BOUNTY!");
                     break;
                 }
                 struct CastFx { u32 c0; u32 c1; const char* lbl; };
@@ -361,16 +486,28 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 break;
             }
             case core::EventType::HoleCaptured: {
-                const bool isMulti = (e.tag == static_cast<uint8_t>(data::HoleKind::Multiball));
-                const bool isSecret = (e.tag == static_cast<uint8_t>(data::HoleKind::Secret));
-                const u32 c0 = isMulti ? pal::kVioletBright : (isSecret ? pal::kGoldHi : pal::kAmber);
-                const u32 c1 = isMulti ? pal::kCyanHi : pal::kWhiteHi;
+                const auto hk = static_cast<data::HoleKind>(e.tag);
+                u32 c0 = pal::kAmber;
+                u32 c1 = pal::kWhiteHi;
+                const char* txt = "LOOT!";
+                if (hk == data::HoleKind::Multiball) {
+                    c0 = pal::kVioletBright; c1 = pal::kCyanHi; txt = "BALL LOCK!";
+                } else if (hk == data::HoleKind::Secret) {
+                    c0 = pal::kVioletHi; c1 = pal::kGoldHi; txt = "VAULT!";
+                } else if (hk == data::HoleKind::Battle) {
+                    c0 = pal::kCrimson; c1 = pal::kCrimsonHi; txt = "FIGHT!";
+                } else if (hk == data::HoleKind::Overcharge) {
+                    c0 = pal::kCyanBright; c1 = pal::kGoldHi; txt = "OVERCHARGE!";
+                } else if (hk == data::HoleKind::Bounty) {
+                    c0 = pal::kAmber; c1 = pal::kCrimsonHi; txt = "BOUNTY!";
+                } else if (hk == data::HoleKind::Warp) {
+                    c0 = pal::kVioletBright; c1 = pal::kCyanHi; txt = "WARP!";
+                }
                 spawnBurst(rng, e.xPx, e.yPx, 14, 65.0f, 155.0f, 0.0f, kTwoPi,
                            0.22f, 0.44f, 1.0f, c0, c1, 50.0f);
                 spawnShockwave(e.xPx, e.yPx, 0.30f, 1.65f, 0.26f, c0);
                 addTrauma(0.24f * intensity);
-                spawnText(e.xPx, e.yPx - 12.0f, -36.0f, 0.85f, 1, c1,
-                          isMulti ? "BALL LOCK!" : (isSecret ? "VAULT!" : "ALCOVE!"));
+                spawnText(e.xPx, e.yPx - 12.0f, -36.0f, 0.85f, 1, c1, "%s", txt);
                 break;
             }
             case core::EventType::HoleEjected: {
@@ -465,7 +602,19 @@ void VfxEngine::consumeEvents(const core::EventBus& bus, core::Rng& rng,
                 }
                 break;
             }
-            case core::EventType::BarrierHit:
+            case core::EventType::BarrierHit: {
+                if (e.tag == 16u) {
+                    spawnBurst(rng, e.xPx, e.yPx, 8, 50.0f, 120.0f, 0.0f, kTwoPi,
+                               0.16f, 0.30f, 0.90f, pal::kCrimsonHi, pal::kSteelLight, 70.0f);
+                    addTrauma(0.16f * intensity);
+                    spawnText(e.xPx, e.yPx - 16.0f, -38.0f, 0.80f, 1, pal::kCrimsonHi, "PIN %d FIRST!", e.valueInt);
+                    break;
+                }
+                spawnBurst(rng, e.xPx, e.yPx, 6, 55.0f, 125.0f, 0.0f, kTwoPi,
+                           0.16f, 0.30f, 0.85f, pal::kCyanHi, pal::kWhiteHi, 60.0f);
+                addTrauma(0.12f * intensity);
+                break;
+            }
             case core::EventType::SpinnerTick:
             case core::EventType::MinionKilled: {
                 spawnBurst(rng, e.xPx, e.yPx, 6, 55.0f, 125.0f, 0.0f, kTwoPi,
@@ -491,33 +640,14 @@ void VfxEngine::update(float dtSec) {
         shakeY_ = mag * (0.65f * std::cos(shakeTime_ * 73.0f) + 0.35f * std::sin(shakeTime_ * 131.0f));
     }
 
-    if (bossDeathBurstsLeft_ > 0) {
-        bossDeathTimer_ -= dtSec;
-        if (bossDeathTimer_ <= 0.0f) {
-            static constexpr float kOffX[3] = { -16.0f, 16.0f, 0.0f };
-            static constexpr float kOffY[3] = { -10.0f,  8.0f, 0.0f };
-            const int idx = 3 - bossDeathBurstsLeft_;
-            const float bx = bossDeathX_ + kOffX[idx];
-            const float by = bossDeathY_ + kOffY[idx];
-            const int count = (idx == 2) ? 28 : 16;
-            for (int k = 0; k < count; ++k) {
-                const float ang = (kTwoPi / static_cast<float>(count)) * static_cast<float>(k) + static_cast<float>(idx) * 0.35f;
-                const float spd = (idx == 2 ? 115.0f : 85.0f) + static_cast<float>((k * 37) % 120);
-                const u32 col = (k % 3 == 0) ? pal::kGoldHi : ((k % 3 == 1) ? pal::kCrimsonHi : pal::kWhiteHi);
-                spawnParticle(bx, by, std::cos(ang) * spd, std::sin(ang) * spd,
-                              0.32f + static_cast<float>(k % 4) * 0.08f,
-                              (idx == 2) ? 1.45f : 1.15f, 0.1f, (k & 1) ? 9.0f : -9.0f, 3.8f, 95.0f, col);
-            }
-            spawnShockwave(bx, by, 0.40f, (idx == 2) ? 3.40f : 2.30f, (idx == 2) ? 0.42f : 0.28f,
-                           (idx == 2) ? pal::kGoldHi : pal::kCrimsonHi);
-            if (idx == 2) {
-                spawnShockwave(bx, by, 0.30f, 2.70f, 0.32f, pal::kWhiteHi);
-                spawnText(bx, by - 16.0f, -38.0f, 1.15f, 2, pal::kGoldHi, "BOSS DOWN!");
-            }
-            addTrauma((idx == 2) ? 0.90f : 0.55f);
-            --bossDeathBurstsLeft_;
-            bossDeathTimer_ = 0.14f;
+    if (bossDeathSeq_.active) {
+        static constexpr float kStageTimes[5] = { 0.00f, 0.18f, 0.38f, 0.58f, 0.78f };
+        bossDeathSeq_.elapsed += dtSec;
+        while (bossDeathSeq_.stage < 5 && bossDeathSeq_.elapsed >= kStageTimes[bossDeathSeq_.stage]) {
+            spawnBossDeathStage(bossDeathSeq_.stage, bossDeathSeq_.x, bossDeathSeq_.y, bossDeathSeq_.profile);
+            ++bossDeathSeq_.stage;
         }
+        if (bossDeathSeq_.stage >= 5) bossDeathSeq_.active = false;
     }
 
     for (int i = 0; i < kMaxBeams; ++i) {

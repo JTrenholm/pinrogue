@@ -245,10 +245,15 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
         if (waveTransitionTimer_ == 0.0f && pendingWave3Meltdown_) {
             pendingWave3Meltdown_ = false;
             bossStage_ = 3;
+            BallType mbType = BallType::Silver;
+            for (int bi = 0; bi < world.maxBalls(); ++bi) {
+                const auto& b = world.ball(bi);
+                if (b.active && b.type != BallType::Mini) { mbType = b.type; break; }
+            }
             int spawned = 0;
             while (world.activeBallCount() < 3 && world.activeBallCount() < cfg::kMaxBalls) {
                 world.spawnPlayfieldBall(88.0f + static_cast<float>(spawned) * 30.0f, 200.0f,
-                                         (spawned % 2 == 0) ? -2.4f : 2.4f, -4.5f, BallType::Volt, false);
+                                         (spawned % 2 == 0) ? -2.4f : 2.4f, -4.5f, mbType, false);
                 ++spawned;
             }
             spawnBarrier(80.0f, 190.0f, mods.oneHitBarriers ? 1 : 2);
@@ -296,11 +301,16 @@ BossStepResult BossSystem::update(float dtSec, PinballWorld& world, const BossDa
             bus.push({EventType::BarrierShattered, xPx_, yPx_, 1.25f, 2, 12});
         } else if (bossStage_ == 2 && ratio <= 0.33f) {
             bossStage_ = 3;
+            BallType mbType = BallType::Silver;
+            for (int bi = 0; bi < world.maxBalls(); ++bi) {
+                const auto& b = world.ball(bi);
+                if (b.active && b.type != BallType::Mini) { mbType = b.type; break; }
+            }
             int spawned = 0;
             while (world.activeBallCount() < 3 && world.activeBallCount() < cfg::kMaxBalls) {
                 const float vx = (spawned % 2 == 0) ? -2.4f : 2.4f;
                 world.spawnPlayfieldBall(88.0f + static_cast<float>(spawned) * 30.0f, 200.0f,
-                                         vx, -4.5f, BallType::Volt, false);
+                                         vx, -4.5f, mbType, false);
                 ++spawned;
             }
             attackCooldown_ = std::min(attackCooldown_, def_->attackCooldownSec * 0.60f);

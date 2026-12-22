@@ -9,9 +9,12 @@ RAW_DIR = os.path.join(ROOT_DIR, "assets", "raw")
 GFX_DIR = os.path.join(ROOT_DIR, "gfx")
 
 
-def _apply_frame(img, div_hi):
+def _apply_frame(img, div_hi, arch_col=None):
     w, h = img.size
     d = ImageDraw.Draw(img)
+    if arch_col is not None:
+        d.arc((10, 8, 232, 186), start=180, end=360, fill=PAL["BG_EDGE"], width=3)
+        d.arc((12, 10, 230, 184), start=180, end=360, fill=arch_col, width=1)
     d.rectangle((237, 48, 255, h - 1), fill=PAL["BG_DEEP"])
     for sy in range(304, 372, 6):
         d.line((240, sy, 252, sy), fill=PAL["STEEL_DARK"], width=1)
@@ -21,12 +24,13 @@ def _apply_frame(img, div_hi):
 
     ao = new_canvas(w, h)
     ad = ImageDraw.Draw(ao)
-    ad.rectangle((0, 0, 5, h - 1), fill=(7, 9, 15, 125))
-    ad.rectangle((6, 0, 9, h - 1), fill=(7, 9, 15, 55))
-    ad.rectangle((254, 0, w - 1, h - 1), fill=(7, 9, 15, 125))
-    ad.rectangle((0, 0, w - 1, 7), fill=(7, 9, 15, 105))
-    ad.rectangle((0, 352, 231, 366), fill=(7, 9, 15, 60))
-    ad.rectangle((0, 367, 231, h - 1), fill=(7, 9, 15, 135))
+    ad.rectangle((0, 0, 6, h - 1), fill=(7, 9, 15, 140))
+    ad.rectangle((7, 0, 11, h - 1), fill=(7, 9, 15, 65))
+    ad.rectangle((254, 0, w - 1, h - 1), fill=(7, 9, 15, 130))
+    ad.rectangle((0, 0, w - 1, 8), fill=(7, 9, 15, 120))
+    ad.rectangle((227, 52, 231, h - 1), fill=(7, 9, 15, 75))
+    ad.rectangle((0, 348, 231, 365), fill=(7, 9, 15, 75))
+    ad.rectangle((0, 366, 231, h - 1), fill=(7, 9, 15, 155))
     return Image.alpha_composite(img, ao)
 
 
@@ -35,13 +39,16 @@ def gen_bg_reactor():
     img = new_canvas(w, h)
     d = ImageDraw.Draw(img)
     d.rectangle((0, 0, w - 1, h - 1), fill=PAL["BG_DEEP"])
-    for y in range(0, h, 20):
-        for x in range(0, 232, 20):
-            d.rectangle((x + 1, y + 1, min(231, x + 18), min(h - 1, y + 18)), fill=PAL["BG_SLATE"])
-            if ((x // 20 + y // 20) & 3) == 0:
-                d.rectangle((x + 5, y + 5, min(229, x + 14), min(h - 1, y + 14)), fill=PAL["CYAN_DARK"])
-    # Clean industrial reactor floor grates
-    return _apply_frame(img, PAL["CYAN_BRIGHT"])
+    for y in range(0, h, 32):
+        for x in range(0, 232, 32):
+            x1 = min(230, x + 29)
+            y1 = min(h - 1, y + 29)
+            d.rectangle((x + 2, y + 2, x1, y1), fill=PAL["BG_SLATE"])
+            d.line((x + 4, y + 4, min(228, x + 27), y + 4), fill=PAL["BG_TILE"])
+    for gx in (58, 178):
+        d.line((gx, 64, gx, 332), fill=PAL["CYAN_DARK"], width=2)
+    d.ellipse((86, 182, 150, 246), outline=PAL["CYAN_DARK"], width=2)
+    return _apply_frame(img, PAL["CYAN_BRIGHT"], PAL["CYAN_DARK"])
 
 
 def gen_bg_vault():
@@ -49,12 +56,15 @@ def gen_bg_vault():
     img = new_canvas(w, h)
     d = ImageDraw.Draw(img)
     d.rectangle((0, 0, w - 1, h - 1), fill=PAL["BG_DEEP"])
-    for y in range(0, h, 32):
-        for x in range(0, 232, 32):
-            d.rectangle((x + 2, y + 2, min(230, x + 29), min(h - 1, y + 29)), fill=PAL["BG_SLATE"], outline=PAL["STEEL_DARK"])
-            d.line((x + 4, y + 4, min(228, x + 27), y + 4), fill=PAL["BRASS_DARK"])
-    # Clean obsidian flagstones with brass trim
-    return _apply_frame(img, PAL["GOLD_HI"])
+    for y in range(0, h, 36):
+        for x in range(0, 232, 36):
+            x1 = min(230, x + 33)
+            y1 = min(h - 1, y + 33)
+            d.rectangle((x + 2, y + 2, x1, y1), fill=PAL["BG_SLATE"], outline=PAL["BG_DEEP"])
+            d.line((x + 5, y + 4, min(226, x + 30), y + 4), fill=PAL["BRASS_DARK"])
+    d.rectangle((72, 168, 164, 260), outline=PAL["BRASS_DARK"], width=1)
+    d.ellipse((88, 184, 148, 244), outline=PAL["BRASS_DARK"], width=1)
+    return _apply_frame(img, PAL["GOLD_HI"], PAL["BRASS_DARK"])
 
 
 def gen_bg_warren():
@@ -65,13 +75,13 @@ def gen_bg_warren():
     px = img.load()
     for y in range(h):
         for x in range(232):
-            v = math.sin(x * 0.09) * math.cos(y * 0.08) + math.sin((x + y) * 0.05)
-            if v > 0.45 and bayer2(x, y) < 2:
+            v = math.sin(x * 0.06) * math.cos(y * 0.055) + math.sin((x + y) * 0.035)
+            if v > 0.55 and bayer2(x, y) < 2:
                 px[x, y] = PAL["BG_SLATE"]
-            elif v < -0.75 and bayer2(x, y) == 0:
-                px[x, y] = PAL["CRIMSON_DARK"]
-    # Clean dithered cavern floor
-    return _apply_frame(img, PAL["CRIMSON"])
+            elif v < -0.92 and bayer2(x, y) == 0:
+                px[x, y] = (46, 16, 26, 255)
+    d.ellipse((80, 176, 156, 252), outline=(66, 20, 34, 255), width=1)
+    return _apply_frame(img, PAL["CRIMSON"], PAL["CRIMSON_DARK"])
 
 
 def gen_bg_frost():
@@ -79,12 +89,12 @@ def gen_bg_frost():
     img = new_canvas(w, h)
     d = ImageDraw.Draw(img)
     d.rectangle((0, 0, w - 1, h - 1), fill=PAL["BG_DEEP"])
-    for y in range(0, h, 26):
-        for x in range(0, 232, 26):
-            fill = PAL["BG_TILE"] if ((x // 26 + y // 26) & 1) == 0 else PAL["BG_SLATE"]
-            d.polygon([(x, y), (min(231, x + 25), y), (min(231, x + 25), min(h - 1, y + 25))], fill=fill)
-    # Clean faceted glacial ice tiles
-    return _apply_frame(img, PAL["CYAN_HI"])
+    for y in range(0, h, 36):
+        for x in range(0, 232, 36):
+            fill = PAL["BG_SLATE"] if ((x // 36 + y // 36) & 1) == 0 else (16, 22, 34, 255)
+            d.polygon([(x, y), (min(231, x + 35), y), (min(231, x + 35), min(h - 1, y + 35))], fill=fill)
+    d.polygon([(118, 174), (154, 214), (118, 254), (82, 214)], outline=PAL["CYAN_DARK"])
+    return _apply_frame(img, PAL["CYAN_HI"], PAL["CYAN_DARK"])
 
 
 def gen_bg_furnace():
@@ -92,15 +102,17 @@ def gen_bg_furnace():
     img = new_canvas(w, h)
     d = ImageDraw.Draw(img)
     d.rectangle((0, 0, w - 1, h - 1), fill=PAL["BG_DEEP"])
-    for y in range(0, h, 18):
-        for x in range(0, 232, 24):
-            off = 12 if ((y // 18) & 1) else 0
-            x0, x1 = max(0, x - off), min(231, x - off + 21)
-            d.rectangle((x0, y, x1, min(h - 1, y + 15)), fill=PAL["STEEL_DARK"])
-            if y > 260 and ((x + y) & 15) == 0:
-                d.line((x0, y + 15, x1, y + 15), fill=PAL["CRIMSON_DARK"])
-    # Clean forge brickwork
-    return _apply_frame(img, PAL["AMBER"])
+    for y in range(0, h, 22):
+        for x in range(0, 232, 30):
+            off = 15 if ((y // 22) & 1) else 0
+            x0, x1 = max(2, x - off), min(230, x - off + 27)
+            y1 = min(h - 1, y + 19)
+            if x0 < x1:
+                d.rectangle((x0, y + 1, x1, y1), fill=PAL["BG_SLATE"])
+                if y > 275 and ((x // 30 + y // 22) & 3) == 0:
+                    d.line((x0 + 2, y1, x1 - 2, y1), fill=PAL["CRIMSON_DARK"])
+    d.ellipse((82, 178, 154, 250), outline=PAL["CRIMSON_DARK"], width=1)
+    return _apply_frame(img, PAL["AMBER"], PAL["BRASS_DARK"])
 
 
 def generate_biomes2():

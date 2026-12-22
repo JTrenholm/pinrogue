@@ -41,6 +41,8 @@ struct BallSnapshot {
     float railProgress = 0.0f;
     bool rescuing = false;
     float rescueProgress01 = 0.0f;
+    int16_t visualContentSpriteIdx = -1;
+    uint8_t visualStarterBallId = 0xFFu;
     data::Vec2 trail[kTrailLen]{};
     int trailHead = 0;
     int trailCount = 0;
@@ -137,6 +139,8 @@ public:
     void setFlipperSpeedScale(float scale);
     void setComboDecayScale(float scale);
     void setBallDensityScale(float scale);
+    void setBallVisual(int ballIdx, uint8_t starterBallId, int16_t contentSpriteIdx);
+    void setMultiballExtraCount(int extraCount);
     void addCombo(int delta, float decaySec);
     void setBossArenaActive(bool active, EventBus* bus = nullptr);
 
@@ -207,7 +211,7 @@ public:
 private:
     enum class HitKind : uint8_t {
         Bumper = 0, Slingshot, Spinner, Hole, Rollover, DropTarget, RampEntry, Kickback, GearHazard,
-        MovingObstacle
+        MovingObstacle, Flipper
     };
 
     struct PendingHit { HitKind kind = HitKind::Bumper; int ballIndex = -1; int targetIndex = -1; };
@@ -239,6 +243,8 @@ private:
         uint8_t rapidBumperHits = 0;
         float rapidBumperTimer = 0.0f;
         bool canBallSave = true;
+        int16_t visualContentSpriteIdx = -1;
+        uint8_t visualStarterBallId = 0xFFu;
     };
 
     struct FlipperSlot {
@@ -366,8 +372,10 @@ private:
     float centerPostTimer_ = 0.0f;
     int kickbackCharges_ = 1;
     int maxKickbackCharges_ = 1;
+    int multiballExtraCount_ = 2;
     float kickbackCooldown_ = 0.0f;
     float kickbackFlashTimer_ = 0.0f;
+    float flipperHitCooldown_[cfg::kMaxBalls]{};
     int lockedBalls_ = 0;
     LightShow lightShow_{};
     LedState ledStates_[data::kMaxLeds]{};

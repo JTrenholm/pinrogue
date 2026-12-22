@@ -182,25 +182,25 @@ void DeckUi::updateMainHub(bool touchDown, int tx, int ty, float dtSec, u32 kDow
     const core::SaveSlot& slot = slots_[activeSlotIdx_];
     const bool hasActive = (slot.run.active != 0);
 
-    menuCursor_ = std::max(0, std::min(10, menuCursor_));
+    menuCursor_ = std::max(0, std::min(11, menuCursor_));
     if (!hasActive && menuCursor_ == 1) menuCursor_ = 0;
 
     if (kDown & KEY_DLEFT) {
-        if (menuCursor_ >= 8) menuCursor_ = 8 + ((menuCursor_ - 8 + 2) % 3);
+        if (menuCursor_ >= 8) menuCursor_ = 8 + ((menuCursor_ - 8 + 3) % 4);
         else if (menuCursor_ >= 2 || hasActive) menuCursor_ ^= 1;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
     } else if (kDown & KEY_DRIGHT) {
-        if (menuCursor_ >= 8) menuCursor_ = 8 + ((menuCursor_ - 8 + 1) % 3);
+        if (menuCursor_ >= 8) menuCursor_ = 8 + ((menuCursor_ - 8 + 1) % 4);
         else if (menuCursor_ >= 2 || hasActive) menuCursor_ ^= 1;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
     } else if (kDown & KEY_DDOWN) {
         if (menuCursor_ < 6) menuCursor_ += 2;
         else if (menuCursor_ == 6) menuCursor_ = 8;
         else if (menuCursor_ == 7) menuCursor_ = 10;
-        else menuCursor_ = (menuCursor_ == 10 && hasActive) ? 1 : 0;
+        else menuCursor_ = (menuCursor_ == 11 && hasActive) ? 1 : 0;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
     } else if (kDown & KEY_DUP) {
-        if (menuCursor_ <= 1) menuCursor_ = (menuCursor_ == 1) ? 10 : 8;
+        if (menuCursor_ <= 1) menuCursor_ = (menuCursor_ == 1) ? 11 : 8;
         else if (menuCursor_ < 8) {
             menuCursor_ -= 2;
             if (!hasActive && menuCursor_ == 1) menuCursor_ = 0;
@@ -219,8 +219,9 @@ void DeckUi::updateMainHub(bool touchDown, int tx, int ty, float dtSec, u32 kDow
 
     auto launchSelectedMode = [&]() {
         if (selectedModeFlags_ == core::kModeFlagDaily) {
-            startSeededRunFlow(core::dailySpecForYmd(core::currentLocalYmd()), state, world, boss, rng);
+            startDailyRunFlow(core::currentLocalYmd(), state, world, boss, bus, rng);
         } else if (selectedModeFlags_ == core::kModeFlagSeeded) {
+            seedReturnScreen_ = AppScreen::MainHub;
             enterScreen(AppScreen::SeedMenu);
         } else if (slot.tutorialDone == 0) {
             tutorialReturn_ = AppScreen::InRun;
@@ -294,12 +295,13 @@ void DeckUi::updateMainHub(bool touchDown, int tx, int ty, float dtSec, u32 kDow
     menuBtns_[3].x = 164.0f; menuBtns_[3].y = 109.0f; menuBtns_[3].w = 142.0f; menuBtns_[3].h = 34.0f;
     menuBtns_[4].x = 14.0f;  menuBtns_[4].y = 149.0f; menuBtns_[4].w = 142.0f; menuBtns_[4].h = 34.0f;
     menuBtns_[7].x = 164.0f; menuBtns_[7].y = 149.0f; menuBtns_[7].w = 142.0f; menuBtns_[7].h = 34.0f;
-    menuBtns_[5].x = 14.0f;  menuBtns_[5].y = 189.0f; menuBtns_[5].w = 94.0f;  menuBtns_[5].h = 32.0f;
-    backBtn_.x = 113.0f;     backBtn_.y = 189.0f;     backBtn_.w = 94.0f;     backBtn_.h = 32.0f;
-    secondaryBtn_.x = 212.0f; secondaryBtn_.y = 189.0f; secondaryBtn_.w = 94.0f; secondaryBtn_.h = 32.0f;
+    devBtn_.x = 14.0f;       devBtn_.y = 189.0f;      devBtn_.w = 78.0f;       devBtn_.h = 32.0f;
+    menuBtns_[5].x = 96.0f;  menuBtns_[5].y = 189.0f; menuBtns_[5].w = 74.0f;  menuBtns_[5].h = 32.0f;
+    backBtn_.x = 174.0f;     backBtn_.y = 189.0f;     backBtn_.w = 74.0f;      backBtn_.h = 32.0f;
+    secondaryBtn_.x = 252.0f; secondaryBtn_.y = 189.0f; secondaryBtn_.w = 54.0f; secondaryBtn_.h = 32.0f;
 
     if (menuBtns_[2].update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 4)) {
-        ballBrowseIdx_ = static_cast<int>(selectedBall_);
+        ballBrowseIdx_ = data::starterBallBrowseSlot(selectedBall_);
         enterScreen(AppScreen::BallSelect);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     } else if (menuBtns_[3].update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 5)) {
@@ -314,14 +316,17 @@ void DeckUi::updateMainHub(bool touchDown, int tx, int ty, float dtSec, u32 kDow
         logbookTab_ = 0; logbookScrollY_ = 0.0f; draggingLogbook_ = false;
         enterScreen(AppScreen::Logbook);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
-    } else if (menuBtns_[5].update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 8)) {
+    } else if (devBtn_.update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 8)) {
+        openSavedQrGallery(AppScreen::MainHub);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 1, 0});
+    } else if (menuBtns_[5].update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 9)) {
         settingsReturn_ = AppScreen::MainHub;
         enterScreen(AppScreen::Settings);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
-    } else if (backBtn_.update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 9)) {
+    } else if (backBtn_.update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 10)) {
         enterScreen(AppScreen::Title);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
-    } else if (secondaryBtn_.update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 10)) {
+    } else if (secondaryBtn_.update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 11)) {
         act.exitApp = true;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     }
@@ -374,7 +379,7 @@ void DeckUi::updateTutorial(bool touchDown, int tx, int ty, float dtSec, u32 kDo
 
 void DeckUi::drawTitleScreen(const GfxEngine& gfx, const PixelFont& font) const {
     font.draw("SELECT PROFILE", 160.0f, 12.0f, 1, ui::kHeader, TextAlign::Center, 0.85f);
-    font.draw("V2.0", 304.0f, 12.0f, 1, pal::kGoldHi, TextAlign::Right, 0.85f);
+    font.draw("V3.0", 304.0f, 12.0f, 1, pal::kGoldHi, TextAlign::Right, 0.85f);
     font.draw("D-PAD + A TO SELECT", 160.0f, 24.0f, 1, ui::kSubheader, TextAlign::Center, 0.85f);
     for (int i = 0; i < core::kMaxSaveSlots; ++i) {
         const float y = 38.0f + static_cast<float>(i) * 50.0f;
@@ -441,20 +446,14 @@ void DeckUi::drawMainHubScreen(const GfxEngine& gfx, const PixelFont& font) cons
                   s.playerName, static_cast<int>(s.legendaryTokens), static_cast<int>(s.cosmicShards));
     if (selectedModeFlags_ == core::kModeFlagDaily) {
         const uint32_t ymd = (cachedDailyYmd_ != 0u) ? cachedDailyYmd_ : core::currentLocalYmd();
-        const int yr = static_cast<int>(ymd / 10000u);
-        const int mo = static_cast<int>((ymd / 100u) % 100u);
-        const int dy = static_cast<int>(ymd % 100u);
-        if (cachedDaily_.attempts > 0) {
-            std::snprintf(subBuf, sizeof(subBuf), "DAILY %04d-%02d-%02d  BEST:F%d%s",
-                          yr, mo, dy, static_cast<int>(cachedDaily_.bestFloor),
-                          cachedDaily_.cleared ? " CLR" : "");
-        } else {
-            const auto dSpec = core::dailySpecForYmd(ymd);
-            const auto& dBall = data::getStarterBallDef(static_cast<data::StarterBallId>(dSpec.starterBallId));
-            std::snprintf(subBuf, sizeof(subBuf), "DAILY %04d-%02d-%02d  BALL:%s", yr, mo, dy, dBall.name);
-        }
+        const auto dChall = core::dailyChallengeForYmd(ymd);
+        const auto& dBall = data::getStarterBallDef(dChall.forcedBall);
+        std::snprintf(hdrBuf, sizeof(hdrBuf), "DAILY: %s%s",
+                      dChall.title, cachedDaily_.goalCompleted ? " [CLEARED]" : "");
+        std::snprintf(subBuf, sizeof(subBuf), "%s | %s | %s",
+                      dChall.goalSummary, data::biomeShortName(dChall.forcedBiome), dBall.name);
     } else if (selectedModeFlags_ == core::kModeFlagSeeded) {
-        std::snprintf(subBuf, sizeof(subBuf), "ENTER PNRG-XXXX-XXXX RUN SEED");
+        std::snprintf(subBuf, sizeof(subBuf), "ENTER SEED OR BROWSE SAVED QR");
     } else {
         std::snprintf(subBuf, sizeof(subBuf), "BALL:%s   BEST:F%d", bdef.name, static_cast<int>(s.bestFloor));
     }
@@ -462,7 +461,7 @@ void DeckUi::drawMainHubScreen(const GfxEngine& gfx, const PixelFont& font) cons
     drawFittedText(font, subBuf, 160.0f, 22.0f, 296.0f, 1, ui::kSubheader, TextAlign::Center, 0.85f);
 
     const char* newRunLbl = (selectedModeFlags_ == core::kModeFlagDaily) ? "PLAY DAILY"
-                          : ((selectedModeFlags_ == core::kModeFlagSeeded) ? "ENTER SEED" : "NEW RUN");
+                          : ((selectedModeFlags_ == core::kModeFlagSeeded) ? "SEEDS & QR" : "NEW RUN");
     if (hasActive) {
         drawTouchBox(gfx, font, 14.0f, 36.0f, 142.0f, 34.0f, "CONTINUE RUN", sprites_panel_gold_9slice_idx, ui::kActionPrimary);
         drawTouchBox(gfx, font, 164.0f, 36.0f, 142.0f, 34.0f, newRunLbl, sprites_panel_9slice_idx, ui::kActionUtil);
@@ -499,12 +498,16 @@ void DeckUi::drawMainHubScreen(const GfxEngine& gfx, const PixelFont& font) cons
     drawTouchBox(gfx, font, 14.0f, 149.0f, 142.0f, 34.0f, codexLbl, sprites_panel_9slice_idx, ui::kActionNav);
     drawTouchBox(gfx, font, 164.0f, 149.0f, 142.0f, 34.0f, logLbl, sprites_panel_9slice_idx, ui::kActionNav);
 
-    drawTouchBox(gfx, font, 14.0f, 189.0f, 94.0f, 32.0f, "SETTINGS", sprites_panel_9slice_idx, ui::kActionUtil);
-    drawTouchBox(gfx, font, 113.0f, 189.0f, 94.0f, 32.0f, "PROFILES", sprites_panel_9slice_idx, ui::kActionUtil);
-    drawTouchBox(gfx, font, 212.0f, 189.0f, 94.0f, 32.0f, "EXIT", sprites_panel_9slice_idx, ui::kActionDanger);
+    drawTouchBox(gfx, font, 14.0f,  189.0f, 78.0f, 32.0f, "SAVED QR", sprites_panel_gold_9slice_idx, pal::kGoldHi);
+    drawTouchBox(gfx, font, 96.0f,  189.0f, 74.0f, 32.0f, "SETTINGS", sprites_panel_9slice_idx, ui::kActionUtil);
+    drawTouchBox(gfx, font, 174.0f, 189.0f, 74.0f, 32.0f, "PROFILES", sprites_panel_9slice_idx, ui::kActionUtil);
+    drawTouchBox(gfx, font, 252.0f, 189.0f, 54.0f, 32.0f, "EXIT",     sprites_panel_9slice_idx, ui::kActionDanger);
 
     if (menuCursor_ >= 8) {
-        drawFocusOutline(gfx, 14.0f + static_cast<float>(menuCursor_ - 8) * 99.0f, 189.0f, 94.0f, 32.0f, 0.80f);
+        static constexpr float kBotX[4] = { 14.0f, 96.0f, 174.0f, 252.0f };
+        static constexpr float kBotW[4] = { 78.0f, 74.0f, 74.0f,  54.0f };
+        const int bi = std::max(0, std::min(3, menuCursor_ - 8));
+        drawFocusOutline(gfx, kBotX[bi], 189.0f, kBotW[bi], 32.0f, 0.80f);
     } else {
         const float fx = (menuCursor_ == 0 && !hasActive) ? 14.0f : ((menuCursor_ % 2 == 0) ? 14.0f : 164.0f);
         const float fw = (menuCursor_ == 0 && !hasActive) ? 292.0f : 142.0f;
@@ -537,12 +540,12 @@ void DeckUi::drawTutorialScreen(const GfxEngine& gfx, const PixelFont& font) con
         },
         {
             { "TABLE SOCKETS",     "BOLT PIECES DIRECTLY ONTO BOARD" },
-            { "ARCHETYPES 2 & 4",  "STACK KIN/SWM/VLT/GRD SYNERGIES" },
+            { "ARCHETYPES 2 & 4",  "KINETIC/SWARM/VOLT/GREED SYNERGIES" },
             { "BOARD FORGE",       "SWITCH BIOMES TO FORGE MK II ITEMS" },
             { "MK II UPGRADES",    "BOOST CARDS, PIECES & RELICS +50%" }
         },
         {
-            { "ALCOVE POCKETS",    "LOCK BALLS FOR MULTIBALL & LOOT" },
+            { "TOP HOLES",         "LOOT, LOCK, VAULT, BOOST, BOUNTY, WARP" },
             { "HIDDEN PORTALS",    "EVERY BIOME HIDES A SECRET ROOM" },
             { "LEGEND TOKENS (L)", "DEFEAT BOSSES (+1L) FOR META SHOP" },
             { "DAILY & SEEDS",     "CYCLE MODE ON HUB FOR DAILY/SEEDS" }

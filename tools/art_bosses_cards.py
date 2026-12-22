@@ -244,6 +244,3 @@ def generate(manifest):
     _save(manifest, "boss_sentinel",  gen_boss_sentinel())
     _save(manifest, "boss_barrier",   gen_boss_barrier())
     _save(manifest, "minion_gear",    gen_minion_gear())
-    _save(manifest, "card_volt",      gen_card_volt())
-    _save(manifest, "card_split",     gen_card_split())
-    _save(manifest, "card_magnet",    gen_card_magnet())

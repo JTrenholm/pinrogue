@@ -7,6 +7,7 @@
 #include "core/game_state.h"
 #include "core/tween.h"
 #include "data/constants.h"
+#include "data/cosmetics_data.h"
 #include "data/items_data.h"
 #include "platform_3ds/ui_kit.h"
 #include "content.h"
@@ -106,9 +107,10 @@ void GameRenderer::drawMountedPieces(const GfxEngine& gfx, const core::PinballWo
 
 void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
                                  const core::BossSystem* boss, const TopHudInfo& hud,
-                                 float boardX, float boardY, float s) const {
+                                 float boardX, float boardY, float s, float stereoBase) const {
     if (!boss || !boss->isActive()) return;
     const auto cb = hud.colorblind;
+    gfx.setStereoOffsetPx(stereoBase * 1.8f);
 
     for (int i = 0; i < cfg::kMaxMinions; ++i) {
         const auto& mn = boss->minion(i);
@@ -156,8 +158,8 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
         }
         for (int p = 0; p < bar.hp; ++p) {
             const float px = bx + (static_cast<float>(p) - 0.5f * static_cast<float>(bar.hp - 1)) * 9.0f * s;
-            C2D_DrawCircleSolid(px, by - 8.0f * s, 0.51f, 2.4f * s, pal::kOutline);
-            C2D_DrawCircleSolid(px, by - 8.0f * s, 0.52f, 1.6f * s, pal::kCyanHi);
+            gfx.drawCircleSolid(px, by - 8.0f * s, 0.51f, 2.4f * s, pal::kOutline);
+            gfx.drawCircleSolid(px, by - 8.0f * s, 0.52f, 1.6f * s, pal::kCyanHi);
         }
     }
 
@@ -211,9 +213,9 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
             if ((boss->shieldPlatesMask() & (1u << p)) == 0u) continue;
             const float ang = boss->shieldPlateAngle() + static_cast<float>(p) * 2.0943951f;
             const float px = bx + std::cos(ang) * orbitR, py = by + std::sin(ang) * orbitR;
-            C2D_DrawCircleSolid(px, py, 0.53f, 8.2f * s, pal::kOutline);
-            C2D_DrawCircleSolid(px, py, 0.54f, 6.4f * s, pal::kGoldHi);
-            C2D_DrawCircleSolid(px, py, 0.55f, 3.6f * s, pal::kCyanHi);
+            gfx.drawCircleSolid(px, py, 0.53f, 8.2f * s, pal::kOutline);
+            gfx.drawCircleSolid(px, py, 0.54f, 6.4f * s, pal::kGoldHi);
+            gfx.drawCircleSolid(px, py, 0.55f, 3.6f * s, pal::kCyanHi);
         }
     }
 
@@ -227,7 +229,13 @@ void GameRenderer::drawBossLayer(const GfxEngine& gfx, const PixelFont& font,
                           : (wave3Overdrive ? (0.28f + 0.16f * spawnPulse) : 0.0f));
     drawBossSpriteIdx(gfx, bdef.spriteKind, bx, by, 0.52f, sc, 0.0f, tint, tintBlend);
 
+    gfx.setStereoOffsetPx(stereoBase * 3.4f);
     drawNineSlice(gfx, sprites_panel_9slice_idx, 76.0f, 6.0f, 248.0f, 22.0f, 6, 0.86f);
+    if (hud.equippedPaletteId > 0) {
+        const auto& th = data::getThemeCosmetic(hud.equippedPaletteId);
+        gfx.drawRectSolid(77.0f, 7.0f, 246.0f, 1.0f, 0.865f, th.primaryAccent);
+        gfx.drawRectSolid(77.0f, 26.0f, 246.0f, 1.0f, 0.865f, th.secondaryAccent);
+    }
     if (boss->isMultiWave()) {
         font.draw(boss->waveTitle(), 84.0f, 10.0f, 1, wave3Overdrive ? pal::kCrimsonHi : pal::kGoldHi, TextAlign::Left, 0.87f);
         font.drawf(316.0f, 10.0f, 1, boss->isWaveTransition() ? pal::kCyanBright : pal::kGoldHi,

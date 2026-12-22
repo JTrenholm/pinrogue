@@ -54,10 +54,33 @@ void GameState::processFreePlayEvents(PinballWorld& world, EventBus& bus) {
                     setStatus("SURGE LANES! +%d", 350 * mult);
                 }
                 break;
-            case EventType::HoleCaptured:
-                freePlayScore_ += 300 * mult;
-                setStatus("ALCOVE! +%d", 300 * mult);
+            case EventType::HoleCaptured: {
+                const auto hk = static_cast<data::HoleKind>(e.tag);
+                if (hk == data::HoleKind::Secret) {
+                    freePlayScore_ += 600 * mult;
+                    setStatus("VAULT! +%d", 600 * mult);
+                } else if (hk == data::HoleKind::Multiball) {
+                    freePlayScore_ += 250 * mult;
+                    setStatus("BALL LOCK! +%d", 250 * mult);
+                } else if (hk == data::HoleKind::Overcharge) {
+                    freePlayScore_ += 400 * mult;
+                    world.addCombo(2, 4.5f);
+                    setStatus("OVERCHARGE! +%d", 400 * mult);
+                } else if (hk == data::HoleKind::Bounty) {
+                    freePlayScore_ += 500 * mult;
+                    world.addCombo(1, 4.0f);
+                    setStatus("BOUNTY! +%d", 500 * mult);
+                } else if (hk == data::HoleKind::Warp) {
+                    freePlayScore_ += 450 * mult;
+                    world.addBallSaveTime(3.0f);
+                    if (!world.isKickbackArmed()) world.setKickbackArmed(true);
+                    setStatus("WARP SURGE! +%d", 450 * mult);
+                } else {
+                    freePlayScore_ += 300 * mult;
+                    setStatus("LOOT ALCOVE! +%d", 300 * mult);
+                }
                 break;
+            }
             case EventType::HoleEjected:
                 if (e.tag == static_cast<uint8_t>(data::HoleKind::Multiball) && e.valueInt == 2) {
                     freePlayScore_ += 1000;
@@ -130,8 +153,14 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
             case EventType::FlipperUp:
                 if (flipProcCd_ <= 0.0f) {
                     flipProcCd_ = 0.50f;
+                    ctx.fromBallFlipperHit = false;
                     fireRelicTriggers(data::TriggerKind::OnFlipper, e.xPx, e.yPx, ctx);
                 }
+                break;
+            case EventType::FlipperHit:
+                ctx.fromBallFlipperHit = true;
+                fireRelicTriggers(data::TriggerKind::OnFlipper, e.xPx, e.yPx, ctx);
+                ctx.fromBallFlipperHit = false;
                 break;
             case EventType::BumperHit: {
                 r.runBumpersHit += 1;
@@ -139,6 +168,14 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 r.runMaxCombo = std::max<int32_t>(r.runMaxCombo, combo);
                 if (activeEncounterKind() == data::FloorEncounterKind::VaultHeist && phase() == RunPhase::BossBattle) {
                     encBumpersDone_ += 1;
+                }
+                if (activeEncounterKind() == data::FloorEncounterKind::SurvivalGauntlet && phase() == RunPhase::BossBattle) {
+                    addCoins(1, world);
+                }
+                if (vaultRoomActive_) addCoins(2, world);
+                if (dailyObjectiveActive_ && dailySpec_.goalKind == DailyGoalKind::ScoreTarget) {
+                    const int sMult = std::min(5, 1 + std::max(0, combo) / 3);
+                    dailyGoalProgress_ += 120 * sMult;
                 }
                 if (slot_) {
                     slot_->totalBumpersHit += 1;
@@ -149,7 +186,8 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 }
                 if (starter.gimmick == data::BallGimmick::RicochetComboDouble) world.addCombo(1, 3.2f);
                 const int32_t xpBefore = r.xp;
-                addXp(1 + teslaCount, world);
+                const int odXpMult = (overdriveBoardTimer_ > 0.0f) ? 2 : 1;
+                addXp((1 + teslaCount) * odXpMult, world);
                 lastBumperXp_ = std::max(1, static_cast<int>(r.xp - xpBefore));
                 addChargeAll(0.05f, world);
                 fireRelicTriggers(data::TriggerKind::OnBumper, e.xPx, e.yPx, ctx);
@@ -175,11 +213,20 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
             case EventType::SlingshotHit:
                 addXp(1, world);
                 addChargeAll((e.tag == 2) ? 0.04f : 0.025f, world);
-                if (e.tag == 2) setStatus(e.valueInt > 0 ? "KICKBACK! (%d LEFT)" : "KICKBACK SAVE!", e.valueInt);
+                if (dailyObjectiveActive_ && dailySpec_.goalKind == DailyGoalKind::ScoreTarget) {
+                    dailyGoalProgress_ += 60 * std::min(5, 1 + std::max(0, world.comboCount()) / 3);
+                }
+                if (e.tag == 2) {
+                    setStatus(e.valueInt > 0 ? "KICKBACK! (%d LEFT)" : "KICKBACK SAVE!", e.valueInt);
+                    fireKickbackRelics(e.xPx, e.yPx, ctx);
+                }
                 break;
             case EventType::SpinnerTick:
                 addXp(1, world);
                 addChargeAll(0.015f, world);
+                if (dailyObjectiveActive_ && dailySpec_.goalKind == DailyGoalKind::ScoreTarget) {
+                    dailyGoalProgress_ += 25 * std::min(5, 1 + std::max(0, world.comboCount()) / 3);
+                }
                 fireRelicTriggers(data::TriggerKind::OnSpinner, e.xPx, e.yPx, ctx);
                 break;
             case EventType::RampCleared:
@@ -196,6 +243,9 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 addXp(8, world);
                 addCoins(2, world);
                 addChargeAll(0.14f, world);
+                if (dailyObjectiveActive_ && dailySpec_.goalKind == DailyGoalKind::ScoreTarget) {
+                    dailyGoalProgress_ += 450 * std::min(5, 1 + std::max(0, world.comboCount()) / 3);
+                }
                 fireRelicTriggers(data::TriggerKind::OnRamp, e.xPx, e.yPx, ctx);
                 if (!tryTriggerFloorPortal(e.xPx, e.yPx)) {
                     if (!secretPortalUsedFloor_ && phase() == RunPhase::PrepBalls &&
@@ -215,6 +265,9 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                     if (activeEncounterKind() == data::FloorEncounterKind::VaultHeist && phase() == RunPhase::BossBattle) {
                         encDropsDone_ += 1;
                     }
+                    if (dailyObjectiveActive_ && dailySpec_.goalKind == DailyGoalKind::ScoreTarget) {
+                        dailyGoalProgress_ += 600;
+                    }
                     if (!tryTriggerFloorPortal(e.xPx, e.yPx)) {
                         if (!secretPortalUsedFloor_ && phase() == RunPhase::PrepBalls &&
                             isCurrentBiomePortalDiscovered()) {
@@ -227,10 +280,12 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 } else if (e.tag == 3) {
                     addCoins(3, world);
                     addXp(8, world);
+                    if (dailyObjectiveActive_ && dailySpec_.goalKind == DailyGoalKind::ScoreTarget) dailyGoalProgress_ += 500;
                     setStatus("LANE JACKPOT! +3C +8XP");
                 } else if (e.tag == 4) {
                     if (run().handCardCount > 0) cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.30f);
                     addXp(8, world);
+                    if (dailyObjectiveActive_ && dailySpec_.goalKind == DailyGoalKind::ScoreTarget) dailyGoalProgress_ += 400;
                     setStatus("LANE SURGE! +8XP +BOOST");
                 }
                 break;
@@ -247,17 +302,35 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                 break;
             case EventType::HoleCaptured:
                 addChargeAll(0.10f, world);
+                if (dailyObjectiveActive_ && dailySpec_.goalKind == DailyGoalKind::ScoreTarget) dailyGoalProgress_ += 350;
                 if (e.tag == static_cast<uint8_t>(data::HoleKind::Shop) ||
                     e.tag == static_cast<uint8_t>(data::HoleKind::Battle)) {
                     addXp(8, world); addCoins(3, world);
-                    setStatus("ALCOVE +8XP +3C!");
+                    setStatus("LOOT ALCOVE! +8XP +3C");
                 } else if (e.tag == static_cast<uint8_t>(data::HoleKind::Secret)) {
                     const int vMult = (starter.gimmick == data::BallGimmick::VoidwalkerPortalMaster) ? 2 : 1;
                     addXp(12 * vMult, world); addCoins(5 * vMult, world);
                     r.runSecretVaults += 1;
                     if (slot_) slot_->secretVaultsTriggered += 1;
                     checkChallengesAndPersist();
-                    setStatus("VAULT +%dXP +%dC!", 12 * vMult, 5 * vMult);
+                    setStatus("VAULT! +%dXP +%dC", 12 * vMult, 5 * vMult);
+                } else if (e.tag == static_cast<uint8_t>(data::HoleKind::Overcharge)) {
+                    cardPowerBonus01_ = std::min(1.0f, cardPowerBonus01_ + 0.35f);
+                    for (int hi = 0; hi < std::min<int>(r.handCardCount, data::kMaxHandCards); ++hi) {
+                        handCharge01_[hi] = 1.0f;
+                    }
+                    world.addCombo(2, 4.5f);
+                    addXp(10, world);
+                    setStatus("OVERCHARGE! +35%% CHARGE");
+                } else if (e.tag == static_cast<uint8_t>(data::HoleKind::Bounty)) {
+                    addCoins(10, world);
+                    ctx.dealBossOrMinionDmg(40, e.xPx, e.yPx, 0x2u);
+                    setStatus("BOUNTY! +10 COINS +40 DMG");
+                } else if (e.tag == static_cast<uint8_t>(data::HoleKind::Warp)) {
+                    world.addBallSaveTime(3.0f);
+                    if (!world.isKickbackArmed()) world.setKickbackArmed(true);
+                    addXp(12, world);
+                    setStatus("WARP SURGE! +BALL SAVE");
                 }
                 break;
             case EventType::HoleEjected:
@@ -271,7 +344,38 @@ void GameState::processPlayEvents(PinballWorld& world, BossSystem& boss,
                         if (syn.swarm >= 2 && world.activeBallCount() < cfg::kMaxBalls) {
                             world.spawnPlayfieldBall(119.0f, 110.0f, -2.2f, 6.4f, BallType::Mini, false);
                         }
-                        setStatus("MULTIBALL UNLEASHED!");
+                        if (starter.gimmick == data::BallGimmick::RainbowChaos) {
+                            uint8_t pool[data::kStarterBallCount]{};
+                            int poolCount = 0;
+                            for (int bIdx = 0; bIdx < data::kStarterBallCount; ++bIdx) {
+                                const auto& bd = data::kStarterBalls[bIdx];
+                                const bool unlocked = slot_ && isBallUnlocked(*slot_, bd.id);
+                                if (unlocked || (!slot_ && !bd.hardOnly)) {
+                                    pool[poolCount++] = static_cast<uint8_t>(bIdx);
+                                }
+                            }
+                            if (poolCount == 0) {
+                                for (int bIdx = 0; bIdx < data::kStarterBallCount; ++bIdx) {
+                                    if (!data::kStarterBalls[bIdx].hardOnly) pool[poolCount++] = static_cast<uint8_t>(bIdx);
+                                }
+                            }
+                            if (poolCount > 0) {
+                                for (int bi = 0; bi < world.maxBalls(); ++bi) {
+                                    const BallSnapshot& bs = world.ball(bi);
+                                    if (!bs.active || bs.captured || bs.type == BallType::Mini) continue;
+                                    const uint8_t pick = pool[rng.rangeInt(0, poolCount - 1)];
+                                    const auto& pdef = data::kStarterBalls[pick];
+                                    world.setBallVisual(bi, pick, pdef.contentSpriteIdx);
+                                }
+                            }
+                        }
+                        if (dailyObjectiveActive_ && dailySpec_.goalKind == DailyGoalKind::ScoreTarget) {
+                            dailyGoalProgress_ += 1200;
+                        }
+                        setStatus((starter.gimmick == data::BallGimmick::ClusterFiveBall)
+                                  ? "5-BALL OVERLOAD!"
+                                  : ((starter.gimmick == data::BallGimmick::RainbowChaos)
+                                     ? "RAINBOW MULTIBALL!" : "MULTIBALL UNLEASHED!"));
                     }
                 }
                 break;
@@ -339,7 +443,8 @@ bool GameState::castHandCard(int handIdx, PinballWorld& world, BossSystem& boss,
     const float fy = primary ? primary->yPx : kick.y;
 
     uint8_t tag = 0;
-    if (def->rarity == data::ItemRarity::Cursed) tag = 8;
+    if (def->op == data::EffectOp::CardOverdriveBoard) tag = 12;
+    else if (def->rarity == data::ItemRarity::Cursed) tag = 8;
     else if (def->archetype == data::Archetype::Swarm) tag = 1;
     else if (def->archetype == data::Archetype::Kinetic) tag = 2;
     else if (def->archetype == data::Archetype::Greed) tag = 5;
@@ -428,14 +533,14 @@ bool GameState::devApplyGrant(int grantId, EventBus& bus) {
             slot_->hardModeUnlocked = 1;
             slot_->infiniteModeUnlocked = 1;
             slot_->unlockedBallsMask |= ((1u << data::kStarterBallCount) - 1u);
-            setStatus("DEV: ALL 24 BALLS + MODES!");
+            setStatus("DEV: ALL 26 BALLS + MODES!");
             break;
         case 7:
             if (!slot_) return false;
             for (int i = 0; i < data::kItemCatalogCount; ++i) {
                 unlockItem(*slot_, data::kItemCatalog[i].id);
             }
-            setStatus("DEV: ALL 185 ITEMS UNLOCKED!");
+            setStatus("DEV: ALL 193 ITEMS UNLOCKED!");
             break;
         default:
             return false;

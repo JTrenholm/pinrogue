@@ -89,6 +89,16 @@ public:
                    float camOffsetX, float camOffsetY, float scale = 1.0f) const;
 
 private:
+    struct BossDeathSeq {
+        bool active = false;
+        float elapsed = 0.0f;
+        int stage = 0;
+        float x = 119.0f;
+        float y = 128.0f;
+        uint8_t profile = 0u;
+    };
+
+    void spawnBossDeathStage(int stage, float x, float y, uint8_t profile);
     void spawnBeam(float x0, float y0, float x1, float y1, float life,
                    float thickness, u32 color, u32 coreColor, BeamKind kind, uint32_t seed);
     void spawnParticle(float x, float y, float vx, float vy, float life,
@@ -120,10 +130,7 @@ private:
     float shakeX_ = 0.0f;
     float shakeY_ = 0.0f;
 
-    int bossDeathBurstsLeft_ = 0;
-    float bossDeathTimer_ = 0.0f;
-    float bossDeathX_ = 119.0f;
-    float bossDeathY_ = 128.0f;
+    BossDeathSeq bossDeathSeq_{};
 };
 
 void setVfxFeedbackContext(bool freePlay, int bumperXp, int freePlayBumperPts);

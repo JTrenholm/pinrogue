@@ -109,6 +109,7 @@ void PinballWorld::ContactListener::BeginContact(b2Contact* contact) {
     else if (kind == FixtureKind::Kickback) hitKind = HitKind::Kickback;
     else if (kind == FixtureKind::GearHazard) hitKind = HitKind::GearHazard;
     else if (kind == FixtureKind::MovingObstacle) hitKind = HitKind::MovingObstacle;
+    else if (kind == FixtureKind::Flipper) hitKind = HitKind::Flipper;
     else return;
     owner_->pendingHits_[owner_->pendingHitCount_++] = {hitKind, ballIdx, targetIdx};
 }
@@ -400,6 +401,12 @@ void PinballWorld::processPendingHits(EventBus& bus, Rng& rng) {
             if (xPx <= table_->leftWallXPx || xPx >= kbRight) continue;
             if (bs.body->GetLinearVelocity().y < -1.0f) continue;
             fireKickback(bs, bus);
+        } else if (hit.kind == HitKind::Flipper) {
+            if (tilted_ || !bs.inPlayfield || flipperHitCooldown_[hit.ballIndex] > 0.0f) continue;
+            flipperHitCooldown_[hit.ballIndex] = 0.16f;
+            const b2Vec2 bPos = bs.body->GetPosition();
+            bus.push({EventType::FlipperHit, cfg::mToPx(bPos.x), cfg::mToPx(bPos.y), 1.0f,
+                      hit.ballIndex, static_cast<uint8_t>(hit.targetIndex & 0xFF)});
         }
     }
     pendingHitCount_ = 0;

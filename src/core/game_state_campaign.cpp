@@ -124,7 +124,7 @@ bool GameState::applyRouletteChoice(int optIdx, bool isFreeSpin, PinballWorld& w
         enterFloorEncounter(world, boss, bus);
         boardIntroActive_ = true;
         forgeActive_ = switchedBoard && hasAnyUpgradeableItem();
-        relocatingSockets_ = hasPiece;
+        relocatingSockets_ = false;
         relocateFromSocket_ = -1;
         return true;
     }
@@ -206,7 +206,7 @@ void GameState::tickDurations(data::ItemDuration target) {
 }
 
 void GameState::handleDiveSacrifice(PinballWorld& world, BossSystem& boss, EventBus& bus, Rng& rng) {
-    if (freePlayActive_ || phase() != RunPhase::PrepBalls || isFloorOverlayActive() || isInBonusRoom() ||
+    if (freePlayActive_ || dailyObjectiveActive_ || phase() != RunPhase::PrepBalls || isFloorOverlayActive() || isInBonusRoom() ||
         world.inPlayfieldBallCount() <= 0 || world.hasBallInShooter() ||
         world.ballSaveTimer() > 0.0f || world.isBallSaveRescuing()) {
         return;
@@ -261,6 +261,14 @@ void GameState::completeEncounterVictory(PinballWorld& world, BossSystem& boss, 
     ItemActionContext ctx = makeActionCtx(world, boss, dummyAcc, bus, rng, st);
     fireRelicTriggers(data::TriggerKind::OnFloorClear, 119.0f, 150.0f, ctx);
     boss.reset();
+    clearBonusRoomState();
+    encTargetTimer_ = 0.0f;
+    world.clearBalls();
+    const cfg::TuningConfig savedTune = world.tuning();
+    const int floorInAct = miniActFloorInAct(r.floorNum, isInfiniteMode());
+    world.init(data::buildFloorTable(static_cast<data::BiomeId>(r.currentBiomeId), floorInAct,
+                                     r.activeFloorVariant, nullptr, r.runSeed, r.floorNum), savedTune);
+    world.setBossArenaActive(false);
     tickDurations(data::ItemDuration::OneBoard);
     r.shopRerollsThisFloor = 0;
     r.phase = static_cast<uint8_t>(RunPhase::BetweenShop);
@@ -357,6 +365,14 @@ void GameState::completeBossVictory(PinballWorld& world, BossSystem& boss, Event
     ItemActionContext ctx = makeActionCtx(world, boss, dummyAcc, bus, rng, st);
     fireRelicTriggers(data::TriggerKind::OnFloorClear, 119.0f, 150.0f, ctx);
     boss.reset();
+    clearBonusRoomState();
+    encTargetTimer_ = 0.0f;
+    world.clearBalls();
+    const cfg::TuningConfig savedTune = world.tuning();
+    const int floorInAct = miniActFloorInAct(r.floorNum, isInfiniteMode());
+    world.init(data::buildFloorTable(static_cast<data::BiomeId>(r.currentBiomeId), floorInAct,
+                                     r.activeFloorVariant, nullptr, r.runSeed, r.floorNum), savedTune);
+    world.setBossArenaActive(false);
     tickDurations(data::ItemDuration::OneBoard);
     r.shopRerollsThisFloor = 0;
     r.phase = static_cast<uint8_t>(RunPhase::BetweenShop);

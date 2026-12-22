@@ -14,8 +14,28 @@ def fail(m): fails.append(m); print(f"[FAIL] {m}")
 # 1. Atlas & PNG presence
 t3s = [l.strip() for l in rd("gfx/content.t3s").splitlines() if l.strip() and not l.strip().startswith("-")]
 miss_png = [l for l in t3s if not os.path.exists(os.path.normpath(os.path.join(ROOT, "gfx", l)))]
-if len(t3s) >= 166 and not miss_png: ok(f"content.t3s: {len(t3s)} sprites, all PNGs present")
-else: fail(f"content.t3s: {len(t3s)} sprites, {len(miss_png)} missing PNGs")
+expected_v3 = [
+    "../assets/raw/ico_v3_volt_bumpers.png",
+    "../assets/raw/ico_v3_midas_bumpers.png",
+    "../assets/raw/ico_v3_vampire_flippers.png",
+    "../assets/raw/ico_v3_ignition_flippers.png",
+    "../assets/raw/ico_v3_ricochet_rails.png",
+    "../assets/raw/ico_v3_gravity_rails.png",
+    "../assets/raw/ico_v3_plasma_kickback.png",
+    "../assets/raw/ico_v3_overdrive_board.png",
+]
+if len(t3s) >= 176 and not miss_png and t3s[0].endswith("/boss_hive_matriarch.png") and t3s[167].endswith("/ball_cluster.png") and t3s[168:176] == expected_v3:
+    ok(f"content.t3s: {len(t3s)} sprites, indices 0..167 unshifted + 168..175 present, all PNGs present")
+else:
+    fail(f"content.t3s: len={len(t3s)}, missing={len(miss_png)}, tail={t3s[167:176]}")
+
+cos_t3s = [l.strip() for l in rd("gfx/cosmetics.t3s").splitlines() if l.strip() and not l.strip().startswith("-")]
+cos_miss = [l for l in cos_t3s if not os.path.exists(os.path.normpath(os.path.join(ROOT, "gfx", l)))]
+cos_t3x = os.path.exists(os.path.join(ROOT, "romfs/gfx/cosmetics.t3x"))
+if len(cos_t3s) == 20 and not cos_miss and cos_t3x:
+    ok("cosmetics.t3s: 20 sprites, all PNGs present, romfs/gfx/cosmetics.t3x built")
+else:
+    fail(f"cosmetics.t3s: len={len(cos_t3s)}, missing={len(cos_miss)}, t3x={cos_t3x}")
 
 # 2. Full src/core/*.cpp handler coverage (EffectOp for cards/relics, TablePieceKind for pieces)
 core_src = "\n".join(rd(os.path.relpath(p, ROOT)) for p in glob.glob(os.path.join(ROOT, "src/core/*.cpp")))
@@ -43,7 +63,7 @@ for f in inc_files:
                 miss_ops.add(op.group(1))
 
 dups = sorted(set(i for i in ids if ids.count(i) > 1))
-if not dups and len(ids) == 185: ok("Item catalog: 185 unique IDs")
+if not dups and len(ids) == 193: ok("Item catalog: 193 unique IDs")
 else: fail(f"Item catalog: count={len(ids)}, dups={dups}")
 if not bad_icons: ok("All contentIconIdx values in bounds")
 else: fail(f"Bad icon indices: {bad_icons[:5]}")
@@ -75,22 +95,40 @@ for folder, src in sd_paths:
     else: warn(f"No mkdir() found for '{folder}/' - fresh SD cards may fail to write!")
 
 # 5. Version strings, SMDH icon, Old-3DS .rsf & speedup safety
-v1_hits = []
+stale_ver_hits = []
 for p in glob.glob(os.path.join(ROOT, "src/**/*.*"), recursive=True):
     txt = open(p, encoding="utf-8", errors="replace").read()
     for i, line in enumerate(txt.splitlines(), 1):
-        if re.search(r'\bV1\.0\b', line):
-            v1_hits.append(f"{os.path.relpath(p, ROOT)}:{i}")
-if not v1_hits: ok("Zero stray 'V1.0' strings in src/")
-else: warn(f"Leftover V1.0 references: {v1_hits}")
+        if re.search(r'\bV1\.0\b|\b[Vv]2\.0\b', line):
+            stale_ver_hits.append(f"{os.path.relpath(p, ROOT)}:{i}")
+if not stale_ver_hits: ok("Zero stray 'V1.0' / 'V2.0' strings in src/")
+else: warn(f"Leftover V1.0/V2.0 references: {stale_ver_hits}")
 
 if os.path.exists(os.path.join(ROOT, "icon.png")): ok("SMDH icon.png present")
 else: warn("icon.png missing for .3dsx SMDH banner")
 
-rsf = rd("pinrogue.rsf")
+rsf = rd("meta/pinrogue.rsf") or rd("pinrogue.rsf")
 if rsf:
-    if "64MB" in rsf: ok("pinrogue.rsf SystemMode is Old-3DS safe (64MB)")
-    else: warn("pinrogue.rsf found, but '64MB' SystemMode not detected")
+    if "SystemMode: 64MB" in rsf and "Priority: 16" in rsf and "1ff50000-1ff57fff" in rsf and "1ff70000-1ff77fff" in rsf:
+        ok("meta/pinrogue.rsf verified (64MB, Priority: 16, DSP IORegisterMapping)")
+    else:
+        fail("meta/pinrogue.rsf missing required 64MB / Priority: 16 / DSP IO mappings")
+else:
+    warn("meta/pinrogue.rsf not found")
+
+comment_hits = []
+str_re = re.compile(r'"(?:\\.|[^"\\])*"|' + r"'(?:\\.|[^'\\])*'")
+for p in sorted(glob.glob(os.path.join(ROOT, "src/**/*.*"), recursive=True)):
+    if not p.endswith((".h", ".cpp", ".inc")):
+        continue
+    for i, ln in enumerate(open(p, encoding="utf-8", errors="replace").read().splitlines(), 1):
+        stripped = str_re.sub('""', ln)
+        if "//" in stripped or "/*" in stripped:
+            comment_hits.append(f"{os.path.relpath(p, ROOT)}:{i}")
+if not comment_hits:
+    ok("src/ is 100% comment-free")
+else:
+    fail(f"Comments found in src/ ({len(comment_hits)}): {comment_hits[:6]}")
 if "osSetSpeedupEnable" in all_src: warn("osSetSpeedupEnable found - test 268 MHz Old 3DS perf")
 else: ok("No New-3DS-only CPU clock locks in src/")
 

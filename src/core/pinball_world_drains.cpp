@@ -90,8 +90,9 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                 if (hole.kind == data::HoleKind::Multiball && inPlayfieldBallCount() <= 1) {
                     if (lockedBalls_ == 0) {
                         lockedBalls_ = 1;
+                        const BallType lockedType = bs.type;
                         destroyBallSlot(i);
-                        if (!hasBallInShooter()) spawnBallInShooter(BallType::Silver);
+                        if (!hasBallInShooter()) spawnBallInShooter(lockedType);
                         lightShow_.triggerFlash(LedColor::Violet, 0.38f);
                         bus.push({EventType::HoleEjected, hole.posPx.x, hole.posPx.y, 1.1f,
                                   1, static_cast<uint8_t>(hole.kind)});
@@ -106,16 +107,23 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                         bs.trapSec = 0.0f;
                         bs.body->SetEnabled(true);
                         bs.body->SetAwake(true);
+                        const BallType mbType = bs.type;
                         bs.body->SetLinearVelocity(b2Vec2(hole.ejectVxMps, hole.ejectVyMps));
-                        if (activeBallCount() < cfg::kMaxBalls) {
-                            const float elen = std::max(0.1f, std::hypot(hole.ejectVxMps, hole.ejectVyMps));
-                            const float sx = std::max(26.0f, std::min(212.0f, hole.posPx.x + (hole.ejectVxMps / elen) * 20.0f));
-                            const float sy = std::max(44.0f, std::min(table_->funnelTopYPx - 46.0f, hole.posPx.y + (hole.ejectVyMps / elen) * 20.0f));
-                            spawnPlayfieldBall(sx, sy, -3.4f, 9.6f, BallType::Volt, false);
-                        }
-                        if (activeBallCount() < cfg::kMaxBalls) {
-                            spawnPlayfieldBall(table_->kickoutSpawnPx.x, table_->kickoutSpawnPx.y,
-                                               2.6f, 7.8f, BallType::Volt, false);
+                        const float elen = std::max(0.1f, std::hypot(hole.ejectVxMps, hole.ejectVyMps));
+                        const float sx0 = std::max(26.0f, std::min(212.0f, hole.posPx.x + (hole.ejectVxMps / elen) * 20.0f));
+                        const float sy0 = std::max(44.0f, std::min(table_->funnelTopYPx - 46.0f, hole.posPx.y + (hole.ejectVyMps / elen) * 20.0f));
+                        const float kx = table_->kickoutSpawnPx.x;
+                        const float ky = table_->kickoutSpawnPx.y;
+                        const float extraPos[4][4] = {
+                            { sx0, sy0, -3.4f, 9.6f },
+                            { kx, ky, 2.6f, 7.8f },
+                            { std::max(30.0f, kx - 22.0f), ky + 14.0f, -4.6f, 6.2f },
+                            { std::min(208.0f, kx + 22.0f), ky + 14.0f, 4.6f, 6.2f }
+                        };
+                        const int extraTotal = std::max(2, std::min(4, multiballExtraCount_));
+                        for (int ex = 0; ex < extraTotal && activeBallCount() < cfg::kMaxBalls; ++ex) {
+                            spawnPlayfieldBall(extraPos[ex][0], extraPos[ex][1],
+                                               extraPos[ex][2], extraPos[ex][3], mbType, false);
                         }
                         lightShow_.triggerFlash(LedColor::Violet, 0.55f);
                         bus.push({EventType::HoleEjected, hole.posPx.x, hole.posPx.y, 1.3f,
@@ -134,8 +142,18 @@ void PinballWorld::updateHolesAndDrains(float dtSec, EventBus& bus, Rng& rng) {
                 bs.trapSec = 0.0f;
                 bs.body->SetEnabled(true);
                 bs.body->SetAwake(true);
-                bs.body->SetLinearVelocity(b2Vec2(hole.ejectVxMps + rng.rangeFloat(-0.30f, 0.30f),
-                                                  hole.ejectVyMps + rng.rangeFloat(-0.20f, 0.20f)));
+                if (hole.kind == data::HoleKind::Warp) {
+                    const float wx = table_->centerlineX;
+                    const float wy = std::max(60.0f, table_->funnelTopYPx - 94.0f);
+                    const float ejVx = ((hole.posPx.x < table_->centerlineX) ? 2.6f : -2.6f) + rng.rangeFloat(-0.30f, 0.30f);
+                    bs.body->SetTransform(b2Vec2(cfg::pxToM(wx), cfg::pxToM(wy)), 0.0f);
+                    bs.body->SetLinearVelocity(b2Vec2(ejVx, -5.5f));
+                    ballSnaps_[i].trailCount = 0;
+                    lightShow_.triggerFlash(LedColor::Cyan, 0.32f);
+                } else {
+                    bs.body->SetLinearVelocity(b2Vec2(hole.ejectVxMps + rng.rangeFloat(-0.30f, 0.30f),
+                                                      hole.ejectVyMps + rng.rangeFloat(-0.20f, 0.20f)));
+                }
                 bus.push({EventType::HoleEjected, hole.posPx.x, hole.posPx.y, 1.0f,
                           0, static_cast<uint8_t>(hole.kind)});
             }

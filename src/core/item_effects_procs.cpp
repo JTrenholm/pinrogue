@@ -46,9 +46,12 @@ bool findNearestMinionPos(const ItemActionContext& ctx, float srcX, float srcY, 
 
 void fireRelicTriggers(data::TriggerKind trig, float srcX, float srcY, ItemActionContext& ctx) {
     const int baseProcMult = (ctx.swarmCount >= 4) ? 2 : 1;
+    const int bumperOverdriveMult = (trig == data::TriggerKind::OnBumper && ctx.overdriveBoardTimer > 0.0f) ? 2 : 1;
     for (int i = 0; i < ctx.run.relicCount; ++i) {
         const auto* d = data::findItemById(ctx.run.relicIds[i]);
         if (!d) continue;
+        const float mk2 = (ctx.slot && isRelicUpgraded(*ctx.slot, i)) ? 1.50f : 1.0f;
+        const float scale = mk2 * static_cast<float>(baseProcMult);
         const int procMult = (ctx.slot && isRelicUpgraded(*ctx.slot, i)) ? ((baseProcMult * 3 + 1) / 2) : baseProcMult;
         if (trig == data::TriggerKind::OnDrain && d->id == 172) {
             ctx.run.coins = std::max<int32_t>(0, ctx.run.coins - 2);
@@ -63,7 +66,7 @@ void fireRelicTriggers(data::TriggerKind trig, float srcX, float srcY, ItemActio
                 break;
             case data::EffectOp::BumperChainArc:
                 if (findNearestMinionPos(ctx, srcX, srcY, tx, ty)) {
-                    ctx.boss.shockNearestMinion(14 * procMult, srcX, srcY, ctx.bus, ctx.bossAccum);
+                    ctx.boss.shockNearestMinion(14 * procMult * bumperOverdriveMult, srcX, srcY, ctx.bus, ctx.bossAccum);
                     fired = true; fxTag = 1u;
                 }
                 break;
@@ -85,12 +88,12 @@ void fireRelicTriggers(data::TriggerKind trig, float srcX, float srcY, ItemActio
                 break;
             case data::EffectOp::ProcBonusDmg:
                 if (trig == data::TriggerKind::OnFlipper && d->id == 106) {
-                    if (findNearestMinionPos(ctx, srcX, srcY, tx, ty)) {
+                    if (!ctx.fromBallFlipperHit && findNearestMinionPos(ctx, srcX, srcY, tx, ty)) {
                         ctx.boss.shockNearestMinion(static_cast<int>(d->valueA) * procMult, srcX, srcY, ctx.bus, ctx.bossAccum);
                         fired = true; fxTag = 1u;
                     }
                 } else if (findCombatTarget(ctx, srcX, srcY, tx, ty)) {
-                    ctx.dealBossOrMinionDmg(static_cast<int>(d->valueA) * procMult, tx, ty, 0x1u);
+                    ctx.dealBossOrMinionDmg(static_cast<int>(d->valueA) * procMult * bumperOverdriveMult, tx, ty, 0x1u);
                     fired = true;
                     fxTag = (d->archetype == data::Archetype::Volt) ? 1u
                           : ((d->rarity == data::ItemRarity::Cursed) ? 3u : 2u);
@@ -161,6 +164,102 @@ void fireRelicTriggers(data::TriggerKind trig, float srcX, float srcY, ItemActio
                     fired = true;
                 }
                 break;
+            case data::EffectOp::VoltBumpers: {
+                const int dmg = std::max(1, static_cast<int>(std::lround(d->valueA * scale))) * bumperOverdriveMult;
+                ctx.addCharge(d->valueB * 0.01f * scale);
+                if (findNearestMinionPos(ctx, srcX, srcY, tx, ty)) {
+                    ctx.boss.shockNearestMinion(dmg, srcX, srcY, ctx.bus, ctx.bossAccum);
+                } else if (ctx.isEncounterOrBoss && ctx.boss.hasActiveBossHull()) {
+                    tx = ctx.boss.xPx();
+                    ty = ctx.boss.yPx();
+                    ctx.dealBossOrMinionDmg(dmg, tx, ty, 0x1u);
+                } else {
+                    tx = srcX;
+                    ty = std::max(36.0f, srcY - 24.0f);
+                }
+                fired = true;
+                fxTag = 1u;
+                break;
+            }
+            case data::EffectOp::MidasBumpers:
+                if (ctx.rng.chance(d->valueA * 0.01f)) {
+                    ctx.addCoinsScaled(std::max(1, static_cast<int>(std::lround(d->valueB * scale))));
+                    fired = true;
+                    fxTag = 4u;
+                }
+                break;
+            case data::EffectOp::VampireFlippers:
+                if (ctx.fromBallFlipperHit && ctx.isEncounterOrBoss && ctx.boss.isActive()) {
+                    ++ctx.vampireFlipperHits;
+                    if (ctx.vampireFlipperHits >= static_cast<int>(d->valueA)) {
+                        ctx.vampireFlipperHits = 0;
+                        if (!ctx.vampireHealUsedFloor && ctx.run.bossHullHearts < ctx.stats.maxHullHearts) {
+                            ctx.vampireHealUsedFloor = true;
+                            ctx.run.bossHullHearts += 1;
+                            ctx.setStatusFmt("VAMPIRE FLIPPERS: +1 HULL!");
+                        } else {
+                            const int dmg = std::max(1, static_cast<int>(std::lround(d->valueB * scale)));
+                            findCombatTarget(ctx, srcX, srcY, tx, ty);
+                            ctx.dealBossOrMinionDmg(dmg, tx, ty, 0x4u);
+                            ctx.setStatusFmt("VAMPIRE BITE! %d DMG", dmg);
+                        }
+                        fired = true;
+                        fxTag = 3u;
+                    }
+                }
+                break;
+            case data::EffectOp::IgnitionFlippers:
+                if (ctx.fromBallFlipperHit) {
+                    ctx.ignitionTimer = std::max(ctx.ignitionTimer, d->valueA * mk2);
+                    ctx.ignitionBonusPct = std::max(ctx.ignitionBonusPct, d->valueB * mk2);
+                    fired = true;
+                    fxTag = 5u;
+                }
+                break;
+            case data::EffectOp::RicochetRails: {
+                int bestIdx = -1;
+                float bestD2 = 1e9f;
+                for (int b = 0; b < ctx.world.maxBalls(); ++b) {
+                    const BallSnapshot& bs = ctx.world.ball(b);
+                    if (!bs.active || !bs.inPlayfield || bs.captured || bs.onRail || bs.rescuing) continue;
+                    const float dx = bs.xPx - srcX, dy = bs.yPx - srcY;
+                    const float d2 = dx * dx + dy * dy;
+                    if (d2 < bestD2) { bestD2 = d2; bestIdx = b; }
+                }
+                if (bestIdx >= 0) {
+                    const BallSnapshot& bs = ctx.world.ball(bestIdx);
+                    const float boost = 1.0f + d->valueA * 0.01f * mk2;
+                    ctx.world.launchBallVelocity(bestIdx, cfg::pxToM(bs.vxPx) * boost, cfg::pxToM(bs.vyPx) * boost);
+                }
+                ctx.world.addCombo(std::max(1, static_cast<int>(std::lround(2.0f * mk2))), 4.5f);
+                const int dmg = std::max(1, static_cast<int>(std::lround(d->valueB * scale)));
+                if (findCombatTarget(ctx, srcX, srcY, tx, ty)) {
+                    ctx.dealBossOrMinionDmg(dmg, tx, ty, 0x2u);
+                } else {
+                    ctx.addXpScaled(8);
+                }
+                fired = true;
+                fxTag = 2u;
+                break;
+            }
+            case data::EffectOp::GravityRails: {
+                ctx.floatTimer = std::max(ctx.floatTimer, d->valueA * mk2);
+                if (ctx.gravityRailsCd <= 0.0f && ctx.world.activeBallCount() < cfg::kMaxBalls) {
+                    const int spawnCount = (mk2 > 1.1f) ? 2 : 1;
+                    for (int k = 0; k < spawnCount && ctx.world.activeBallCount() < cfg::kMaxBalls; ++k) {
+                        const float side = ((k & 1) == 0) ? 1.0f : -1.0f;
+                        const float sx = std::max(26.0f, std::min(212.0f, srcX + side * 10.0f));
+                        const float sy = std::max(46.0f, std::min(ctx.world.table().funnelTopYPx - 60.0f, srcY - 6.0f));
+                        ctx.world.spawnPlayfieldBall(sx, sy, side * 2.4f, -4.6f, BallType::Mini, false);
+                    }
+                    ctx.gravityRailsCd = d->valueB;
+                }
+                fired = true;
+                fxTag = 6u;
+                break;
+            }
+            case data::EffectOp::PlasmaKickback:
+                break;
             default: break;
         }
         if (fired) {
@@ -178,6 +277,30 @@ void fireRelicTriggers(data::TriggerKind trig, float srcX, float srcY, ItemActio
                               static_cast<uint8_t>(data::TablePieceKind::BloodAltar), tx, ty});
             }
         }
+    }
+}
+
+void fireKickbackRelics(float srcX, float srcY, ItemActionContext& ctx) {
+    const int baseProcMult = (ctx.swarmCount >= 4) ? 2 : 1;
+    for (int i = 0; i < ctx.run.relicCount; ++i) {
+        const auto* d = data::findItemById(ctx.run.relicIds[i]);
+        if (!d || d->op != data::EffectOp::PlasmaKickback) continue;
+        const float mk2 = (ctx.slot && isRelicUpgraded(*ctx.slot, i)) ? 1.50f : 1.0f;
+        const float scale = mk2 * static_cast<float>(baseProcMult);
+        const int dmg = std::max(1, static_cast<int>(std::lround(d->valueA * scale)));
+        ctx.addCharge(d->valueB * 0.01f * scale);
+        float tx = 119.0f, ty = 150.0f;
+        if (ctx.isEncounterOrBoss && ctx.boss.isActive()) {
+            if (ctx.boss.hasActiveBossHull()) {
+                tx = ctx.boss.xPx();
+                ty = ctx.boss.yPx();
+                ctx.dealBossOrMinionDmg(dmg, tx, ty, 0x1u);
+            } else {
+                ctx.boss.executeAllMinions(0, ctx.bus, ctx.bossAccum);
+            }
+        }
+        ctx.setStatusFmt("PLASMA KICKBACK! %d DMG", dmg);
+        ctx.bus.push({EventType::RelicProc, srcX, srcY, 1.35f, static_cast<int>(d->id), 7u, tx, ty});
     }
 }
 

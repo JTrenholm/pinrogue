@@ -58,6 +58,7 @@ struct UserSettings {
     uint8_t defaultCameraMode = 0;
     FlipperMap flipperMap = FlipperMap::ShoulderButtons;
     NudgeSens nudgeSens = NudgeSens::Medium;
+    bool stereo3dEnabled = false;
 };
 
 struct ActiveRunSave {
@@ -170,6 +171,21 @@ struct SaveSlot {
     uint8_t reservedFuture[64]{};
 
     ActiveRunSave run{};
+
+    struct alignas(8) V3Ext {
+        uint16_t unlockedPalettesMask = 0x1u;
+        uint16_t unlockedFlippersMask = 0x1u;
+        uint16_t unlockedBumpersMask = 0x1u;
+        uint16_t unlockedTrailsMask = 0x1u;
+        uint8_t equippedPaletteId = 0u;
+        uint8_t equippedFlipperId = 0u;
+        uint8_t equippedBumperId = 0u;
+        uint8_t equippedTrailId = 0u;
+        uint8_t stereo3dEnabled = 0u;
+        uint8_t v3Flags = 0u;
+        uint16_t dailyGoalsCleared = 0u;
+        uint8_t reservedV3[16]{};
+    } v3{};
 };
 
 UserSettings defaultSettings();

@@ -44,16 +44,6 @@ u32 colorForArchetype(data::Archetype arch) {
     }
 }
 
-const char* archShort(data::Archetype arch) {
-    switch (arch) {
-        case data::Archetype::Volt:    return "VOLT";
-        case data::Archetype::Swarm:   return "SWARM";
-        case data::Archetype::Kinetic: return "KINETIC";
-        case data::Archetype::Greed:   return "GREED";
-        default:                       return "CORE";
-    }
-}
-
 const char* pieceLabel(data::TablePieceKind kind) {
     if (kind == data::TablePieceKind::None) return "EMPTY";
     if (const auto* d = data::findItemByPieceKind(kind)) return d->cardTag;
@@ -76,48 +66,15 @@ void drawFocusOutline(const GfxEngine& gfx, float x, float y, float w, float h, 
     gfx.drawRectSolid(x + w,    y,        2.0f,     h,    depth, c);
 }
 
-bool hasDedicatedCardSprite(const data::ItemDef& def, size_t& outSpriteIdx) {
-    switch (def.id) {
-        case 1: outSpriteIdx = sprites_card_volt_idx; return true;
-        case 2: outSpriteIdx = sprites_card_split_idx; return true;
-        case 3: outSpriteIdx = sprites_card_magnet_idx; return true;
-        case 4: outSpriteIdx = sprites_card_overclock_idx; return true;
-        case 5: outSpriteIdx = sprites_card_aegis_idx; return true;
-        case 6: outSpriteIdx = sprites_card_gold_burst_idx; return true;
-        case 7: outSpriteIdx = sprites_card_nova_idx; return true;
-        case 8: outSpriteIdx = sprites_card_turret_idx; return true;
-        case 9: outSpriteIdx = sprites_card_cursed_pact_idx; return true;
-        default: return false;
-    }
-}
-
 size_t itemIconSpriteForDef(const data::ItemDef& def) {
     switch (def.id) {
-        case 1:  return sprites_item_arc_relay_idx;
-        case 2:  return sprites_item_twin_prism_idx;
-        case 3:  return sprites_item_magnet_coil_idx;
-        case 4:  return sprites_item_overclock_idx;
-        case 5:  return sprites_item_shield_cell_idx;
-        case 6:  return sprites_item_lucky_chip_idx;
-        case 7:  return sprites_item_nitro_plunger_idx;
-        case 8:  return sprites_helper_turret_idx;
-        case 9:  return sprites_item_blood_chalice_idx;
         case 10: return sprites_piece_tesla_idx;
         case 11: return sprites_piece_booster_idx;
         case 12: return sprites_piece_spinner_idx;
         case 13: return sprites_piece_sawblade_idx;
         case 14: return sprites_piece_grav_well_idx;
         case 15: return sprites_piece_coin_mint_idx;
-        case 20: return sprites_item_lead_core_idx;
-        case 21: return sprites_item_glass_flipper_idx;
-        case 22: return sprites_item_debt_ledger_idx;
-        case 30: return sprites_item_phoenix_core_idx;
-        case 31: return sprites_item_last_stand_idx;
-        case 32: return sprites_item_arc_relay_idx;
-        case 33: return sprites_item_coin_mint_idx;
-        case 34: return sprites_item_shatter_core_idx;
-        case 35: return sprites_helper_turret_idx;
-        default: return sprites_item_magnet_coil_idx;
+        default: return sprites_icon_legendary_idx;
     }
 }
 
@@ -140,8 +97,7 @@ void drawItemIcon(const GfxEngine& gfx, const data::ItemDef& def, float cx, floa
         gfx.drawContentSpriteCentered(static_cast<size_t>(def.contentIconIdx), cx, cy, depth, sc, sc);
         return;
     }
-    size_t sprIdx = 0;
-    if (!hasDedicatedCardSprite(def, sprIdx)) sprIdx = itemIconSpriteForDef(def);
+    const size_t sprIdx = itemIconSpriteForDef(def);
     float w = 24.0f, h = 24.0f;
     gfx.getSpriteSize(sprIdx, w, h);
     const float sc = std::min(maxBoxPx / std::max(1.0f, w), maxBoxPx / std::max(1.0f, h));
@@ -151,17 +107,6 @@ void drawItemIcon(const GfxEngine& gfx, const data::ItemDef& def, float cx, floa
 void drawCardArt(const GfxEngine& gfx, const data::ItemDef& def, float cx, float cy,
                  float scale, float angleRad, float depth, bool ready, bool isFocused) {
     const u32 archCol = frameTintForDef(def);
-    size_t cardSpr = 0;
-    if (def.contentIconIdx < 0 && hasDedicatedCardSprite(def, cardSpr)) {
-        if (isFocused) {
-            gfx.drawSpriteCentered(cardSpr, cx, cy, depth - 0.005f,
-                                   scale * 1.07f, scale * 1.07f, angleRad,
-                                   ready ? pal::kGoldHi : archCol, 1.0f);
-        }
-        gfx.drawSpriteCentered(cardSpr, cx, cy, depth, scale, scale, angleRad,
-                               ready ? 0xFFFFFFFFu : pal::kBgDeep, ready ? 0.0f : 0.48f);
-        return;
-    }
     const size_t frameIdx = cardFrameForDef(def);
     if (isFocused) {
         gfx.drawContentSpriteCentered(frameIdx, cx, cy, depth - 0.005f,
@@ -247,31 +192,21 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
         const data::ItemDef* def = data::findItemById(off.itemId);
         if (!def) continue;
         const u32 archCol = colorForArchetype(def->archetype);
-        const float boxPx = compact ? 26.0f : 34.0f;
-        drawItemIcon(gfx, *def, cx, b.y + (compact ? 19.0f : 26.0f), boxPx, 0.55f);
-        if (!off.sold && def->archetype != data::Archetype::None) {
-            const auto synNow = state.synergies();
-            const int curArch = (def->archetype == data::Archetype::Kinetic) ? synNow.kinetic
-                              : ((def->archetype == data::Archetype::Swarm) ? synNow.swarm
-                              : ((def->archetype == data::Archetype::Volt) ? synNow.volt : synNow.greed));
-            if (curArch == 1 || curArch == 3) {
-                const bool hit4 = (curArch == 3);
-                const float pw = compact ? 26.0f : 30.0f;
-                const float px = b.x + b.w - pw - 5.0f;
-                const float py = b.y + 5.0f;
-                gfx.drawRectSolid(px - 1.0f, py - 1.0f, pw + 2.0f, 12.0f, 0.71f, pal::kBgDeep);
-                gfx.drawRectSolid(px, py, pw, 10.0f, 0.72f, hit4 ? pal::kGoldHi : pal::kCyanBright);
-                drawFittedText(font, hit4 ? "4PC" : "2PC", px + pw * 0.5f, py + 1.0f, pw - 4.0f, 1,
-                               pal::kBgDeep, TextAlign::Center, 0.76f);
-            }
-        }
-        font.draw(def->cardTag, cx, b.y + (compact ? 37.0f : 49.0f), 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
-        font.draw(archShort(def->archetype), cx, b.y + (compact ? 48.0f : 62.0f), 1, archCol, TextAlign::Center, 0.85f);
-        font.draw((def->kind == data::ItemKind::TablePiece) ? "SOCKET"
+        const float boxPx = compact ? 24.0f : 32.0f;
+        drawItemIcon(gfx, *def, cx, b.y + (compact ? 16.0f : 23.0f), boxPx, 0.55f);
+        const char* fullArch = (def->archetype == data::Archetype::Kinetic) ? "KINETIC"
+                             : ((def->archetype == data::Archetype::Swarm) ? "SWARM"
+                             : ((def->archetype == data::Archetype::Volt) ? "VOLT"
+                             : ((def->archetype == data::Archetype::Greed) ? "GREED" : "CORE")));
+        drawWrappedCenteredText(font, def->name, cx, b.y + (compact ? 31.0f : 42.0f), b.w - 8.0f,
+                                9.0f, pal::kWhiteHi, 0.85f, 2);
+        drawFittedText(font, fullArch, cx, b.y + (compact ? 52.0f : 63.0f), b.w - 8.0f, 1,
+                       archCol, TextAlign::Center, 0.85f);
+        font.draw((def->kind == data::ItemKind::TablePiece) ? "PIECE"
                 : ((def->kind == data::ItemKind::ActiveCard) ? "CARD" : "RELIC"),
-                  cx, b.y + (compact ? 59.0f : 74.0f), 1, pal::kSteelLight, TextAlign::Center, 0.85f);
+                  cx, b.y + (compact ? 62.0f : 74.0f), 1, pal::kSteelLight, TextAlign::Center, 0.85f);
 
-        const float priceY = b.y + (compact ? 73.0f : 90.0f);
+        const float priceY = b.y + (compact ? 74.0f : 88.0f);
         if (off.sold) {
             font.draw("OWNED", cx, priceY, 1, pal::kCyanBright, TextAlign::Center, 0.85f);
         } else if (isFree || off.cost == 0) {
@@ -295,7 +230,11 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
         drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 156.0f, 292.0f, 64.0f, 6, 0.48f);
         if (focusDef) {
             char nameBuf[48]{};
-            std::snprintf(nameBuf, sizeof(nameBuf), "%s  (%s)", focusDef->name, archShort(focusDef->archetype));
+            const char* aFull = (focusDef->archetype == data::Archetype::Kinetic) ? "KINETIC"
+                              : ((focusDef->archetype == data::Archetype::Swarm) ? "SWARM"
+                              : ((focusDef->archetype == data::Archetype::Volt) ? "VOLT"
+                              : ((focusDef->archetype == data::Archetype::Greed) ? "GREED" : "CORE")));
+            std::snprintf(nameBuf, sizeof(nameBuf), "%s (%s)", focusDef->name, aFull);
             drawFittedText(font, nameBuf, 160.0f, 165.0f, 280.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
             drawFittedText(font, focusDef->shortDesc, 160.0f, 182.0f, 280.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.85f);
             font.draw("D-PAD: BROWSE   A: CONFIRM", 160.0f, 202.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
@@ -313,13 +252,12 @@ void DeckUi::drawOffersScreen(const GfxEngine& gfx, const PixelFont& font,
         }
     } else {
 
-        gfx.drawRectSolid(10.0f, 135.0f, 300.0f, 17.0f, 0.46f, pal::kBgDeep);
+        gfx.drawRectSolid(10.0f, 135.0f, 300.0f, 20.0f, 0.46f, pal::kBgDeep);
         if (focusDef) {
-            char prevBuf[64]{};
-            std::snprintf(prevBuf, sizeof(prevBuf), "%s: %s", focusDef->cardTag, focusDef->shortDesc);
-            drawFittedText(font, prevBuf, 160.0f, 140.0f, 292.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+            drawFittedText(font, focusDef->name, 160.0f, 136.0f, 292.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+            drawFittedText(font, focusDef->shortDesc, 160.0f, 146.0f, 292.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
         } else {
-            drawFittedText(font, state.statusLine(), 160.0f, 140.0f, 292.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
+            drawFittedText(font, state.statusLine(), 160.0f, 141.0f, 292.0f, 1, pal::kAmber, TextAlign::Center, 0.85f);
         }
     }
 }
@@ -467,14 +405,14 @@ void DeckUi::drawBoardOverviewScreen(const GfxEngine& gfx, const PixelFont& font
     const char* objTitle = "FLOOR BOSS BATTLE";
     const char* objDesc  = "3 PREP BALLS -> FIGHT BOSS";
     if (enc == data::FloorEncounterKind::SurvivalGauntlet) {
-        objTitle = "SURVIVAL GAUNTLET";
-        objDesc  = "SURVIVE 45S VS MINIONS & ORBS";
+        objTitle = "DREAD GAUNTLET";
+        objDesc  = "SURVIVE 45S - HIT COIN RINGS -4S";
     } else if (enc == data::FloorEncounterKind::VaultHeist) {
-        objTitle = "VAULT HEIST";
-        objDesc  = "HIT RAMPS, DROPS & BUMPERS";
+        objTitle = "CRACK THE LOCK";
+        objDesc  = "HIT LOCK PINS 1 -> 2 -> 3";
     } else if (enc == data::FloorEncounterKind::MinionSiege) {
-        objTitle = "MINION SIEGE";
-        objDesc  = "CLEAR ALL MINION WAVES";
+        objTitle = "SWARM GALLERY";
+        objDesc  = "CLEAR MINIONS & BOUNTY TARGETS";
     } else if (r.floorNum >= 20 && (r.floorNum % 20) == 0) {
         objTitle = "FINAL BOSS - FLOOR 20!";
         objDesc  = "3 PREP BALLS -> COSMIC BOSS";
@@ -489,8 +427,8 @@ void DeckUi::drawBoardOverviewScreen(const GfxEngine& gfx, const PixelFont& font
     gfx.drawRectSolid(14.0f, 148.0f, 292.0f, 26.0f, 0.44f, pal::kBgDeep);
     drawFittedText(font, "SURVIVE PREP: SPARE=+HULL/+15%DMG/+C", 160.0f, 152.0f, 286.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
     const bool pKnown = state.isCurrentBiomePortalDiscovered();
-    drawFittedText(font, pKnown ? "2 RAMPS+DROP: SECRET PORTAL (1/FLR)" : "SECRET PORTAL: ??? (UNDISCOVERED)",
-                   160.0f, 163.0f, 286.0f, 1, pKnown ? pal::kCyanHi : pal::kSteelMid, TextAlign::Center, 0.85f);
+    drawFittedText(font, pKnown ? "2 RAMPS+DROP: SECRET PORTAL (1/FLOOR)" : "SECRET PORTAL: ??? (UNDISCOVERED)",
+                   160.0f, 163.0f, 296.0f, 1, pKnown ? pal::kCyanHi : pal::kSteelMid, TextAlign::Center, 0.85f);
 
     const char* goLbl = state.isForgeActive() ? "A: FORGE BENCH"
                       : (state.isRelocatingSockets() ? "A: MOVE PIECES" : "A: START FLOOR");
@@ -515,35 +453,59 @@ void DeckUi::drawSummaryScreen(const GfxEngine& gfx, const PixelFont& font,
     (void)totalBosses;
     const auto& bdef = data::getStarterBallDef(static_cast<data::StarterBallId>(r.starterBallId));
     const bool isWin = (r.bossHullHearts > 0 && r.floorNum >= 20);
-    const char* titleTxt = isWin ? "CAMPAIGN VICTORY!"
-                         : (state.isDailyMode() ? "DAILY RUN RECAP"
+    const bool dailyWon = state.isDailyMode() && state.dailyGoalWon();
+    const char* titleTxt = state.isDailyMode() ? (dailyWon ? "DAILY GOAL COMPLETE!" : "DAILY GOAL FAILED")
+                         : (isWin ? "CAMPAIGN VICTORY!"
                          : (state.isSeededMode() ? "SEEDED RUN RECAP" : "RUN RECAP CARD"));
-    font.draw(titleTxt, 160.0f, 11.0f, 1, isWin ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
+    font.draw(titleTxt, 160.0f, 11.0f, 1, (isWin || dailyWon) ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Center, 0.85f);
     char floorBuf[52]{};
-    std::snprintf(floorBuf, sizeof(floorBuf), "FLR %d  BOSS:%d  BALL:%s",
-                  static_cast<int>(r.floorNum), runBosses, bdef.name);
+    if (state.isDailyMode()) {
+        std::snprintf(floorBuf, sizeof(floorBuf), "%s  %s", state.dailySpec().title, bdef.name);
+    } else {
+        std::snprintf(floorBuf, sizeof(floorBuf), "FLOOR %d  BOSSES:%d  %s",
+                      static_cast<int>(r.floorNum), runBosses, bdef.name);
+    }
     drawFittedText(font, floorBuf, 160.0f, 24.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
 
     drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 38.0f, 292.0f, 138.0f, 8, 0.45f);
-    font.drawf(24.0f, 48.0f,  1, pal::kWhiteHi,   TextAlign::Left, 0.85f, "BOSS DMG: %d", static_cast<int>(r.runBossDamage));
-    font.drawf(24.0f, 63.0f,  1, pal::kCyanHi,    TextAlign::Left, 0.85f, "BUMPERS : %d", static_cast<int>(r.runBumpersHit));
-    font.drawf(24.0f, 78.0f,  1, pal::kAmber,     TextAlign::Left, 0.85f, "MAX CMBO: %dX", static_cast<int>(r.runMaxCombo));
-    font.drawf(24.0f, 93.0f,  1, pal::kVioletHi,  TextAlign::Left, 0.85f, "MINIONS : %d", static_cast<int>(r.runMinionsKilled));
-    font.drawf(24.0f, 108.0f, 1, pal::kCyanHi,    TextAlign::Left, 0.85f, "RAMPS   : %d", static_cast<int>(r.runRampsCleared));
-    font.drawf(24.0f, 123.0f, 1, pal::kGoldHi,    TextAlign::Left, 0.85f, "ITEMS:%d  DIV:%d", itemsCollected, static_cast<int>(r.runDivesUsed));
-    char legBuf[36]{};
-    std::snprintf(legBuf, sizeof(legBuf), "LEG:%d (+%d RUN)", leg, static_cast<int>(r.runLegendEarned));
-    drawFittedText(font, legBuf, 24.0f, 142.0f, 178.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
-    char modeNote[32]{};
-    std::snprintf(modeNote, sizeof(modeNote), "SOCK:%d  RELIC:%d", mounted, static_cast<int>(r.relicCount));
-    drawFittedText(font, modeNote, 24.0f, 156.0f, 178.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
+    if (state.isDailyMode()) {
+        font.drawf(24.0f, 48.0f, 1, dailyWon ? pal::kGoldHi : pal::kCrimsonHi, TextAlign::Left, 0.85f,
+                   "PROGRESS: %d / %d", state.dailyGoalProgress(), state.dailyGoalTarget());
+        font.drawf(24.0f, 65.0f, 1, pal::kCyanHi, TextAlign::Left, 0.85f,
+                   "STREAK  : %d DAY%s", state.dailyStreakSnap(), (state.dailyStreakSnap() == 1) ? "" : "S");
+        font.drawf(24.0f, 82.0f, 1, pal::kAmber, TextAlign::Left, 0.85f,
+                   "BEST CMB: %dX", static_cast<int>(r.runMaxCombo));
+        font.drawf(24.0f, 99.0f, 1, pal::kWhiteHi, TextAlign::Left, 0.85f,
+                   "BOSS DMG: %d", static_cast<int>(r.runBossDamage));
+        font.drawf(24.0f, 116.0f, 1, pal::kVioletHi, TextAlign::Left, 0.85f,
+                   "MINIONS : %d", static_cast<int>(r.runMinionsKilled));
+        if (state.dailyRewardJustEarned()) {
+            drawFittedText(font, "+5 TOKENS EARNED!", 24.0f, 136.0f, 154.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
+        }
+        char legBuf[36]{};
+        std::snprintf(legBuf, sizeof(legBuf), "TOKENS:%d (+%d)", leg, static_cast<int>(r.runLegendEarned));
+        drawFittedText(font, legBuf, 24.0f, 153.0f, 154.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
+    } else {
+        font.drawf(24.0f, 48.0f,  1, pal::kWhiteHi,   TextAlign::Left, 0.85f, "BOSS DMG: %d", static_cast<int>(r.runBossDamage));
+        font.drawf(24.0f, 63.0f,  1, pal::kCyanHi,    TextAlign::Left, 0.85f, "BUMPERS : %d", static_cast<int>(r.runBumpersHit));
+        font.drawf(24.0f, 78.0f,  1, pal::kAmber,     TextAlign::Left, 0.85f, "BEST CMB: %dX", static_cast<int>(r.runMaxCombo));
+        font.drawf(24.0f, 93.0f,  1, pal::kVioletHi,  TextAlign::Left, 0.85f, "MINIONS : %d", static_cast<int>(r.runMinionsKilled));
+        font.drawf(24.0f, 108.0f, 1, pal::kCyanHi,    TextAlign::Left, 0.85f, "RAMPS   : %d", static_cast<int>(r.runRampsCleared));
+        font.drawf(24.0f, 123.0f, 1, pal::kGoldHi,    TextAlign::Left, 0.85f, "ITEMS:%d DIVES:%d", itemsCollected, static_cast<int>(r.runDivesUsed));
+        char legBuf[36]{};
+        std::snprintf(legBuf, sizeof(legBuf), "TOKENS:%d (+%d)", leg, static_cast<int>(r.runLegendEarned));
+        drawFittedText(font, legBuf, 24.0f, 142.0f, 154.0f, 1, pal::kGoldHi, TextAlign::Left, 0.85f);
+        char modeNote[32]{};
+        std::snprintf(modeNote, sizeof(modeNote), "PIECES:%d RELICS:%d", mounted, static_cast<int>(r.relicCount));
+        drawFittedText(font, modeNote, 24.0f, 156.0f, 154.0f, 1, pal::kSteelLight, TextAlign::Left, 0.85f);
+    }
 
     if (summaryQrReady_) {
-        drawQrCode(gfx, summaryQr_, 253.0f, 91.0f, 92.0f, 0.55f);
+        drawQrCode(gfx, summaryQr_, 244.0f, 90.0f, 88.0f, 0.55f);
     }
-    drawFittedText(font, summarySeedStr_, 253.0f, 142.0f, 96.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+    drawFittedText(font, summarySeedStr_, 242.0f, 140.0f, 116.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
     drawFittedText(font, summaryBmpSaved_ ? "BMP SAVED!" : (state.isDailyMode() ? "DAILY SEED" : "SHARE SEED"),
-                   253.0f, 156.0f, 96.0f, 1, summaryBmpSaved_ ? pal::kCyanBright : pal::kSteelLight,
+                   242.0f, 155.0f, 116.0f, 1, summaryBmpSaved_ ? pal::kCyanBright : pal::kSteelLight,
                    TextAlign::Center, 0.85f);
 
     drawBtnPanel(gfx, font, 14.0f,  184.0f, 90.0f, 36.0f, "HUB", sprites_panel_9slice_idx, pal::kCyanHi);

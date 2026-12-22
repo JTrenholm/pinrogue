@@ -321,6 +321,9 @@ void PinballWorld::step(float dtSec, const PinballInput& input, EventBus& bus, R
     spinnerCooldown_ = std::max(0.0f, spinnerCooldown_ - dtSec);
     kickbackCooldown_ = std::max(0.0f, kickbackCooldown_ - dtSec);
     kickbackFlashTimer_ = std::max(0.0f, kickbackFlashTimer_ - dtSec);
+    for (int i = 0; i < cfg::kMaxBalls; ++i) {
+        flipperHitCooldown_[i] = std::max(0.0f, flipperHitCooldown_[i] - dtSec);
+    }
     if (centerPostTimer_ > 0.0f) {
         centerPostTimer_ = std::max(0.0f, centerPostTimer_ - dtSec);
         if (centerPostTimer_ == 0.0f) setCenterPostRaised(false);
@@ -427,6 +430,8 @@ void PinballWorld::syncSnapshotsAndWireframes() {
         snap.rescueProgress01 = bs.rescuing
             ? std::max(0.0f, std::min(1.0f, 1.0f - (bs.rescueTimer / kRescueDurationSec)))
             : 0.0f;
+        snap.visualContentSpriteIdx = bs.visualContentSpriteIdx;
+        snap.visualStarterBallId = bs.visualStarterBallId;
         if (!bs.active || !bs.body) continue;
 
         const b2Vec2 pos = bs.body->GetPosition();

@@ -157,7 +157,10 @@ enum class HoleKind : uint8_t {
     Battle,
     Multiball,
     Secret,
-    Dive
+    Dive,
+    Overcharge,
+    Bounty,
+    Warp
 };
 
 struct HoleDef {
@@ -323,7 +326,11 @@ BiomeId biomeForFloor(int floorNum);
 const TableDef& getTableForBiome(BiomeId id);
 const TableDef& getArcadeCryptTable();
 const char* floorVariantTag(BiomeId id, int floorInAct, uint8_t variantSeed);
-TableDef buildFloorTable(BiomeId id, int floorInAct, uint8_t variantSeed, const char** outTag = nullptr);
+TableDef buildFloorTable(BiomeId id, int floorInAct, uint8_t variantSeed, const char** outTag = nullptr,
+                         uint32_t runSeed = 0u, int floorNum = 0);
+TableDef buildVaultLockTable();
+TableDef buildSiegeArenaTable();
+TableDef buildGauntletTable();
 
 namespace detail {
 TableDef makeBaseCabinetCore(BiomeId id, const char* name, int boardH = 380);

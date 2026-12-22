@@ -83,8 +83,8 @@ bool tryApplyAddition(TableDef& t, int kind, int slotHint) {
         for (int k = 0; k < 3; ++k) {
             const Vec2 p = vaultAnchors[(slotHint + k) % 3];
             if (!isClearPoint(t, p, 22.0f)) continue;
-            const float ejX = (p.x < 119.0f) ? 3.2f : -3.2f;
-            t.holes[t.holeCount++] = {p, 8.5f, HoleKind::Secret, ejX, 11.5f, p, p, false};
+            const float ejX = (p.x < 119.0f) ? 1.6f : -1.6f;
+            t.holes[t.holeCount++] = {p, 8.5f, HoleKind::Secret, ejX, -5.2f, p, p, false};
             return true;
         }
     }
@@ -150,8 +150,25 @@ const char* floorVariantTag(BiomeId id, int floorInAct, uint8_t variantSeed) {
     return addTagName(primary);
 }
 
-TableDef buildFloorTable(BiomeId id, int floorInAct, uint8_t variantSeed, const char** outTag) {
+TableDef buildFloorTable(BiomeId id, int floorInAct, uint8_t variantSeed, const char** outTag,
+                          uint32_t runSeed, int floorNum) {
     TableDef t = getTableForBiome(id);
+    if (runSeed != 0u && floorNum > 0) {
+        static constexpr HoleKind kFloorTopHolePool[5] = {
+            HoleKind::Shop, HoleKind::Overcharge, HoleKind::Bounty, HoleKind::Warp, HoleKind::Secret
+        };
+        uint32_t h = runSeed ^ (static_cast<uint32_t>(floorNum) * 2654435761u);
+        h ^= h >> 16;
+        h *= 0x7feb352du;
+        h ^= h >> 15;
+        const HoleKind pick = kFloorTopHolePool[h % 5u];
+        for (int i = 0; i < t.holeCount; ++i) {
+            if (t.holes[i].kind != HoleKind::Multiball && t.holes[i].kind != HoleKind::Dive) {
+                t.holes[i].kind = pick;
+                break;
+            }
+        }
+    }
     if (floorInAct <= 1) {
         if (outTag) *outTag = "BASE";
         return t;
@@ -170,6 +187,113 @@ TableDef buildFloorTable(BiomeId id, int floorInAct, uint8_t variantSeed, const 
         }
     }
     if (outTag) *outTag = addTagName(appliedKind);
+    return t;
+}
+
+TableDef buildVaultLockTable() {
+    TableDef t = detail::makeBaseCabinetCore(BiomeId::ObsidianVault, "VAULT LOCK", 380);
+    t.bossArenaStyle = BossArenaStyle::CleanOpen;
+    t.walls[0] = t.walls[4];
+    t.walls[1] = t.walls[5];
+    t.wallCount = 2;
+    t.rolloverCount = 0;
+    t.dropTargetCount = 0;
+    t.holeCount = 0;
+    t.rampCount = 0;
+    t.gearCount = 0;
+    t.movingObstacleCount = 0;
+    t.upperFlipperCount = 0;
+    t.socketCount = 0;
+    t.hasWarpPair = false;
+    t.spinner = { {0.0f, 0.0f}, 0.0f, 0.0f };
+    t.bumperCount = 2;
+    t.bumpers[0] = { {42.0f, 178.0f}, 12.0f, true };
+    t.bumpers[1] = { {196.0f, 178.0f}, 12.0f, true };
+    t.posts[2] = { {28.0f, 118.0f}, 3.5f, true };
+    t.posts[3] = { {210.0f, 118.0f}, 3.5f, true };
+    t.postCount = 4;
+    t.ledCount = 5;
+    t.leds[0] = {119.0f, 298.0f}; t.ledRoles[0] = LedRole::ComboLadder;    t.ledArgs[0] = 2;
+    t.leds[1] = {119.0f, 286.0f}; t.ledRoles[1] = LedRole::ComboLadder;    t.ledArgs[1] = 4;
+    t.leds[2] = {119.0f, 242.0f}; t.ledRoles[2] = LedRole::ComboLadder;    t.ledArgs[2] = 6;
+    t.leds[3] = {119.0f, 192.0f}; t.ledRoles[3] = LedRole::ComboLadder;    t.ledArgs[3] = 8;
+    t.leds[4] = {119.0f, 344.0f}; t.ledRoles[4] = LedRole::BallSaveShield; t.ledArgs[4] = 0;
+    return t;
+}
+
+TableDef buildSiegeArenaTable() {
+    TableDef t = detail::makeBaseCabinetCore(BiomeId::PlagueWarren, "SWARM GALLERY", 380);
+    t.bossArenaStyle = BossArenaStyle::CleanOpen;
+    t.walls[0] = t.walls[4];
+    t.walls[1] = t.walls[5];
+    t.walls[2].count = 3;
+    t.walls[2].pts[0] = {6.0f, 118.0f};
+    t.walls[2].pts[1] = {30.0f, 152.0f};
+    t.walls[2].pts[2] = {6.0f, 188.0f};
+    t.walls[3].count = 3;
+    t.walls[3].pts[0] = {232.0f, 118.0f};
+    t.walls[3].pts[1] = {208.0f, 152.0f};
+    t.walls[3].pts[2] = {232.0f, 188.0f};
+    t.wallCount = 4;
+    t.rolloverCount = 0;
+    t.dropTargetCount = 0;
+    t.holeCount = 0;
+    t.rampCount = 0;
+    t.gearCount = 0;
+    t.movingObstacleCount = 0;
+    t.upperFlipperCount = 0;
+    t.socketCount = 0;
+    t.hasWarpPair = false;
+    t.bumperCount = 0;
+    t.spinner = { {119.0f, 212.0f}, 16.0f, 6.0f };
+    t.posts[2] = { {96.0f, 212.0f}, 3.5f, true };
+    t.posts[3] = { {142.0f, 212.0f}, 3.5f, true };
+    t.postCount = 4;
+    t.ledCount = 5;
+    t.leds[0] = {119.0f, 298.0f}; t.ledRoles[0] = LedRole::ComboLadder;    t.ledArgs[0] = 2;
+    t.leds[1] = {119.0f, 286.0f}; t.ledRoles[1] = LedRole::ComboLadder;    t.ledArgs[1] = 4;
+    t.leds[2] = {119.0f, 244.0f}; t.ledRoles[2] = LedRole::SpinnerLane;    t.ledArgs[2] = 0;
+    t.leds[3] = {119.0f, 182.0f}; t.ledRoles[3] = LedRole::ComboLadder;    t.ledArgs[3] = 6;
+    t.leds[4] = {119.0f, 344.0f}; t.ledRoles[4] = LedRole::BallSaveShield; t.ledArgs[4] = 0;
+    return t;
+}
+
+TableDef buildGauntletTable() {
+    TableDef t = detail::makeBaseCabinetCore(BiomeId::EmberFurnace, "DREAD GAUNTLET", 380);
+    t.bossArenaStyle = BossArenaStyle::CleanOpen;
+    t.walls[0] = t.walls[4];
+    t.walls[1] = t.walls[5];
+    t.walls[2].count = 2;
+    t.walls[2].pts[0] = {6.0f, 186.0f};
+    t.walls[2].pts[1] = {26.0f, 222.0f};
+    t.walls[3].count = 2;
+    t.walls[3].pts[0] = {232.0f, 186.0f};
+    t.walls[3].pts[1] = {212.0f, 222.0f};
+    t.wallCount = 4;
+    t.rolloverCount = 0;
+    t.dropTargetCount = 0;
+    t.holeCount = 0;
+    t.rampCount = 0;
+    t.gearCount = 0;
+    t.movingObstacleCount = 0;
+    t.upperFlipperCount = 0;
+    t.socketCount = 0;
+    t.hasWarpPair = false;
+    t.spinner = { {0.0f, 0.0f}, 0.0f, 0.0f };
+    t.bumperCount = 4;
+    t.bumpers[0] = { {62.0f, 100.0f}, 12.5f, true };
+    t.bumpers[1] = { {176.0f, 100.0f}, 12.5f, true };
+    t.bumpers[2] = { {56.0f, 168.0f}, 12.5f, false };
+    t.bumpers[3] = { {182.0f, 168.0f}, 12.5f, false };
+    t.posts[2] = { {26.0f, 222.0f}, 3.5f, true };
+    t.posts[3] = { {212.0f, 222.0f}, 3.5f, true };
+    t.postCount = 4;
+    t.ledCount = 5;
+    t.leds[0] = {119.0f, 298.0f}; t.ledRoles[0] = LedRole::ComboLadder;    t.ledArgs[0] = 2;
+    t.leds[1] = {119.0f, 286.0f}; t.ledRoles[1] = LedRole::ComboLadder;    t.ledArgs[1] = 4;
+    t.leds[2] = {119.0f, 242.0f}; t.ledRoles[2] = LedRole::ComboLadder;    t.ledArgs[2] = 6;
+    t.leds[3] = {119.0f, 192.0f}; t.ledRoles[3] = LedRole::ComboLadder;    t.ledArgs[3] = 8;
+    t.leds[4] = {119.0f, 344.0f}; t.ledRoles[4] = LedRole::BallSaveShield; t.ledArgs[4] = 0;
     return t;
 }
 

@@ -79,7 +79,17 @@ if (Test-Path $t3sPath) {
         "../assets/raw/ico_v2_guard_bot.png",
         "../assets/raw/ico_v2_aegis_crown.png",
         "../assets/raw/ico_v2_warp_anchor.png",
-        "../assets/raw/ico_v2_eclipse_orb.png"
+        "../assets/raw/ico_v2_eclipse_orb.png",
+        "../assets/raw/ball_rainbow.png",
+        "../assets/raw/ball_cluster.png",
+        "../assets/raw/ico_v3_volt_bumpers.png",
+        "../assets/raw/ico_v3_midas_bumpers.png",
+        "../assets/raw/ico_v3_vampire_flippers.png",
+        "../assets/raw/ico_v3_ignition_flippers.png",
+        "../assets/raw/ico_v3_ricochet_rails.png",
+        "../assets/raw/ico_v3_gravity_rails.png",
+        "../assets/raw/ico_v3_plasma_kickback.png",
+        "../assets/raw/ico_v3_overdrive_board.png"
     )
     $changed = $false
     foreach ($e in $extras) {

@@ -106,6 +106,7 @@ bool GfxEngine::init() {
     }
 
     gfxInitDefault();
+    gfxSet3D(false);
     gfxOk_ = true;
     romfsOk_ = R_SUCCEEDED(romfsInit());
     if (!romfsOk_) {
@@ -127,8 +128,9 @@ bool GfxEngine::init() {
     C2D_Prepare();
 
     topTarget_ = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
+    topRightTarget_ = C2D_CreateScreenTarget(GFX_TOP, GFX_RIGHT);
     bottomTarget_ = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
-    if (topTarget_ == nullptr || bottomTarget_ == nullptr) {
+    if (topTarget_ == nullptr || topRightTarget_ == nullptr || bottomTarget_ == nullptr) {
         shutdown();
         return false;
     }
@@ -136,6 +138,7 @@ bool GfxEngine::init() {
     spriteSheet_ = C2D_SpriteSheetLoad("romfs:/gfx/sprites.t3x");
     biome2Sheet_ = C2D_SpriteSheetLoad("romfs:/gfx/biomes2.t3x");
     contentSheet_ = C2D_SpriteSheetLoad("romfs:/gfx/content.t3x");
+    cosmeticsSheet_ = C2D_SpriteSheetLoad("romfs:/gfx/cosmetics.t3x");
     fontSheet_ = C2D_SpriteSheetLoad("romfs:/gfx/font.t3x");
     if (spriteSheet_ == nullptr || fontSheet_ == nullptr) {
         shutdown();
@@ -154,6 +157,10 @@ bool GfxEngine::init() {
         contentCount_ = C2D_SpriteSheetCount(contentSheet_);
         setAtlasNearestFilter(contentSheet_, contentCount_);
     }
+    if (cosmeticsSheet_ != nullptr) {
+        cosmeticsCount_ = C2D_SpriteSheetCount(cosmeticsSheet_);
+        setAtlasNearestFilter(cosmeticsSheet_, cosmeticsCount_);
+    }
 
     initialized_ = true;
     return true;
@@ -163,6 +170,10 @@ void GfxEngine::shutdown() {
     if (fontSheet_ != nullptr) {
         C2D_SpriteSheetFree(fontSheet_);
         fontSheet_ = nullptr;
+    }
+    if (cosmeticsSheet_ != nullptr) {
+        C2D_SpriteSheetFree(cosmeticsSheet_);
+        cosmeticsSheet_ = nullptr;
     }
     if (contentSheet_ != nullptr) {
         C2D_SpriteSheetFree(contentSheet_);
@@ -179,8 +190,11 @@ void GfxEngine::shutdown() {
     spriteCount_ = 0;
     biome2Count_ = 0;
     contentCount_ = 0;
+    cosmeticsCount_ = 0;
     fontGlyphCount_ = 0;
+    stereoOffsetPx_ = 0.0f;
     topTarget_ = nullptr;
+    topRightTarget_ = nullptr;
     bottomTarget_ = nullptr;
 
     if (c2dOk_) {
@@ -207,6 +221,7 @@ void GfxEngine::beginFrame() {
 }
 
 void GfxEngine::beginTop(u32 clearColor) {
+    stereoOffsetPx_ = 0.0f;
     if (topTarget_ == nullptr) {
         return;
     }
@@ -214,7 +229,17 @@ void GfxEngine::beginTop(u32 clearColor) {
     C2D_SceneBegin(topTarget_);
 }
 
+void GfxEngine::beginTopRightFrame(u32 clearColor) {
+    stereoOffsetPx_ = 0.0f;
+    if (topRightTarget_ == nullptr) {
+        return;
+    }
+    C2D_TargetClear(topRightTarget_, clearColor);
+    C2D_SceneBegin(topRightTarget_);
+}
+
 void GfxEngine::beginBottom(u32 clearColor) {
+    stereoOffsetPx_ = 0.0f;
     if (bottomTarget_ == nullptr) {
         return;
     }
@@ -237,25 +262,31 @@ bool GfxEngine::getContentSpriteSize(size_t idx, float& outW, float& outH) const
 void GfxEngine::drawSprite(size_t idx, float x, float y, float depth,
                            float scaleX, float scaleY, float angleRad,
                            u32 tintColor, float tintBlend) const {
-    drawSheetSprite(spriteSheet_, spriteCount_, idx, x, y, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
+    drawSheetSprite(spriteSheet_, spriteCount_, idx, x + stereoOffsetPx_, y, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
 }
 
 void GfxEngine::drawSpriteCentered(size_t idx, float cx, float cy, float depth,
                                    float scaleX, float scaleY, float angleRad,
                                    u32 tintColor, float tintBlend) const {
-    drawSheetSpriteCentered(spriteSheet_, spriteCount_, idx, cx, cy, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
+    drawSheetSpriteCentered(spriteSheet_, spriteCount_, idx, cx + stereoOffsetPx_, cy, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
 }
 
 void GfxEngine::drawContentSprite(size_t idx, float x, float y, float depth,
                                   float scaleX, float scaleY, float angleRad,
                                   u32 tintColor, float tintBlend) const {
-    drawSheetSprite(contentSheet_, contentCount_, idx, x, y, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
+    drawSheetSprite(contentSheet_, contentCount_, idx, x + stereoOffsetPx_, y, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
 }
 
 void GfxEngine::drawContentSpriteCentered(size_t idx, float cx, float cy, float depth,
                                           float scaleX, float scaleY, float angleRad,
                                           u32 tintColor, float tintBlend) const {
-    drawSheetSpriteCentered(contentSheet_, contentCount_, idx, cx, cy, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
+    drawSheetSpriteCentered(contentSheet_, contentCount_, idx, cx + stereoOffsetPx_, cy, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
+}
+
+void GfxEngine::drawCosmeticSpriteCentered(size_t idx, float cx, float cy, float depth,
+                                           float scaleX, float scaleY, float angleRad,
+                                           u32 tintColor, float tintBlend) const {
+    drawSheetSpriteCentered(cosmeticsSheet_, cosmeticsCount_, idx, cx + stereoOffsetPx_, cy, depth, scaleX, scaleY, angleRad, tintColor, tintBlend);
 }
 
 void GfxEngine::drawBiome2Sprite(size_t idx, float x, float y, float depth,
@@ -270,7 +301,7 @@ void GfxEngine::drawBiome2Sprite(size_t idx, float x, float y, float depth,
     const float drawW = scaleX * static_cast<float>(img.subtex->width);
     const float drawH = scaleY * static_cast<float>(img.subtex->height);
     C2D_DrawParams params{};
-    params.pos = { x, y, drawW, drawH };
+    params.pos = { x + stereoOffsetPx_, y, drawW, drawH };
     params.center = { 0.0f, 0.0f };
     params.depth = depth;
     params.angle = 0.0f;
@@ -288,7 +319,7 @@ void GfxEngine::drawFontGlyph(size_t glyphIdx, float x, float y, float depth,
     }
 
     C2D_DrawParams params = {
-        { x, y, scale * static_cast<float>(img.subtex->width),
+        { x + stereoOffsetPx_, y, scale * static_cast<float>(img.subtex->width),
           scale * static_cast<float>(img.subtex->height) },
         { 0.0f, 0.0f },
         depth,
@@ -332,7 +363,7 @@ void GfxEngine::drawSubImage(size_t sheetIdx, float srcX, float srcY, float srcW
 
     C2D_Image subImg = { img.tex, &sub };
     C2D_DrawParams params = {
-        { dstX, dstY, dstW, dstH },
+        { dstX + stereoOffsetPx_, dstY, dstW, dstH },
         { 0.0f, 0.0f },
         depth,
         0.0f
@@ -343,12 +374,12 @@ void GfxEngine::drawSubImage(size_t sheetIdx, float srcX, float srcY, float srcW
 }
 
 void GfxEngine::drawRectSolid(float x, float y, float w, float h, float depth, u32 color) const {
-    C2D_DrawRectSolid(x, y, depth, w, h, color);
+    C2D_DrawRectSolid(x + stereoOffsetPx_, y, depth, w, h, color);
 }
 
 void GfxEngine::drawLine(float x0, float y0, float x1, float y1,
                          float thickness, float depth, u32 color) const {
-    C2D_DrawLine(x0, y0, color, x1, y1, color, thickness, depth);
+    C2D_DrawLine(x0 + stereoOffsetPx_, y0, color, x1 + stereoOffsetPx_, y1, color, thickness, depth);
 }
 
 void GfxEngine::drawCircleOutline(float cx, float cy, float radius, float thickness,
@@ -359,17 +390,18 @@ void GfxEngine::drawCircleOutline(float cx, float cy, float radius, float thickn
     if (radius < 14.0f && segments > 12) {
         segments = 12;
     }
+    const float scx = cx + stereoOffsetPx_;
     const float step = kTwoPi / static_cast<float>(segments);
     const float cs = std::cos(step);
     const float sn = std::sin(step);
     float rx = radius;
     float ry = 0.0f;
-    float prevX = cx + rx;
+    float prevX = scx + rx;
     float prevY = cy;
     for (int i = 1; i <= segments; ++i) {
         const float nrx = (i == segments) ? radius : (rx * cs - ry * sn);
         const float nry = (i == segments) ? 0.0f : (rx * sn + ry * cs);
-        const float nextX = cx + nrx;
+        const float nextX = scx + nrx;
         const float nextY = cy + nry;
         C2D_DrawLine(prevX, prevY, color, nextX, nextY, color, thickness, depth);
         rx = nrx;
@@ -377,6 +409,10 @@ void GfxEngine::drawCircleOutline(float cx, float cy, float radius, float thickn
         prevX = nextX;
         prevY = nextY;
     }
+}
+
+void GfxEngine::drawCircleSolid(float cx, float cy, float depth, float radius, u32 color) const {
+    C2D_DrawCircleSolid(cx + stereoOffsetPx_, cy, depth, radius, color);
 }
 
 }

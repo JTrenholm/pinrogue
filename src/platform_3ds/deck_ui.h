@@ -98,7 +98,14 @@ private:
                          core::BossSystem& boss, core::Rng& rng);
     void startSeededRunFlow(const core::SeedSpec& spec, core::GameState& state,
                             core::PinballWorld& world, core::BossSystem& boss, core::Rng& rng);
+    void startDailyRunFlow(uint32_t ymd, core::GameState& state,
+                           core::PinballWorld& world, core::BossSystem& boss, core::EventBus& bus, core::Rng& rng);
     void refreshCustomTablesList();
+    void refreshSavedQrGallery();
+    void rebuildGallerySelection();
+    void openSavedQrGallery(AppScreen returnTo);
+    bool updateAboutModal(bool touchDown, int tx, int ty, float dtSec, u32 kDown, core::EventBus& bus);
+    void drawAboutModal(const GfxEngine& gfx, const PixelFont& font) const;
     void startFreePlayFlow(data::BiomeId biome, core::GameState& state, core::PinballWorld& world,
                            core::BossSystem& boss, core::Rng& rng);
     void startCustomFreePlayFlow(const data::CustomTableSpec& spec, bool fromBuilder,
@@ -211,6 +218,8 @@ private:
     int ballBrowseIdx_ = 0;
     int metaTab_ = 0;
     int metaPoolPage_ = 0;
+    int metaCosCat_ = 0;
+    int metaCosPage_ = 0;
     uint8_t selectedModeFlags_ = 0;
     int codexTab_ = 0;
     int codexCursor_ = 0;
@@ -269,6 +278,20 @@ private:
     core::DailyRecord cachedDaily_{};
     uint32_t cachedDailyYmd_ = 0u;
 
+    static constexpr int kMaxSavedSeeds = 32;
+    int seedMenuTab_ = 0;
+    SavedSeedEntry savedSeeds_[kMaxSavedSeeds]{};
+    int savedSeedCount_ = 0;
+    int qrGalleryIdx_ = 0;
+    QrMatrix qrGalleryQr_{};
+    bool qrGalleryQrReady_ = false;
+    bool qrGalleryBmpSaved_ = false;
+    data::CustomTableSpec qrGallerySpec_{};
+    bool qrGallerySpecValid_ = false;
+
+    bool aboutModalOpen_ = false;
+    uint16_t aboutModalItemId_ = 0;
+
     static constexpr int kMaxCustomList = 24;
     int freePlayTab_ = 0;
     data::CustomTableEntry customList_[kMaxCustomList]{};
@@ -293,11 +316,12 @@ private:
     float builderAnimSec_ = 0.0f;
     QrScanner qrScanner_{};
     AppScreen qrReturnScreen_ = AppScreen::FreePlay;
+    AppScreen seedReturnScreen_ = AppScreen::MainHub;
     bool qrExpectTable_ = true;
     char qrResultMsg_[48]{};
 
     TouchButton menuBtns_[8]{};
-    TouchButton setBtns_[8]{};
+    TouchButton setBtns_[9]{};
     TouchButton prevBtn_{};
     TouchButton nextBtn_{};
     TouchButton wireBtn_{};
@@ -315,7 +339,6 @@ private:
     TouchButton cancelSocketBtn_{};
 };
 
-bool hasDedicatedCardSprite(const data::ItemDef& def, size_t& outSpriteIdx);
 size_t itemIconSpriteForDef(const data::ItemDef& def);
 void drawItemIcon(const GfxEngine& gfx, const data::ItemDef& def, float cx, float cy,
                   float maxBoxPx, float depth);

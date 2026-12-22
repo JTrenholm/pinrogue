@@ -52,30 +52,30 @@ const char* GameState::shopMerchantTitle() const {
 
 const char* GameState::shopMerchantBanter() const {
     static constexpr const char* kDual[6] = {
-        "FLIP: MY LOOT IS BETTER!",
-        "FLOP: DONT TRUST LEFTY!",
-        "FLIP: IM THE SMART BRO!",
-        "FLOP: I SAVED YOUR RUN!",
-        "FLIP: FLOP RIGS PRICES!",
-        "FLOP: TWO BROS, ONE TAB!"
+        "FLIP: BUY IT BEFORE FLOP DROPS IT.",
+        "FLOP: NO REFUNDS ON DRAINED BALLS.",
+        "FLIP: I PRICED THESE. FLOP JUST NODS.",
+        "FLOP: LEFT SIDE SHINY, RIGHT SIDE STRONG.",
+        "FLIP: STOP TILTING THE COUNTER.",
+        "FLOP: YOU BREAK IT, YOU BOLT IT ON."
     };
     static constexpr const char* kFlip[4] = {
-        "SHH! DONT TELL FLOP!",
-        "PIECE STASH. CASH ONLY!",
-        "FLOP THINKS IM ON BREAK!",
-        "PIECES ONLY! KEEP QUIET!"
+        "FLOP IS OUT BACK. PIECES ONLY.",
+        "FRESH BOARD HARDWARE. CASH UP FRONT.",
+        "BOLT IT DOWN BEFORE HE GETS BACK.",
+        "NO RELICS TODAY. JUST HEAVY METAL."
     };
     static constexpr const char* kFlop[4] = {
-        "FLIPS NAPPING. RELICS?",
-        "DONT TELL FLIP! DEALS!",
-        "MY SOLO RELIC HUSTLE!",
-        "WAY BETTER THAN FLIP!"
+        "FLIP LOST THE WRENCH. RELICS ONLY.",
+        "QUIET. MY PRIVATE RELIC SHELF.",
+        "HALF THE WEIGHT, TWICE THE PAYOUT.",
+        "DONT ASK WHERE I FOUND THESE."
     };
     static constexpr const char* kDevil[4] = {
-        "ONE CURSE WONT HURT...",
-        "DIABALLO: 20% OFF SOUL!",
-        "SIGN IN BLOOD, HIT HARD!",
-        "FLIP & FLOP FEAR ME!"
+        "CHEAP POWER. STEEP FINE PRINT.",
+        "TWENTY PERCENT OFF. ZERO GUARANTEES.",
+        "THE HOUSE ALWAYS COLLECTS EVENTUALLY.",
+        "SIGN HERE. WORRY ABOUT DREAD LATER."
     };
     switch (shopMerchant_) {
         case ShopMerchantKind::SoloFlipPieces: return kFlip[shopBanterIdx_ % 4];
@@ -174,7 +174,7 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
     const int n = std::min(isShop ? 4 : 3, poolCount);
     const int fOff = std::max<int>(0, static_cast<int>(r.floorNum) - 1);
     const int actIdx = fOff / 4;
-    const float draftScale = 1.45f + 0.45f * static_cast<float>(fOff);
+    const float draftScale = 1.25f + 0.35f * static_cast<float>(fOff);
     float shopDisc = 0.0f;
     for (int rl = 0; rl < r.relicCount; ++rl) {
         if (const auto* rd = data::findItemById(r.relicIds[rl])) {
@@ -184,7 +184,7 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
     }
     shopDisc = std::min(0.55f, shopDisc);
     const float devilDisc = (isShop && shopMerchant_ == ShopMerchantKind::DevilCursed) ? 0.80f : 1.0f;
-    const float shopScale = (1.15f + 0.30f * static_cast<float>(actIdx)) * (1.0f - shopDisc) * devilDisc;
+    const float shopScale = (1.00f + 0.25f * static_cast<float>(actIdx)) * (1.0f - shopDisc) * devilDisc;
 
     for (int i = 0; i < n; ++i) {
         const auto& def = data::kItemCatalog[pool[i]];
@@ -192,15 +192,13 @@ void GameState::rollOffers(bool isShop, bool isStarter, Rng& rng) {
         if (isStarter || (isShop && i == 0 && freeShopPickAvailable_)) {
             offers_[i].cost = 0;
         } else if (isShop) {
-            offers_[i].cost = std::max(14, static_cast<int>(std::lround(static_cast<float>(def.coinCost) * shopScale)));
+            const int rawC = static_cast<int>(std::lround((static_cast<float>(def.coinCost) * shopScale) / 5.0f)) * 5;
+            offers_[i].cost = std::max(15, rawC);
         } else {
-            offers_[i].cost = std::max(35, static_cast<int>(std::lround(static_cast<float>(def.xpCost) * draftScale)));
+            const int rawX = static_cast<int>(std::lround((static_cast<float>(def.xpCost) * draftScale) / 5.0f)) * 5;
+            offers_[i].cost = std::max(35, rawX);
         }
         offers_[i].sold = false;
-        if (slot_ && !freePlayActive_ && !isItemEncountered(*slot_, def.id)) {
-            markItemEncountered(*slot_, def.id);
-            saveDirty_ = true;
-        }
     }
 }
 
@@ -387,7 +385,7 @@ bool GameState::buyShopOption(int offerIdx, EventBus& bus) {
         r.coins -= off.cost; off.sold = true;
         if (!hadEmpty) r.coins += 10;
         shopBanterIdx_ += 1;
-        setStatus("STASHED %s! PLACE NEXT FLR", def->cardTag);
+        setStatus("STASHED %s! NEXT FLOOR", def->cardTag);
         bus.push({EventType::CardCast, 119.0f, 200.0f, 1.0f, 0, 3});
         snapshotLaunchCheckpoint();
         return true;

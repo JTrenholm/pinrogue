@@ -12,7 +12,7 @@ inline constexpr ItemDef kItemCatalog[] = {
 };
 
 inline constexpr int kItemCatalogCount = static_cast<int>(sizeof(kItemCatalog) / sizeof(kItemCatalog[0]));
-static_assert(kItemCatalogCount == 185, "PINROGUE catalog must contain all 185 items");
+static_assert(kItemCatalogCount == 193, "PINROGUE catalog must contain all 193 items");
 
 inline const ItemDef* findItemById(uint16_t id) {
     for (int i = 0; i < kItemCatalogCount; ++i) {
@@ -45,10 +45,10 @@ struct SynergyBonusDef {
 };
 
 inline constexpr SynergyBonusDef kSynergies[4] = {
-    { Archetype::Kinetic, "KINETIC", "+25% VEL DMG",     "1-HIT BARRIERS" },
-    { Archetype::Swarm,   "SWARM",   "+1 MINI ON LOCK",  "ON-HIT PROCS 2X" },
-    { Archetype::Volt,    "VOLT",    "COMBO DECAY -35%", "ARC EVERY 3 HITS" },
-    { Archetype::Greed,   "GREED",   "+1% DMG / 5 COIN", "+35% LEGEND CONV" }
+    { Archetype::Kinetic, "KINETIC", "+25% SPEED DMG",     "1-HIT BARRIERS" },
+    { Archetype::Swarm,   "SWARM",   "+1 MINI ON MULTIBALL","ON-HIT PROCS 2X" },
+    { Archetype::Volt,    "VOLT",    "COMBO DECAY -35%",   "ARC EVERY 3 HITS" },
+    { Archetype::Greed,   "GREED",   "+1% DMG / 5 COINS",  "+35% BONUS TOKENS" }
 };
 
 }

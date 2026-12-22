@@ -29,6 +29,8 @@ enum class StarterBallId : uint8_t {
     Phantom,
     Voidwalker,
     Overdrive,
+    Rainbow,
+    Cluster,
     Count
 };
 
@@ -51,7 +53,9 @@ enum class BallGimmick : uint8_t {
     JuggernautDreadFury,
     PhantomFloorRescue,
     VoidwalkerPortalMaster,
-    OverdriveRampAccel
+    OverdriveRampAccel,
+    RainbowChaos,
+    ClusterFiveBall
 };
 
 struct StarterBallDef {
@@ -163,7 +167,7 @@ inline constexpr StarterBallDef kStarterBalls[kStarterBallCount] = {
     },
     {
         StarterBallId::Antimatter, "ANTIMATTER", "HARD: PHASE BARRIERS",
-        3, 1.22f, 1.20f,  0.04f, 0.72f, 1.42f, 0.90f, 1.00f,
+        0, 1.22f, 1.20f,  0.04f, 0.72f, 1.42f, 0.90f, 1.00f,
         true, false, 0, 0, 0, "HARD: CLEAR FLOOR 12",
         true, 18, BallGimmick::AntimatterBarrierPhase
     },
@@ -211,14 +215,14 @@ inline constexpr StarterBallDef kStarterBalls[kStarterBallCount] = {
         false, 103, BallGimmick::JuggernautDreadFury
     },
     {
-        StarterBallId::Phantom, "PHANTOM", "1 AUTO DRAIN RESCUE/FLR",
+        StarterBallId::Phantom, "PHANTOM", "1 AUTO DRAIN RESCUE/FLOOR",
         0, 0.82f, 0.74f,  0.05f, 0.84f, 0.82f, 1.20f, 1.00f,
         false, false, 0, 0, 0, "TRIAL: CLEAR ACT 0 CARDS",
         false, 104, BallGimmick::PhantomFloorRescue
     },
     {
         StarterBallId::Voidwalker, "VOIDWALKER", "1 RAMP+DROP PORTAL / 2X",
-        3, 0.90f, 0.90f,  0.04f, 0.82f, 1.15f, 1.25f, 1.15f,
+        0, 0.90f, 0.90f,  0.04f, 0.82f, 1.15f, 1.25f, 1.15f,
         false, false, 0, 0, 0, "TRIAL: 12 SECRET VAULTS",
         false, 105, BallGimmick::VoidwalkerPortalMaster
     },
@@ -227,12 +231,47 @@ inline constexpr StarterBallDef kStarterBalls[kStarterBallCount] = {
         1, 1.06f, 0.95f,  0.08f, 0.56f, 1.28f, 1.10f, 1.05f,
         true, false, 0, 0, 0, "INFINITE: REACH FLOOR 25",
         true, 106, BallGimmick::OverdriveRampAccel
+    },
+    {
+        StarterBallId::Rainbow, "RAINBOW", "RANDOM STATS + RANDOM MULTIBALL",
+        0, 1.00f, 1.00f,  0.02f, 0.88f, 1.05f, 1.10f, 1.10f,
+        false, false, 0, 0, 10, "META UNLOCK: 10 TOKENS",
+        false, 166, BallGimmick::RainbowChaos
+    },
+    {
+        StarterBallId::Cluster, "CLUSTER", "5-BALL MULTIBALL OVERLOAD",
+        1, 1.00f, 0.96f,  0.02f, 0.88f, 1.00f, 1.15f, 1.00f,
+        false, false, 0, 0, 12, "META UNLOCK: 12 TOKENS",
+        false, 167, BallGimmick::ClusterFiveBall
     }
 };
 
 inline const StarterBallDef& getStarterBallDef(StarterBallId id) {
     const int idx = static_cast<int>(id);
     return (idx >= 0 && idx < kStarterBallCount) ? kStarterBalls[idx] : kStarterBalls[0];
+}
+
+inline int starterBallDisplayIndex(int browseSlot) {
+    if (browseSlot < 0 || browseSlot >= kStarterBallCount) return 0;
+    int cur = 0;
+    for (int pass = 0; pass < 2; ++pass) {
+        const bool wantHard = (pass == 1);
+        for (int i = 0; i < kStarterBallCount; ++i) {
+            if (kStarterBalls[i].hardOnly == wantHard) {
+                if (cur == browseSlot) return i;
+                ++cur;
+            }
+        }
+    }
+    return 0;
+}
+
+inline int starterBallBrowseSlot(StarterBallId id) {
+    const int target = static_cast<int>(id);
+    for (int slot = 0; slot < kStarterBallCount; ++slot) {
+        if (starterBallDisplayIndex(slot) == target) return slot;
+    }
+    return 0;
 }
 
 }

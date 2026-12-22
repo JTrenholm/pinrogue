@@ -33,15 +33,16 @@ void DeckUi::drawFreePlayScreen(const GfxEngine& gfx, const PixelFont& font) con
     gfx.drawRectSolid(6.0f, 4.0f, 308.0f, 50.0f, 0.65f, pal::kBgDeep);
     gfx.drawRectSolid(6.0f, kFpBotY, 308.0f, 54.0f, 0.65f, pal::kBgDeep);
 
-    char custLbl[20]{};
+    char custLbl[20]{}, qrLbl[24]{};
     std::snprintf(custLbl, sizeof(custLbl), "CUSTOM (%d)", customListCount_);
-    drawFpBox(gfx, font, 14.0f,  6.0f, 94.0f, 18.0f, "BOARDS (10)",
+    std::snprintf(qrLbl, sizeof(qrLbl), "SAVED QR (%d)", savedSeedCount_ + customListCount_);
+    drawFpBox(gfx, font, 12.0f,  6.0f, 86.0f, 18.0f, "BOARDS 10",
               (freePlayTab_ == 0) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
               (freePlayTab_ == 0) ? pal::kGoldHi : pal::kSteelLight, 0.74f);
-    drawFpBox(gfx, font, 113.0f, 6.0f, 94.0f, 18.0f, custLbl,
+    drawFpBox(gfx, font, 101.0f, 6.0f, 92.0f, 18.0f, custLbl,
               (freePlayTab_ == 1) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
-              (freePlayTab_ == 1) ? pal::kCyanBright : pal::kSteelLight, 0.74f);
-    drawFpBox(gfx, font, 212.0f, 6.0f, 94.0f, 18.0f, "+ BUILD",
+              (freePlayTab_ == 1) ? pal::kGoldHi : pal::kSteelLight, 0.74f);
+    drawFpBox(gfx, font, 196.0f, 6.0f, 112.0f, 18.0f, qrLbl,
               sprites_panel_gold_9slice_idx, pal::kGoldHi, 0.74f);
 
     const auto& bdef = data::getStarterBallDef(selectedBall_);
@@ -107,13 +108,17 @@ void DeckUi::drawFreePlayScreen(const GfxEngine& gfx, const PixelFont& font) con
     gfx.drawRectSolid(301.0f, kFpTopY + 2.0f, 4.0f, kFpViewH - 4.0f, 0.55f, pal::kBgSlate);
     gfx.drawRectSolid(301.0f, kFpTopY + 2.0f + frac * (kFpViewH - 22.0f), 4.0f, 18.0f, 0.58f, pal::kGoldHi);
 
-    drawFpBox(gfx, font, 14.0f,  188.0f, 66.0f,  34.0f, "UP",      sprites_panel_9slice_idx, pal::kCyanHi, 0.72f);
-    drawFpBox(gfx, font, 86.0f,  188.0f, 66.0f,  34.0f, "DN",      sprites_panel_9slice_idx, pal::kCyanHi, 0.72f);
     if (freePlayTab_ == 1) {
-        drawFpBox(gfx, font, 158.0f, 188.0f, 74.0f, 34.0f, "SCAN QR", sprites_panel_9slice_idx, pal::kAmber, 0.72f);
-        drawFpBox(gfx, font, 236.0f, 188.0f, 70.0f, 34.0f, "B:BACK",  sprites_panel_gold_9slice_idx, pal::kGoldHi, 0.72f);
+        drawFpBox(gfx, font, 12.0f,  188.0f, 36.0f, 34.0f, "UP",      sprites_panel_9slice_idx, pal::kCyanHi, 0.72f);
+        drawFpBox(gfx, font, 51.0f,  188.0f, 36.0f, 34.0f, "DN",      sprites_panel_9slice_idx, pal::kCyanHi, 0.72f);
+        drawFpBox(gfx, font, 90.0f,  188.0f, 72.0f, 34.0f, "+ BUILD", sprites_panel_gold_9slice_idx, pal::kGoldHi, 0.72f);
+        drawFpBox(gfx, font, 165.0f, 188.0f, 74.0f, 34.0f, "SCAN QR", sprites_panel_9slice_idx, pal::kAmber, 0.72f);
+        drawFpBox(gfx, font, 242.0f, 188.0f, 66.0f, 34.0f, "B:BACK",  sprites_panel_9slice_idx, pal::kCyanHi, 0.72f);
     } else {
-        drawFpBox(gfx, font, 160.0f, 188.0f, 146.0f, 34.0f, "B: BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi, 0.72f);
+        drawFpBox(gfx, font, 12.0f,  188.0f, 54.0f, 34.0f, "UP",      sprites_panel_9slice_idx, pal::kCyanHi, 0.72f);
+        drawFpBox(gfx, font, 70.0f,  188.0f, 54.0f, 34.0f, "DN",      sprites_panel_9slice_idx, pal::kCyanHi, 0.72f);
+        drawFpBox(gfx, font, 128.0f, 188.0f, 90.0f, 34.0f, "+ BUILD", sprites_panel_gold_9slice_idx, pal::kGoldHi, 0.72f);
+        drawFpBox(gfx, font, 222.0f, 188.0f, 86.0f, 34.0f, "B: BACK", sprites_panel_9slice_idx, pal::kCyanHi, 0.72f);
     }
 }
 

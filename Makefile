@@ -12,7 +12,7 @@ include $(DEVKITARM)/3ds_rules
 #---------------------------------------------------------------------------------
 TARGET		:=	pinrogue
 APP_TITLE	:=	PINROGUE
-APP_DESCRIPTION	:=	Roguelite Pinball V2.0
+APP_DESCRIPTION	:=	Roguelite Pinball V3.0
 APP_AUTHOR	:=	PINROGUE
 ICON		:=	icon.png
 

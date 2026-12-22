@@ -45,8 +45,8 @@ void drawForgeBtn(const GfxEngine& gfx, const PixelFont& font, float x, float y,
     drawFittedText(font, lbl, x + w * 0.5f, y + (h - 8.0f) * 0.5f, w - 8.0f, 1, col, TextAlign::Center, 0.85f);
 }
 
-const char* forgeKindTag(uint8_t k) {
-    return (k == 0u) ? "[CARD]" : ((k == 1u) ? "[PIECE]" : "[RELIC]");
+const char* forgeKindWord(uint8_t k) {
+    return (k == 0u) ? "CARD" : ((k == 1u) ? "PIECE" : "RELIC");
 }
 
 u32 forgeKindColor(uint8_t k) {
@@ -56,7 +56,7 @@ u32 forgeKindColor(uint8_t k) {
 const char* forgeBonusLine(uint8_t k) {
     if (k == 0u) return "MK II: +50% POWER & +30% FREE ECHO";
     if (k == 1u) return "MK II: +50% EFFECT & -25% COOLDOWN";
-    return "MK II: +50% STAT & PROC POWER";
+    return "MK II: +50% STAT & TRIGGER POWER";
 }
 
 }
@@ -84,8 +84,8 @@ void DeckUi::updateForgeOverlay(bool touchDown, int tx, int ty, float dtSec, u32
     for (int r = 0; r < 4; ++r) {
         const int idx = forgeScroll_ + r;
         if (idx >= n) break;
-        offerBtns_[r].x = 14.0f; offerBtns_[r].y = 40.0f + static_cast<float>(r) * 24.0f;
-        offerBtns_[r].w = 284.0f; offerBtns_[r].h = 22.0f;
+        offerBtns_[r].x = 12.0f; offerBtns_[r].y = 34.0f + static_cast<float>(r) * 26.0f;
+        offerBtns_[r].w = 286.0f; offerBtns_[r].h = 24.0f;
         if (offerBtns_[r].update(touchDown, tx, ty, dtSec)) {
             if (menuCursor_ == idx) state.forgeUpgradeItem(entries[idx].kind, entries[idx].slotIdx, bus);
             else { menuCursor_ = idx; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, idx, 0}); }
@@ -124,41 +124,50 @@ void DeckUi::drawForgeOverlay(const GfxEngine& gfx, const PixelFont& font,
     const auto& r = state.run();
 
     char hdr[48]{};
-    std::snprintf(hdr, sizeof(hdr), "BOARD FORGE   COINS:%d", static_cast<int>(r.coins));
-    drawFittedText(font, hdr, 160.0f, 10.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
-    drawFittedText(font, state.statusLine(), 160.0f, 23.0f, 296.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
+    std::snprintf(hdr, sizeof(hdr), "BOARD FORGE   COINS: %d", static_cast<int>(r.coins));
+    drawFittedText(font, hdr, 160.0f, 8.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
+    const char* sub = (state.statusLine()[0] != '\0') ? state.statusLine() : "UPGRADE ITEMS TO MK II";
+    drawFittedText(font, sub, 160.0f, 20.0f, 296.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
 
     for (int row = 0; row < 4; ++row) {
         const int idx = forgeScroll_ + row;
         if (idx >= n) break;
         const ForgeEntry& e = entries[idx];
-        const float ry = 40.0f + static_cast<float>(row) * 24.0f;
+        const float ry = 34.0f + static_cast<float>(row) * 26.0f;
+        const bool selRow = (menuCursor_ == idx);
         drawNineSlice(gfx, e.mk2 ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx,
-                      14.0f, ry, 284.0f, 22.0f, 4, 0.48f);
-        if (menuCursor_ == idx) drawFocusOutline(gfx, 14.0f, ry, 284.0f, 22.0f, 0.80f);
-        if (e.def) drawItemIcon(gfx, *e.def, 26.0f, ry + 11.0f, 15.0f, 0.58f);
-        font.draw(forgeKindTag(e.kind), 38.0f, ry + 7.0f, 1, forgeKindColor(e.kind), TextAlign::Left, 0.62f);
-        drawFittedText(font, e.def ? e.def->name : "ITEM", 90.0f, ry + 7.0f, 142.0f, 1,
+                      12.0f, ry, 286.0f, 24.0f, 4, 0.48f);
+        if (selRow) {
+            gfx.drawRectSolid(16.0f, ry + 3.0f, 278.0f, 18.0f, 0.50f, pal::kBgTile);
+            drawFocusOutline(gfx, 12.0f, ry, 286.0f, 24.0f, 0.80f);
+        }
+        if (e.def) drawItemIcon(gfx, *e.def, 26.0f, ry + 12.0f, 18.0f, 0.58f);
+        gfx.drawRectSolid(40.0f, ry + 6.0f, 40.0f, 12.0f, 0.56f, forgeKindColor(e.kind));
+        drawFittedText(font, forgeKindWord(e.kind), 60.0f, ry + 8.0f, 36.0f, 1, pal::kBgDeep, TextAlign::Center, 0.62f);
+        drawFittedText(font, e.def ? e.def->name : "ITEM", 85.0f, ry + 8.0f, 152.0f, 1,
                        pal::kWhiteHi, TextAlign::Left, 0.62f);
         if (e.mk2) {
-            font.draw("MK II", 292.0f, ry + 7.0f, 1, pal::kCyanBright, TextAlign::Right, 0.62f);
+            gfx.drawRectSolid(244.0f, ry + 5.0f, 48.0f, 14.0f, 0.56f, pal::kCyanDark);
+            font.draw("MK II", 268.0f, ry + 8.0f, 1, pal::kCyanHi, TextAlign::Center, 0.62f);
         } else {
             const bool afford = (r.coins >= e.cost);
-            font.drawf(292.0f, ry + 7.0f, 1, afford ? pal::kGoldHi : pal::kCrimsonHi,
+            font.drawf(291.0f, ry + 8.0f, 1, afford ? pal::kGoldHi : pal::kCrimsonHi,
                        TextAlign::Right, 0.62f, "%dC", e.cost);
         }
     }
 
     const float maxTop = static_cast<float>(std::max(1, n - 4));
     const float frac = static_cast<float>(forgeScroll_) / maxTop;
-    gfx.drawRectSolid(301.0f, 42.0f, 4.0f, 90.0f, 0.55f, pal::kBgSlate);
-    gfx.drawRectSolid(301.0f, 42.0f + frac * 72.0f, 4.0f, 18.0f, 0.58f, pal::kGoldHi);
+    gfx.drawRectSolid(302.0f, 36.0f, 4.0f, 98.0f, 0.55f, pal::kBgSlate);
+    gfx.drawRectSolid(302.0f, 36.0f + frac * 80.0f, 4.0f, 18.0f, 0.58f, pal::kGoldHi);
 
     const ForgeEntry& sel = entries[std::max(0, std::min(n - 1, menuCursor_))];
-    drawNineSlice(gfx, sprites_panel_9slice_idx, 14.0f, 140.0f, 292.0f, 42.0f, 5, 0.48f);
+    drawNineSlice(gfx, sprites_panel_9slice_idx, 12.0f, 141.0f, 296.0f, 42.0f, 5, 0.48f);
     if (sel.def) {
-        drawFittedText(font, sel.def->shortDesc, 160.0f, 147.0f, 280.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.65f);
-        drawFittedText(font, forgeBonusLine(sel.kind), 160.0f, 163.0f, 280.0f, 1,
+        char nowLine[72]{};
+        std::snprintf(nowLine, sizeof(nowLine), "NOW: %s", sel.def->shortDesc);
+        drawFittedText(font, nowLine, 160.0f, 149.0f, 284.0f, 1, pal::kWhiteHi, TextAlign::Center, 0.65f);
+        drawFittedText(font, forgeBonusLine(sel.kind), 160.0f, 165.0f, 284.0f, 1,
                        sel.mk2 ? pal::kCyanBright : pal::kGoldHi, TextAlign::Center, 0.65f);
     }
 

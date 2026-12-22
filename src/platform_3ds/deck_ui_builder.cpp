@@ -25,16 +25,41 @@ CanvasMap makeCanvasMap(uint8_t heightMode) {
 }
 
 struct RectBtn { int id; float x, y, w, h; };
-constexpr RectBtn kToolBtns[18] = {
+constexpr RectBtn kToolBtns[19] = {
     { 0, 146.0f,  24.0f, 80.0f, 21.0f }, { 1, 230.0f,  24.0f, 80.0f, 21.0f },
     { 2, 146.0f,  48.0f, 80.0f, 21.0f }, { 3, 230.0f,  48.0f, 80.0f, 21.0f },
     { 4, 146.0f,  72.0f, 80.0f, 21.0f }, { 5, 230.0f,  72.0f, 80.0f, 21.0f },
     { 6, 146.0f,  96.0f, 80.0f, 21.0f }, { 7, 230.0f,  96.0f, 80.0f, 21.0f },
     { 8,  146.0f, 123.0f, 80.0f, 20.0f }, { 9,  230.0f, 123.0f, 80.0f, 20.0f },
-    { 10, 146.0f, 146.0f, 80.0f, 20.0f }, { 11, 230.0f, 146.0f, 80.0f, 20.0f },
+    { 10, 146.0f, 146.0f, 52.0f, 20.0f }, { 11, 202.0f, 146.0f, 52.0f, 20.0f }, { 18, 258.0f, 146.0f, 52.0f, 20.0f },
     { 12, 146.0f, 173.0f, 52.0f, 26.0f }, { 13, 202.0f, 173.0f, 52.0f, 26.0f }, { 14, 258.0f, 173.0f, 52.0f, 26.0f },
     { 15, 146.0f, 204.0f, 52.0f, 26.0f }, { 16, 202.0f, 204.0f, 52.0f, 26.0f }, { 17, 258.0f, 204.0f, 52.0f, 26.0f }
 };
+
+const char* cyclePocketType(uint8_t& flags, uint8_t flagBit, uint8_t& kind) {
+    static constexpr data::HoleKind kCycle[6] = {
+        data::HoleKind::Shop, data::HoleKind::Multiball, data::HoleKind::Overcharge,
+        data::HoleKind::Bounty, data::HoleKind::Warp, data::HoleKind::Secret
+    };
+    static constexpr const char* kNames[6] = {
+        "LOOT", "LOCK", "BOOST", "BOUNTY", "WARP", "VAULT"
+    };
+    if ((flags & flagBit) == 0u) {
+        flags |= flagBit;
+        kind = static_cast<uint8_t>(kCycle[0]);
+        return kNames[0];
+    }
+    int cur = -1;
+    for (int i = 0; i < 6; ++i) {
+        if (kind == static_cast<uint8_t>(kCycle[i])) { cur = i; break; }
+    }
+    if (cur < 0 || cur == 5) {
+        flags &= static_cast<uint8_t>(~flagBit);
+        return "OFF";
+    }
+    kind = static_cast<uint8_t>(kCycle[cur + 1]);
+    return kNames[cur + 1];
+}
 
 void clampEditableCoord(uint8_t heightMode, float bx, float by, uint8_t& outX, uint8_t& outYHalf) {
     const int bh = data::customBoardHeightPx(heightMode);
@@ -180,7 +205,12 @@ void DeckUi::updateTableBuilder(bool touchDown, int tx, int ty, float dtSec, u32
                 }
                 if (n == 0) std::snprintf(slug, sizeof(slug), "TABLE"); else slug[n] = '\0';
                 std::snprintf(bmpPath, sizeof(bmpPath), "sdmc:/3ds/pinrogue/exports/TBL_%s.bmp", slug);
-                builderBmpSaved_ = exportQrBmp(builderQr_, bmpPath, 4, 4);
+                char qrSub[48]{};
+                std::snprintf(qrSub, sizeof(qrSub), "%s - %s %dPX",
+                              builderSpec_.name,
+                              data::biomeShortName(static_cast<data::BiomeId>(builderSpec_.biomeId)),
+                              data::customBoardHeightPx(builderSpec_.heightMode));
+                builderBmpSaved_ = exportQrBmp(builderQr_, bmpPath, 4, 4, "PINROGUE BOARD", qrSub);
                 std::snprintf(builderMsg_, sizeof(builderMsg_), builderBmpSaved_ ? "EXPORTED QR .BMP!" : "BMP EXPORT FAILED");
                 bus.push({core::EventType::CardCast, 119.0f, 150.0f, 1.0f, 0, static_cast<uint8_t>(builderBmpSaved_ ? 5u : 8u)});
             }
@@ -321,10 +351,13 @@ void DeckUi::updateTableBuilder(bool touchDown, int tx, int ty, float dtSec, u32
             builderSpec_.flags = static_cast<uint8_t>((builderSpec_.flags & ~(data::kCustomFlagLeftRamp | data::kCustomFlagRightRamp)) | nxt);
             syncBuilderWorld(world); bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 10, 0});
         } else if (id == 11) {
-            const uint8_t cur = builderSpec_.flags & static_cast<uint8_t>(data::kCustomFlagLeftPkt | data::kCustomFlagRightPkt);
-            const uint8_t nxt = (cur == 0u) ? data::kCustomFlagLeftPkt : ((cur == data::kCustomFlagLeftPkt) ? data::kCustomFlagRightPkt : ((cur == data::kCustomFlagRightPkt) ? static_cast<uint8_t>(data::kCustomFlagLeftPkt | data::kCustomFlagRightPkt) : 0u));
-            builderSpec_.flags = static_cast<uint8_t>((builderSpec_.flags & ~(data::kCustomFlagLeftPkt | data::kCustomFlagRightPkt)) | nxt);
+            const char* name = cyclePocketType(builderSpec_.flags, data::kCustomFlagLeftPkt, builderSpec_.leftPocketKind);
+            std::snprintf(builderMsg_, sizeof(builderMsg_), "LEFT POCKET: %s", name);
             syncBuilderWorld(world); bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 11, 0});
+        } else if (id == 18) {
+            const char* name = cyclePocketType(builderSpec_.flags, data::kCustomFlagRightPkt, builderSpec_.rightPocketKind);
+            std::snprintf(builderMsg_, sizeof(builderMsg_), "RIGHT POCKET: %s", name);
+            syncBuilderWorld(world); bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 18, 0});
         } else if (id == 12) { builderMode_ = 1; bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 12, 0}); }
         else if (id == 13) {
             const bool empty = (builderSpec_.bumperCount == 0 && builderSpec_.gearCount == 0 && builderSpec_.moverCount == 0 &&

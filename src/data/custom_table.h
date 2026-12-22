@@ -88,6 +88,9 @@ struct CustomTableSpec {
     uint8_t warpAYHalf = 74;
     uint8_t warpBX = 192;
     uint8_t warpBYHalf = 74;
+
+    uint8_t leftPocketKind = static_cast<uint8_t>(HoleKind::Shop);
+    uint8_t rightPocketKind = static_cast<uint8_t>(HoleKind::Multiball);
 };
 
 struct TableValidationResult {

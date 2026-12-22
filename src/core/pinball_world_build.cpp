@@ -173,7 +173,7 @@ void PinballWorld::buildTableGeometry() {
         polygonFixtures_.push_back(wp);
     }
 
-    {
+    if (t.spinner.halfW > 0.5f && t.spinner.halfH > 0.5f) {
         b2PolygonShape spinBox;
         spinBox.SetAsBox(cfg::pxToM(t.spinner.halfW), cfg::pxToM(t.spinner.halfH),
                          toMeters(t.spinner.centerPx), 0.0f);

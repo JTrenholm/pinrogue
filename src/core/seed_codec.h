@@ -7,6 +7,8 @@
 #include <ctime>
 
 #include "data/balls_data.h"
+#include "data/boss_data.h"
+#include "data/tables_data.h"
 
 namespace core {
 
@@ -148,6 +150,70 @@ inline SeedSpec dailySpecForYmd(uint32_t ymd) {
     spec.starterBallId = static_cast<uint8_t>((x >> 8) % static_cast<uint32_t>(data::kStarterBallCount));
     spec.modeBits = 3u;
     return spec;
+}
+
+enum class DailyGoalKind : uint8_t {
+    ScoreTarget = 0,
+    MinionHunt = 1,
+    CoinHarvest = 2,
+    SpeedBoss = 3
+};
+
+struct DailyChallengeSpec {
+    SeedSpec seed{};
+    DailyGoalKind goalKind = DailyGoalKind::ScoreTarget;
+    int targetValue = 10000;
+    int timeLimitSec = 0;
+    data::BiomeId forcedBiome = data::BiomeId::ArcadeCrypt;
+    data::FloorMutatorId forcedMutator = data::FloorMutatorId::StandardCrypt;
+    data::StarterBallId forcedBall = data::StarterBallId::Steel;
+    data::BossId forcedBoss = data::BossId::ClockworkMechBeast;
+    const char* title = "ARCADE SCORE RUSH";
+    char goalSummary[48]{};
+};
+
+inline DailyChallengeSpec dailyChallengeForYmd(uint32_t ymd) {
+    static constexpr data::BiomeId kDailyBiomes[9] = {
+        data::BiomeId::ArcadeCrypt, data::BiomeId::ClockworkFoundry, data::BiomeId::NeonCasino,
+        data::BiomeId::VoidObservatory, data::BiomeId::SunkenReactor, data::BiomeId::ObsidianVault,
+        data::BiomeId::PlagueWarren, data::BiomeId::FrostSpire, data::BiomeId::EmberFurnace
+    };
+    static constexpr data::BossId kDailyBosses[8] = {
+        data::BossId::ClockworkMechBeast, data::BossId::VoltSentinel, data::BossId::HiveMatriarch,
+        data::BossId::MirrorTwins, data::BossId::IronBastion, data::BossId::SiphonLeech,
+        data::BossId::MortarRig, data::BossId::PhantomWeaver
+    };
+    DailyChallengeSpec out{};
+    out.seed = dailySpecForYmd(ymd);
+    const uint32_t h = out.seed.runSeed;
+    out.goalKind = static_cast<DailyGoalKind>(h & 3u);
+    out.forcedBiome = kDailyBiomes[(h >> 4) % 9u];
+    out.forcedMutator = static_cast<data::FloorMutatorId>((h >> 12) % static_cast<uint32_t>(data::FloorMutatorId::Count));
+    out.forcedBall = static_cast<data::StarterBallId>(out.seed.starterBallId);
+    out.forcedBoss = kDailyBosses[(h >> 16) % 8u];
+
+    if (out.goalKind == DailyGoalKind::ScoreTarget) {
+        out.title = "ARCADE SCORE RUSH";
+        out.targetValue = 8000 + static_cast<int>(ymd % 5u) * 2000;
+        out.timeLimitSec = 0;
+        std::snprintf(out.goalSummary, sizeof(out.goalSummary), "REACH %d PTS (3 BALLS)", out.targetValue);
+    } else if (out.goalKind == DailyGoalKind::MinionHunt) {
+        out.title = "MINION EXTERMINATOR";
+        out.targetValue = 16 + static_cast<int>(ymd % 4u) * 4;
+        out.timeLimitSec = 90;
+        std::snprintf(out.goalSummary, sizeof(out.goalSummary), "DESTROY %d MINIONS IN 90S", out.targetValue);
+    } else if (out.goalKind == DailyGoalKind::CoinHarvest) {
+        out.title = "VAULT COIN RUSH";
+        out.targetValue = 60 + static_cast<int>(ymd % 5u) * 15;
+        out.timeLimitSec = 0;
+        std::snprintf(out.goalSummary, sizeof(out.goalSummary), "COLLECT %d COINS (3 BALLS)", out.targetValue);
+    } else {
+        out.title = "BOSS BLITZ";
+        out.targetValue = 1;
+        out.timeLimitSec = ((ymd & 1u) == 0u) ? 45 : 50;
+        std::snprintf(out.goalSummary, sizeof(out.goalSummary), "DEFEAT BOSS IN %dS", out.timeLimitSec);
+    }
+    return out;
 }
 
 }

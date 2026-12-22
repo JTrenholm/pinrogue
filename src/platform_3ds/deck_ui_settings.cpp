@@ -61,9 +61,10 @@ void DeckUi::init(bool showWireframes, const core::UserSettings& settings) {
     for (int i = 0; i < 8; ++i) menuBtns_[i].init(14.0f, 40.0f, 142.0f, 38.0f, "", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
     for (int i = 0; i < 8; ++i) {
         const float cx = (i % 2 == 0) ? 12.0f : 164.0f;
-        const float cy = 26.0f + static_cast<float>(i / 2) * 36.0f;
-        setBtns_[i].init(cx, cy, 144.0f, 32.0f, "", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
+        const float cy = 26.0f + static_cast<float>(i / 2) * 30.0f;
+        setBtns_[i].init(cx, cy, 144.0f, 26.0f, "", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
     }
+    setBtns_[8].init(12.0f, 146.0f, 296.0f, 24.0f, "", sprites_panel_9slice_idx, 1, pal::kWhiteHi);
     for (int i = 0; i < data::kMaxHandCards; ++i) {
         cardFocus_[i] = core::SpringFloat{0.0f, 0.0f, 0.0f, 260.0f, 22.0f};
     }
@@ -107,10 +108,18 @@ void DeckUi::enterScreen(AppScreen next) {
     screen_ = next;
     menuCursor_ = 0;
     waitTouchRelease_ = true;
+    aboutModalOpen_ = false;
+    aboutModalItemId_ = 0;
     resetAllButtonStates();
     if (next == AppScreen::MainHub || next == AppScreen::SeedMenu) {
         cachedDailyYmd_ = core::currentLocalYmd();
         core::loadDailyRecord(cachedDailyYmd_, cachedDaily_);
+    }
+    if (next == AppScreen::SeedMenu) {
+        seedMenuTab_ = 0;
+        qrGalleryIdx_ = 0;
+        qrGalleryBmpSaved_ = false;
+        refreshSavedQrGallery();
     }
     const bool keepPauseState =
         (prev == AppScreen::InRun && next == AppScreen::Pause) ||
@@ -124,8 +133,13 @@ void DeckUi::enterScreen(AppScreen next) {
         visualResetPending_ = true;
     }
     if (prev == AppScreen::QrScanner && next != AppScreen::QrScanner) qrScanner_.shutdown();
-    if (next == AppScreen::FreePlay) { refreshCustomTablesList(); builderTestMode_ = false; }
-    else if (next != AppScreen::InRun && next != AppScreen::TableBuilder) { builderTestMode_ = false; }
+    if (next == AppScreen::FreePlay) {
+        refreshCustomTablesList();
+        savedSeedCount_ = listSavedSeedEntries(savedSeeds_, kMaxSavedSeeds);
+        builderTestMode_ = false;
+    } else if (next != AppScreen::InRun && next != AppScreen::TableBuilder) {
+        builderTestMode_ = false;
+    }
 }
 
 void DeckUi::togglePause(core::GameState& state, core::EventBus& bus) {
@@ -185,6 +199,18 @@ void DeckUi::startSeededRunFlow(const core::SeedSpec& spec, core::GameState& sta
     enterScreen(AppScreen::InRun);
 }
 
+void DeckUi::startDailyRunFlow(uint32_t ymd, core::GameState& state,
+                               core::PinballWorld& world, core::BossSystem& boss, core::EventBus& bus, core::Rng& rng) {
+    boss.reset();
+    clearTransientHud();
+    visualResetPending_ = true;
+    state.beginDailyRun(ymd, world, boss, bus, rng);
+    focusedCard_ = lastSnappedCard_ = 0;
+    carouselScroll_.value = carouselScroll_.target = carouselScroll_.velocity = 0.0f;
+    inspectingDeck_ = false;
+    enterScreen(AppScreen::InRun);
+}
+
 DeckActions DeckUi::update(bool touchDown, int tx, int ty, float dtSec,
                            core::GameState& state, core::PinballWorld& world,
                            core::BossSystem& boss, cfg::TuningConfig& tuning,
@@ -219,7 +245,7 @@ void DeckUi::updateSettings(bool touchDown, int tx, int ty, float dtSec, u32 kDo
                             core::GameState& state, core::PinballWorld& world,
                             core::BossSystem& boss, cfg::TuningConfig& tuning,
                             core::UserSettings& settings, core::EventBus& bus, DeckActions& act) {
-    menuCursor_ = std::max(0, std::min(9, menuCursor_));
+    menuCursor_ = std::max(0, std::min(10, menuCursor_));
     if (kDown & KEY_B) {
         enterScreen(settingsReturn_);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
@@ -227,23 +253,24 @@ void DeckUi::updateSettings(bool touchDown, int tx, int ty, float dtSec, u32 kDo
     }
     if (kDown & (KEY_DLEFT | KEY_DRIGHT)) {
         if (menuCursor_ < 8) menuCursor_ ^= 1;
-        else menuCursor_ = (menuCursor_ == 8) ? 9 : 8;
+        else if (menuCursor_ >= 9) menuCursor_ = (menuCursor_ == 9) ? 10 : 9;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
     } else if (kDown & KEY_DUP) {
-        if (menuCursor_ == 8) menuCursor_ = 6;
-        else if (menuCursor_ == 9) menuCursor_ = 7;
-        else if (menuCursor_ < 2) menuCursor_ = (menuCursor_ == 0) ? 8 : 9;
+        if (menuCursor_ >= 9) menuCursor_ = 8;
+        else if (menuCursor_ == 8) menuCursor_ = 6;
+        else if (menuCursor_ < 2) menuCursor_ = (menuCursor_ == 0) ? 9 : 10;
         else menuCursor_ -= 2;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
     } else if (kDown & KEY_DDOWN) {
-        if (menuCursor_ >= 8) menuCursor_ = (menuCursor_ == 8) ? 0 : 1;
-        else if (menuCursor_ >= 6) menuCursor_ = (menuCursor_ == 6) ? 8 : 9;
+        if (menuCursor_ >= 9) menuCursor_ = (menuCursor_ == 9) ? 0 : 1;
+        else if (menuCursor_ == 8) menuCursor_ = 9;
+        else if (menuCursor_ >= 6) menuCursor_ = 8;
         else menuCursor_ += 2;
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.8f, 0, 0});
     }
 
     const bool pressA = (kDown & KEY_A) != 0;
-    for (int i = 0; i < 8; ++i) {
+    for (int i = 0; i < 9; ++i) {
         if (!setBtns_[i].update(touchDown, tx, ty, dtSec) && !(pressA && menuCursor_ == i)) continue;
         menuCursor_ = i;
         switch (i) {
@@ -268,6 +295,7 @@ void DeckUi::updateSettings(bool touchDown, int tx, int ty, float dtSec, u32 kDo
             case 6: settings.flipperMap = (settings.flipperMap == core::FlipperMap::ShoulderButtons)
                         ? core::FlipperMap::DpadAndFace : core::FlipperMap::ShoulderButtons; break;
             case 7: settings.nudgeSens = static_cast<core::NudgeSens>((static_cast<int>(settings.nudgeSens) + 1) % 3); break;
+            case 8: settings.stereo3dEnabled = !settings.stereo3dEnabled; break;
         }
         tuning.sfxEnabled = settings.sfxEnabled;
         tuning.shakeScale = settings.shakeScale;
@@ -299,7 +327,7 @@ void DeckUi::updateSettings(bool touchDown, int tx, int ty, float dtSec, u32 kDo
     }
 
     secondaryBtn_.x = 148.0f; secondaryBtn_.y = 174.0f; secondaryBtn_.w = 66.0f; secondaryBtn_.h = 38.0f;
-    if (secondaryBtn_.update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 8)) {
+    if (secondaryBtn_.update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 9)) {
         tutorialReturn_ = AppScreen::Settings;
         tutorialPage_ = 0;
         enterScreen(AppScreen::Tutorial);
@@ -308,7 +336,7 @@ void DeckUi::updateSettings(bool touchDown, int tx, int ty, float dtSec, u32 kDo
     }
 
     backBtn_.x = 220.0f; backBtn_.y = 174.0f; backBtn_.w = 88.0f; backBtn_.h = 38.0f;
-    if (backBtn_.update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 9)) {
+    if (backBtn_.update(touchDown, tx, ty, dtSec) || (pressA && menuCursor_ == 10)) {
         enterScreen(settingsReturn_);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0});
     }
@@ -376,21 +404,24 @@ void DeckUi::updatePause(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
 void DeckUi::drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
                                 const core::UserSettings& s) const {
     font.draw("SETTINGS", 160.0f, 11.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
-    font.draw("V2.0", 304.0f, 11.0f, 1, pal::kSteelMid, TextAlign::Right, 0.85f);
-    char lbls[8][24]{};
-    std::snprintf(lbls[0], 24, "AUDIO: %s", (s.sfxEnabled && s.bgmEnabled) ? "ALL" : (s.sfxEnabled ? "SFX" : "OFF"));
-    std::snprintf(lbls[1], 24, "VOL: %d%%", static_cast<int>(s.sfxVolume01 * 100.0f + 0.5f));
-    std::snprintf(lbls[2], 24, "SHAKE: %s", (s.shakeScale < 0.1f) ? "OFF" : ((s.shakeScale < 0.6f) ? "LOW" : "FULL"));
-    std::snprintf(lbls[3], 24, "HITSTOP: %s", s.hitStopFlash ? "ON" : "OFF");
-    std::snprintf(lbls[4], 24, "COLOR: %s", s.colorblind == core::ColorblindMode::Deuteranopia ? "DEUTER"
+    font.draw("V3.0", 304.0f, 11.0f, 1, pal::kSteelMid, TextAlign::Right, 0.85f);
+    char lbls[9][28]{};
+    std::snprintf(lbls[0], 28, "AUDIO: %s", (s.sfxEnabled && s.bgmEnabled) ? "ALL" : (s.sfxEnabled ? "SFX" : "OFF"));
+    std::snprintf(lbls[1], 28, "VOL: %d%%", static_cast<int>(s.sfxVolume01 * 100.0f + 0.5f));
+    std::snprintf(lbls[2], 28, "SHAKE: %s", (s.shakeScale < 0.1f) ? "OFF" : ((s.shakeScale < 0.6f) ? "LOW" : "FULL"));
+    std::snprintf(lbls[3], 28, "HITSTOP: %s", s.hitStopFlash ? "ON" : "OFF");
+    std::snprintf(lbls[4], 28, "COLOR: %s", s.colorblind == core::ColorblindMode::Deuteranopia ? "DEUTER"
                                           : (s.colorblind == core::ColorblindMode::HighContrast ? "HICONT" : "DEF"));
-    std::snprintf(lbls[5], 24, "CAM: %s", s.defaultCameraMode ? "FULL" : "FOLLOW");
-    std::snprintf(lbls[6], 24, "FLIP: %s", (s.flipperMap == core::FlipperMap::DpadAndFace) ? "DPAD+A" : "L+R");
-    std::snprintf(lbls[7], 24, "NUDGE: %s", s.nudgeSens == core::NudgeSens::Low ? "LOW"
+    std::snprintf(lbls[5], 28, "CAM: %s", s.defaultCameraMode ? "FULL" : "FOLLOW");
+    std::snprintf(lbls[6], 28, "FLIP: %s", (s.flipperMap == core::FlipperMap::DpadAndFace) ? "DPAD+A" : "L+R");
+    std::snprintf(lbls[7], 28, "NUDGE: %s", s.nudgeSens == core::NudgeSens::Low ? "LOW"
                                           : (s.nudgeSens == core::NudgeSens::High ? "HIGH" : "MED"));
-    for (int i = 0; i < 8; ++i) {
+    std::snprintf(lbls[8], 28, "3D DEPTH (BETA): %s", s.stereo3dEnabled ? "ON" : "OFF");
+    for (int i = 0; i < 9; ++i) {
+        const size_t pnl = (i == 8 && s.stereo3dEnabled) ? sprites_panel_gold_9slice_idx : sprites_panel_9slice_idx;
+        const u32 col = (i == 8 && s.stereo3dEnabled) ? pal::kGoldHi : pal::kCyanHi;
         drawBox(gfx, font, setBtns_[i].x, setBtns_[i].y, setBtns_[i].w, setBtns_[i].h,
-                lbls[i], sprites_panel_9slice_idx, pal::kCyanHi);
+                lbls[i], pnl, col);
         if (menuCursor_ == i) drawFocusOutline(gfx, setBtns_[i].x, setBtns_[i].y, setBtns_[i].w, setBtns_[i].h, 0.80f);
     }
     const u32 delCol = (activeSlotIdx_ >= 0) ? pal::kCrimsonHi : pal::kSteelMid;
@@ -400,8 +431,8 @@ void DeckUi::drawSettingsScreen(const GfxEngine& gfx, const PixelFont& font,
     drawChargeBar(gfx, 12.0f, 204.0f, 130.0f, 8.0f, deleteHoldSec_ / 2.0f, pal::kCrimsonHi, pal::kBgDeep, 0.65f);
     drawBox(gfx, font, 148.0f, 174.0f, 66.0f, 38.0f, "GUIDE", sprites_panel_9slice_idx, pal::kGoldHi);
     drawBox(gfx, font, 220.0f, 174.0f, 88.0f, 38.0f, "B:BACK", sprites_panel_gold_9slice_idx, pal::kGoldHi);
-    if (menuCursor_ == 8) drawFocusOutline(gfx, 148.0f, 174.0f, 66.0f, 38.0f, 0.80f);
-    else if (menuCursor_ == 9) drawFocusOutline(gfx, 220.0f, 174.0f, 88.0f, 38.0f, 0.80f);
+    if (menuCursor_ == 9) drawFocusOutline(gfx, 148.0f, 174.0f, 66.0f, 38.0f, 0.80f);
+    else if (menuCursor_ == 10) drawFocusOutline(gfx, 220.0f, 174.0f, 88.0f, 38.0f, 0.80f);
 }
 
 void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font,
@@ -440,16 +471,16 @@ void DeckUi::drawPauseScreen(const GfxEngine& gfx, const PixelFont& font,
     drawNineSlice(gfx, sprites_panel_9slice_idx, 12.0f, 24.0f, 296.0f, 114.0f, 6, 0.45f);
 
     char hdr[48]{};
-    std::snprintf(hdr, sizeof(hdr), "FLR %d  %s  BALL:%s",
+    std::snprintf(hdr, sizeof(hdr), "FLOOR %d  %s  BALL:%s",
                   static_cast<int>(r.floorNum),
                   data::biomeShortName(static_cast<data::BiomeId>(r.currentBiomeId)),
                   bdef.name);
     drawFittedText(font, hdr, 160.0f, 31.0f, 282.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
 
-    font.drawf(20.0f,  44.0f, 1, syn.kinetic >= 2 ? pal::kAmber : pal::kSteelMid,        TextAlign::Left, 0.85f, "KIN:%d", syn.kinetic);
-    font.drawf(88.0f,  44.0f, 1, syn.swarm >= 2   ? pal::kVioletBright : pal::kSteelMid, TextAlign::Left, 0.85f, "SWM:%d", syn.swarm);
-    font.drawf(156.0f, 44.0f, 1, syn.volt >= 2    ? pal::kCyanBright : pal::kSteelMid,   TextAlign::Left, 0.85f, "VLT:%d", syn.volt);
-    font.drawf(224.0f, 44.0f, 1, syn.greed >= 2   ? pal::kGoldHi : pal::kSteelMid,       TextAlign::Left, 0.85f, "GRD:%d", syn.greed);
+    font.drawf(18.0f,  44.0f, 1, syn.kinetic >= 2 ? pal::kAmber : pal::kSteelMid,        TextAlign::Left, 0.85f, "KINETIC:%d", syn.kinetic);
+    font.drawf(104.0f, 44.0f, 1, syn.swarm >= 2   ? pal::kVioletBright : pal::kSteelMid, TextAlign::Left, 0.85f, "SWARM:%d", syn.swarm);
+    font.drawf(174.0f, 44.0f, 1, syn.volt >= 2    ? pal::kCyanBright : pal::kSteelMid,   TextAlign::Left, 0.85f, "VOLT:%d", syn.volt);
+    font.drawf(236.0f, 44.0f, 1, syn.greed >= 2   ? pal::kGoldHi : pal::kSteelMid,       TextAlign::Left, 0.85f, "GREED:%d", syn.greed);
 
     auto appendTag = [](char* buf, size_t cap, const char* tag) {
         size_t len = 0;

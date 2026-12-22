@@ -49,7 +49,7 @@ void GameState::bindSlot(SaveSlot* slot, int slotIndex) {
         runBossKillsForVampire_ = 0;
         runHardBossWith3Curses_ = 0;
         freeShopPickAvailable_ = false;
-        encTimerSec_ = encSpawnTimer_ = encMortarTimer_ = 0.0f;
+        encTimerSec_ = encSpawnTimer_ = encMortarTimer_ = encTargetTimer_ = 0.0f;
         encRampsDone_ = encRampsGoal_ = encDropsDone_ = encDropsGoal_ = 0;
         encBumpersDone_ = encBumpersGoal_ = encMinionsDone_ = encMinionsGoal_ = 0;
         resetRuntimeCounters();
@@ -111,6 +111,13 @@ void GameState::clearBonusRoomState() {
     bonusXpEarned_ = 0;
     for (int i = 0; i < kMaxBonusTargets; ++i) bonusTargets_[i] = BonusTarget{};
     for (int i = 0; i < cfg::kMaxBalls; ++i) bonusHitCd_[i] = 0.0f;
+    vaultRoomActive_ = false;
+    vaultRoomIsEncounter_ = false;
+    vaultPinStep_ = 0;
+    for (int i = 0; i < 3; ++i) {
+        vaultPinFlash_[i] = 0.0f;
+        vaultPinWrongTimer_[i] = 0.0f;
+    }
 }
 
 data::TablePieceKind GameState::socketPiece(int i) const {
@@ -145,6 +152,8 @@ ItemActionContext GameState::makeActionCtx(PinballWorld& world, BossSystem& boss
         handCharge01_, socketCooldowns_, socketFlash_, socketCounters_,
         voltTimer_, magnetTimer_, bulletTimeTimer_, floatTimer_, cardPowerBonus01_, overclockActive_,
         lastCastCardId_, warpAnchorUsedFloor_, goldMintCounter_, hiveQueenCounter_,
+        ignitionTimer_, ignitionBonusPct_, gravityRailsCd_, overdriveBoardTimer_,
+        vampireFlipperHits_, vampireHealUsedFloor_, false,
         syn.swarm, syn.volt, isCombat, statusLine_, sizeof(statusLine_)
     };
 }
@@ -170,6 +179,9 @@ void GameState::resetRuntimeCounters() {
         socketCooldowns_[i] = 0.0f; socketFlash_[i] = 0.0f; socketCounters_[i] = 0;
     }
     voltTimer_ = magnetTimer_ = bulletTimeTimer_ = floatTimer_ = 0.0f;
+    ignitionTimer_ = ignitionBonusPct_ = gravityRailsCd_ = overdriveBoardTimer_ = 0.0f;
+    vampireFlipperHits_ = 0;
+    vampireHealUsedFloor_ = false;
     plasmaAoeCd_ = flipProcCd_ = bossHitProcCd_ = 0.0f;
     debtTaxTimer_ = gildedHoldTimer_ = skillChainTimer_ = bossFightSec_ = prepSurvivorDmgBonus_ = 0.0f;
     overclockActive_ = twinCompanionSpawned_ = warpAnchorUsedFloor_ = phantomRescueUsedFloor_ = dreadCriticalWarned_ = false;
@@ -177,7 +189,16 @@ void GameState::resetRuntimeCounters() {
     prevInPlayfieldBalls_ = 0;
     lastCastCardId_ = 0;
     gamblerGravMult_ = gamblerDmgMult_ = gamblerCoinMult_ = 1.0f;
+    rainbowRestDelta_ = 0.0f;
     skillChainStage_ = 0;
+    dailyObjectiveActive_ = false;
+    dailyGoalProgress_ = 0;
+    dailyGoalTarget_ = 0;
+    dailyTimerSec_ = 0.0f;
+    dailySpawnTimer_ = 0.0f;
+    dailyMortarTimer_ = 0.0f;
+    dailyGoalWon_ = false;
+    dailyRewardJustEarned_ = false;
     clearPrepDrones();
     clearBonusRoomState();
     arenaBannerTimer_ = 0.0f;
@@ -226,7 +247,7 @@ void GameState::abandonRun() {
     runBossKillsForVampire_ = 0;
     runHardBossWith3Curses_ = 0;
     freeShopPickAvailable_ = false;
-    encTimerSec_ = encSpawnTimer_ = encMortarTimer_ = 0.0f;
+    encTimerSec_ = encSpawnTimer_ = encMortarTimer_ = encTargetTimer_ = 0.0f;
     encRampsDone_ = encRampsGoal_ = encDropsDone_ = encDropsGoal_ = 0;
     encBumpersDone_ = encBumpersGoal_ = encMinionsDone_ = encMinionsGoal_ = 0;
     resetRuntimeCounters();
@@ -321,7 +342,7 @@ void GameState::resumeFromSave(PinballWorld& world, BossSystem& boss, Rng& rng) 
     runBossKillsForVampire_ = 0;
     runHardBossWith3Curses_ = 0;
     freeShopPickAvailable_ = false;
-    encTimerSec_ = encSpawnTimer_ = encMortarTimer_ = 0.0f;
+    encTimerSec_ = encSpawnTimer_ = encMortarTimer_ = encTargetTimer_ = 0.0f;
     encRampsDone_ = encRampsGoal_ = encDropsDone_ = encDropsGoal_ = 0;
     encBumpersDone_ = encBumpersGoal_ = encMinionsDone_ = encMinionsGoal_ = 0;
     resetRuntimeCounters();
@@ -369,14 +390,18 @@ void GameState::prepareFloorLaunch(PinballWorld& world, data::BiomeId biomeId,
     (void)mutatorId;
     const cfg::TuningConfig saved = world.tuning();
     const int floorInAct = miniActFloorInAct(floorNum, isInfiniteMode());
-    world.init(data::buildFloorTable(biomeId, floorInAct, variantSeed, nullptr), saved);
+    world.init(data::buildFloorTable(biomeId, floorInAct, variantSeed, nullptr, run().runSeed, floorNum), saved);
     world.setBossArenaActive(false);
+    const auto& starter = data::getStarterBallDef(static_cast<data::StarterBallId>(run().starterBallId));
+    world.setMultiballExtraCount((starter.gimmick == data::BallGimmick::ClusterFiveBall) ? 4 : 2);
     world.spawnBallInShooter(primaryBallType());
     const int kbMax = std::min(3, 1 + shopKickbackLevel() + computeStats(world).bonusKickbackLevels);
     world.setMaxKickbackCharges(kbMax);
     world.refillKickbackCharges();
     twinCompanionSpawned_ = false;
     warpAnchorUsedFloor_ = false;
+    vampireHealUsedFloor_ = false;
+    vampireFlipperHits_ = 0;
     phantomRescueUsedFloor_ = false;
     dreadCriticalWarned_ = false;
     antimatterPhaseReady_ = true;
@@ -502,6 +527,9 @@ BossDamageModifiers GameState::buildBossDamageModifiers(const PinballWorld& worl
     mods.comboMult = 1.0f + 0.14f * static_cast<float>(std::min<int>(10, std::max<int>(0, world.comboCount())));
     mods.starterBallMult = starter.bossDmgMult;
     mods.relicAndSynergyMult = std::min(4.8f, st.bossDmgMult * (1.0f + prepSurvivorDmgBonus_));
+    if (ignitionTimer_ > 0.0f) {
+        mods.tableMult *= (1.0f + ignitionBonusPct_ * 0.01f);
+    }
     mods.oneHitBarriers = (syn.kinetic >= 4) || (starter.id == data::StarterBallId::Ironclad);
     mods.piercesMinions = starter.piercesMinions;
     for (int i = 0; i < r.relicCount; ++i) {

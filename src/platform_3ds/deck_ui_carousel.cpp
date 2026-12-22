@@ -122,7 +122,7 @@ void DeckUi::consumeEvents(const core::EventBus& bus, float dtSec) {
                 break;
             case core::EventType::PortalEntered:
                 if (e.tag == 4u) setDmd(4, 1.8f, pal::kGoldHi, "SECRET PORTAL!", "SHOOT CENTER!");
-                else if (e.tag == 5u) setDmd(4, 1.5f, pal::kGoldHi, "BONUS ROOM!", "GRAB EVERYTHING!");
+                else if (e.tag == 5u) setDmd(4, 1.8f, pal::kGoldHi, "CRACK THE LOCK!", "HIT PINS 1 -> 2 -> 3!");
                 break;
             case core::EventType::BallDrained:
                 if (e.tag == 1u) setDmd(4, 1.5f, pal::kCrimsonHi, "HULL BREACHED!", "STAY SHARP!");
@@ -251,8 +251,8 @@ void DeckUi::updateCarousel(bool touchDown, int tx, int ty, float dtSec,
                 const CardPose pose = evalCardPose(i, focusedCard_, carouselScroll_.value,
                                                    core::clamp01(cardFocus_[i].value),
                                                    carouselTimeSec_, castRecoil_, 0.0f, 0.0f);
-                const float halfW = 0.5f * static_cast<float>(asset_dims::kCardVoltW) * pose.sc;
-                const float halfH = 0.5f * static_cast<float>(asset_dims::kCardVoltH) * pose.sc;
+                const float halfW = 0.5f * static_cast<float>(asset_dims::kCardW) * pose.sc;
+                const float halfH = 0.5f * static_cast<float>(asset_dims::kCardH) * pose.sc;
                 if (tapX >= pose.cx - halfW && tapX < pose.cx + halfW &&
                     tapY >= pose.cy - halfH && tapY < pose.cy + halfH) {
                     hitIdx = i;
@@ -297,10 +297,11 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
 
     if (inspectMode) {
         font.drawf(160.0f, 10.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f,
-                   "OWNED DECK (%d/%d)", count, data::kMaxHandCards);
-        font.drawf(160.0f, 21.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f,
-                   "KIN:%d SWM:%d VLT:%d GRD:%d  RLC:%d",
-                   syn.kinetic, syn.swarm, syn.volt, syn.greed, static_cast<int>(r.relicCount));
+                   "OWNED DECK %d/%d  RELICS:%d", count, data::kMaxHandCards, static_cast<int>(r.relicCount));
+        char synLine[48]{};
+        std::snprintf(synLine, sizeof(synLine), "KINETIC:%d SWARM:%d VOLT:%d GREED:%d",
+                      syn.kinetic, syn.swarm, syn.volt, syn.greed);
+        drawFittedText(font, synLine, 160.0f, 21.0f, 300.0f, 1, pal::kCyanHi, TextAlign::Center, 0.85f);
     } else {
         drawFittedText(font, state.statusLine(), 160.0f, 10.0f, 296.0f, 1, pal::kGoldHi, TextAlign::Center, 0.85f);
         int mountedPcs = 0;
@@ -402,23 +403,37 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
         } else {
             const bool isEnc = state.isNonBossEncounterActive();
             const bool isBoss = (state.phase() == core::RunPhase::BossBattle) && !isEnc;
-            drawFittedText(font, isBoss ? "BOSS ARENA LIVE" : (isEnc ? "ENCOUNTER LIVE" : "PINBALL COCKPIT"),
+            const auto encKind = state.activeEncounterKind();
+            const char* dmdTitle = isBoss ? "BOSS ARENA LIVE"
+                                 : (isEnc ? ((encKind == data::FloorEncounterKind::VaultHeist) ? "CRACK THE LOCK"
+                                           : ((encKind == data::FloorEncounterKind::MinionSiege) ? "SWARM GALLERY"
+                                           : "DREAD GAUNTLET"))
+                                 : "PINBALL COCKPIT");
+            const char* dmdDesc = isBoss ? "SMASH BARRIERS & CORE!"
+                                : (isEnc ? ((encKind == data::FloorEncounterKind::VaultHeist) ? "HIT LOCK PINS 1 -> 2 -> 3!"
+                                          : ((encKind == data::FloorEncounterKind::MinionSiege) ? "CLEAR MINIONS & BOUNTY!"
+                                          : "SURVIVE! COIN RINGS -4S!"))
+                                : "HIT RAMPS, DROPS & HOLES!");
+            drawFittedText(font, dmdTitle,
                            160.0f, 52.0f, 260.0f, 1, isBoss ? pal::kCrimsonHi : (isEnc ? pal::kAmber : pal::kGoldHi), TextAlign::Center, 0.60f);
-            drawFittedText(font, isBoss ? "SMASH BARRIERS & CORE!" : (isEnc ? "COMPLETE OBJECTIVE ABOVE!" : "FOLLOW BLINKING GOLD ARROWS"),
+            drawFittedText(font, dmdDesc,
                            160.0f, 70.0f, 260.0f, 1, pal::kCyanHi, TextAlign::Center, 0.60f);
             drawFittedText(font, "BUY 1-USE CARDS IN DRAFT / SHOP",
                            160.0f, 84.0f, 260.0f, 1, pal::kSteelLight, TextAlign::Center, 0.60f);
         }
 
         const int sCnt[4] = { syn.kinetic, syn.swarm, syn.volt, syn.greed };
-        static constexpr const char* sTag[4] = { "KIN", "SWM", "VLT", "GRD" };
+        static constexpr const char* sTag[4] = { "KINETIC", "SWARM", "VOLT", "GREED" };
+        static constexpr float sBoxX[4] = { 12.0f, 100.0f, 174.0f, 240.0f };
+        static constexpr float sBoxW[4] = { 84.0f, 70.0f, 62.0f, 68.0f };
         static constexpr u32 sCol[4] = { pal::kAmber, pal::kVioletBright, pal::kCyanBright, pal::kGoldHi };
         for (int s = 0; s < 4; ++s) {
-            const float px = 18.0f + static_cast<float>(s) * 72.0f;
             const bool t4 = (sCnt[s] >= 4), t2 = (sCnt[s] >= 2);
-            gfx.drawRectSolid(px, 111.0f, 68.0f, 15.0f, 0.48f, t4 ? pal::kBrassDark : pal::kBgDeep);
-            font.drawf(px + 34.0f, 115.0f, 1, t4 ? pal::kGoldHi : (t2 ? sCol[s] : pal::kSteelMid),
-                       TextAlign::Center, 0.60f, "%s %d/4", sTag[s], sCnt[s]);
+            gfx.drawRectSolid(sBoxX[s], 111.0f, sBoxW[s], 15.0f, 0.48f, t4 ? pal::kBrassDark : pal::kBgDeep);
+            char sBuf[20]{};
+            std::snprintf(sBuf, sizeof(sBuf), "%s:%d", sTag[s], sCnt[s]);
+            drawFittedText(font, sBuf, sBoxX[s] + sBoxW[s] * 0.5f, 115.0f, sBoxW[s] - 4.0f, 1,
+                           t4 ? pal::kGoldHi : (t2 ? sCol[s] : pal::kSteelMid), TextAlign::Center, 0.60f);
         }
 
         drawNineSlice(gfx, sprites_panel_9slice_idx, 18.0f, 130.0f, 284.0f, 34.0f, 5, 0.45f);
@@ -443,8 +458,8 @@ void DeckUi::drawPlayDeck(const GfxEngine& gfx, const PixelFont& font,
             }
         }
         const bool pKnown = state.isCurrentBiomePortalDiscovered();
-        drawFittedText(font, pKnown ? "2 RAMPS+DROP = SECRET PORTAL (1/FLR)" : "??? SECRET SIGNAL ON THIS BOARD ???",
-                       160.0f, 169.0f, 296.0f, 1, pKnown ? pal::kGoldHi : pal::kSteelLight, TextAlign::Center, 0.85f);
+        drawFittedText(font, pKnown ? "2 RAMPS+DROP = SECRET PORTAL (1/FLOOR)" : "??? SECRET SIGNAL ON THIS BOARD ???",
+                       160.0f, 169.0f, 304.0f, 1, pKnown ? pal::kGoldHi : pal::kSteelLight, TextAlign::Center, 0.85f);
     } else {
         if (!inspectMode && dmdTimer_ > 0.0f) {
             gfx.drawRectSolid(32.0f, 32.0f, 256.0f, 14.0f, 0.72f, pal::kBgDeep);

@@ -426,12 +426,20 @@ void DeckUi::updateInRun(bool touchDown, int tx, int ty, float dtSec, u32 kDown,
             if (summaryQrReady_) {
                 char path[72]{};
                 std::snprintf(path, sizeof(path), "sdmc:/3ds/pinrogue/exports/%s.bmp", summarySeedStr_);
-                summaryBmpSaved_ = exportQrBmp(summaryQr_, path, 4, 4);
+                char qrSub[48]{};
+                const auto& sb = data::getStarterBallDef(static_cast<data::StarterBallId>(state.run().starterBallId));
+                std::snprintf(qrSub, sizeof(qrSub), "%s (%s F%d)", summarySeedStr_, sb.name, static_cast<int>(state.run().floorNum));
+                summaryBmpSaved_ = exportQrBmp(summaryQr_, path, 4, 4,
+                                               state.isDailyMode() ? "PINROGUE DAILY" : "PINROGUE SEED", qrSub);
+                char logLbl[40]{};
+                std::snprintf(logLbl, sizeof(logLbl), "%s %s F%d",
+                              state.isDailyMode() ? "DAILY" : "SEED", sb.name, static_cast<int>(state.run().floorNum));
+                saveSeedEntryToSd(summarySeedStr_, logLbl);
                 bus.push({core::EventType::CardCast, 119.0f, 150.0f, 1.0f, 0, static_cast<uint8_t>(summaryBmpSaved_ ? 5u : 8u)});
             }
         } else if (primaryBtn_.update(touchDown, tx, ty, dtSec) || ((kDown & KEY_A) && menuCursor_ == 2)) {
             if (state.isDailyMode()) {
-                startSeededRunFlow(core::dailySpecForYmd(core::currentLocalYmd()), state, world, boss, rng);
+                startDailyRunFlow(core::currentLocalYmd(), state, world, boss, bus, rng);
             } else {
                 startNewRunFlow(state, world, boss, rng);
             }

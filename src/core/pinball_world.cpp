@@ -99,6 +99,7 @@ void PinballWorld::reset() {
     kickbackCooldown_ = 0.0f;
     kickbackFlashTimer_ = 0.0f;
     lockedBalls_ = 0;
+    multiballExtraCount_ = 2;
     warpFlashTimer_[0] = warpFlashTimer_[1] = 0.0f;
     bossArenaActive_ = false;
     arenaRetract01_ = 0.0f;
@@ -114,6 +115,9 @@ void PinballWorld::reset() {
     }
     for (int i = 0; i < data::kMaxGears; ++i) {
         gearSnaps_[i].angleRad = gearSnaps_[i].flashTimer = gearCooldowns_[i] = 0.0f;
+    }
+    for (int i = 0; i < cfg::kMaxBalls; ++i) {
+        flipperHitCooldown_[i] = 0.0f;
     }
     simTimeSec_ = 0.0f;
     for (int i = 0; i < data::kMaxMovingObstacles; ++i) {
@@ -343,6 +347,19 @@ void PinballWorld::setBallDensityScale(float scale) {
         balls_[i].fixture->SetDensity(ballDensityForType(balls_[i].type) * ballDensityScale_);
         balls_[i].body->ResetMassData();
     }
+}
+
+void PinballWorld::setBallVisual(int ballIdx, uint8_t starterBallId, int16_t contentSpriteIdx) {
+    if (ballIdx < 0 || ballIdx >= cfg::kMaxBalls) return;
+    if (!balls_[ballIdx].active) return;
+    balls_[ballIdx].visualStarterBallId = starterBallId;
+    balls_[ballIdx].visualContentSpriteIdx = contentSpriteIdx;
+    ballSnaps_[ballIdx].visualStarterBallId = starterBallId;
+    ballSnaps_[ballIdx].visualContentSpriteIdx = contentSpriteIdx;
+}
+
+void PinballWorld::setMultiballExtraCount(int extraCount) {
+    multiballExtraCount_ = std::max(2, std::min(4, extraCount));
 }
 
 void PinballWorld::addCombo(int delta, float decaySec) {

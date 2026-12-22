@@ -71,9 +71,9 @@ void DeckUi::updateFreePlay(bool touchDown, int tx, int ty, float dtSec, u32 kDo
         return;
     }
 
-    shopUtilBtns_[0].x = 14.0f;  shopUtilBtns_[0].y = 6.0f; shopUtilBtns_[0].w = 94.0f; shopUtilBtns_[0].h = 18.0f;
-    shopUtilBtns_[1].x = 113.0f; shopUtilBtns_[1].y = 6.0f; shopUtilBtns_[1].w = 94.0f; shopUtilBtns_[1].h = 18.0f;
-    shopUtilBtns_[2].x = 212.0f; shopUtilBtns_[2].y = 6.0f; shopUtilBtns_[2].w = 94.0f; shopUtilBtns_[2].h = 18.0f;
+    shopUtilBtns_[0].x = 12.0f;  shopUtilBtns_[0].y = 6.0f; shopUtilBtns_[0].w = 86.0f;  shopUtilBtns_[0].h = 18.0f;
+    shopUtilBtns_[1].x = 101.0f; shopUtilBtns_[1].y = 6.0f; shopUtilBtns_[1].w = 92.0f;  shopUtilBtns_[1].h = 18.0f;
+    shopUtilBtns_[2].x = 196.0f; shopUtilBtns_[2].y = 6.0f; shopUtilBtns_[2].w = 112.0f; shopUtilBtns_[2].h = 18.0f;
 
     if (shopUtilBtns_[0].update(touchDown, tx, ty, dtSec) || ((kDown & KEY_L) && freePlayTab_ != 0)) {
         freePlayTab_ = 0; freePlayScrollY_ = 0.0f; menuCursor_ = 0;
@@ -83,7 +83,11 @@ void DeckUi::updateFreePlay(bool touchDown, int tx, int ty, float dtSec, u32 kDo
         freePlayTab_ = 1; freePlayScrollY_ = 0.0f; menuCursor_ = 0; refreshCustomTablesList();
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 0.9f, 1, 0}); return;
     }
-    if (shopUtilBtns_[2].update(touchDown, tx, ty, dtSec) || (kDown & KEY_X)) {
+    if (shopUtilBtns_[2].update(touchDown, tx, ty, dtSec)) {
+        openSavedQrGallery(AppScreen::FreePlay);
+        bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 1, 0}); return;
+    }
+    if (kDown & KEY_X) {
         openTableBuilder(data::makeDefaultCustomTable(), "", 0, world);
         bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); return;
     }
@@ -190,17 +194,29 @@ void DeckUi::updateFreePlay(bool touchDown, int tx, int ty, float dtSec, u32 kDo
         }
     }
 
-    secondaryBtn_.x = 14.0f; secondaryBtn_.y = 188.0f; secondaryBtn_.w = 66.0f; secondaryBtn_.h = 34.0f;
-    primaryBtn_.x   = 86.0f; primaryBtn_.y   = 188.0f; primaryBtn_.w   = 66.0f; primaryBtn_.h   = 34.0f;
     if (freePlayTab_ == 1) {
-        shopUtilBtns_[3].x = 158.0f; shopUtilBtns_[3].y = 188.0f; shopUtilBtns_[3].w = 74.0f; shopUtilBtns_[3].h = 34.0f;
-        backBtn_.x = 236.0f; backBtn_.y = 188.0f; backBtn_.w = 70.0f; backBtn_.h = 34.0f;
+        secondaryBtn_.x   = 12.0f;  secondaryBtn_.y   = 188.0f; secondaryBtn_.w   = 36.0f; secondaryBtn_.h   = 34.0f;
+        primaryBtn_.x     = 51.0f;  primaryBtn_.y     = 188.0f; primaryBtn_.w     = 36.0f; primaryBtn_.h     = 34.0f;
+        devBtn_.x         = 90.0f;  devBtn_.y         = 188.0f; devBtn_.w         = 72.0f; devBtn_.h         = 34.0f;
+        shopUtilBtns_[3].x = 165.0f; shopUtilBtns_[3].y = 188.0f; shopUtilBtns_[3].w = 74.0f; shopUtilBtns_[3].h = 34.0f;
+        backBtn_.x        = 242.0f; backBtn_.y        = 188.0f; backBtn_.w        = 66.0f; backBtn_.h        = 34.0f;
+        if (devBtn_.update(touchDown, tx, ty, dtSec)) {
+            openTableBuilder(data::makeDefaultCustomTable(), "", 0, world);
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); return;
+        }
         if (shopUtilBtns_[3].update(touchDown, tx, ty, dtSec)) {
             openQrScanner(AppScreen::FreePlay, true);
             bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); return;
         }
     } else {
-        backBtn_.x = 160.0f; backBtn_.y = 188.0f; backBtn_.w = 146.0f; backBtn_.h = 34.0f;
+        secondaryBtn_.x = 12.0f;  secondaryBtn_.y = 188.0f; secondaryBtn_.w = 54.0f; secondaryBtn_.h = 34.0f;
+        primaryBtn_.x   = 70.0f;  primaryBtn_.y   = 188.0f; primaryBtn_.w   = 54.0f; primaryBtn_.h   = 34.0f;
+        devBtn_.x       = 128.0f; devBtn_.y       = 188.0f; devBtn_.w       = 90.0f; devBtn_.h       = 34.0f;
+        backBtn_.x      = 222.0f; backBtn_.y      = 188.0f; backBtn_.w      = 86.0f; backBtn_.h      = 34.0f;
+        if (devBtn_.update(touchDown, tx, ty, dtSec)) {
+            openTableBuilder(data::makeDefaultCustomTable(), "", 0, world);
+            bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); return;
+        }
     }
     if (secondaryBtn_.update(touchDown, tx, ty, dtSec)) { freePlayScrollY_ = std::max(0.0f, freePlayScrollY_ - kFpRowStepY * 3.0f); bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); }
     if (primaryBtn_.update(touchDown, tx, ty, dtSec))   { freePlayScrollY_ = std::min(maxSc, freePlayScrollY_ + kFpRowStepY * 3.0f); bus.push({core::EventType::UiClick, 0.0f, 0.0f, 1.0f, 0, 0}); }
